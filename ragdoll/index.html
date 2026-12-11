@@ -89,6 +89,27 @@
   #possessInfo { position:absolute; top:96px; left:50%; transform:translateX(-50%);
     background:rgba(20,28,44,.8); color:#fff; border-radius:12px; padding:7px 14px;
     font-weight:800; font-size:15px; text-align:center; pointer-events:none; }
+  /* center-screen crosshair while possessing — drag to aim, shots go here.
+     white = free aim, amber = enemy under it but out of range, red = in range */
+  #crosshair { position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none;
+    opacity:0; transition:opacity .15s; --spread:7px; --ch:#ffffff; z-index:5; }
+  #crosshair.show { opacity:1; }
+  #crosshair.track { --ch:#ffb703; }
+  #crosshair.lock { --ch:#ff4747; }
+  #crosshair .tick { position:absolute; left:0; top:0; background:var(--ch); border-radius:2px;
+    box-shadow:0 0 0 1.5px rgba(10,16,30,.8), 0 1px 5px rgba(0,0,0,.5); }
+  #crosshair .ch-n { width:3px; height:12px; transform:translate(-50%,calc(-100% - var(--spread))); }
+  #crosshair .ch-s { width:3px; height:12px; transform:translate(-50%,var(--spread)); }
+  #crosshair .ch-w { width:12px; height:3px; transform:translate(calc(-100% - var(--spread)),-50%); }
+  #crosshair .ch-e { width:12px; height:3px; transform:translate(var(--spread),-50%); }
+  #crosshair.melee .ch-n, #crosshair.melee .ch-s { height:8px; }
+  #crosshair.melee .ch-w, #crosshair.melee .ch-e { width:8px; }
+  #crosshair .ch-dot { width:4px; height:4px; border-radius:50%; transform:translate(-50%,-50%); }
+  #chLabel { position:absolute; left:0; top:30px; transform:translateX(-50%); display:none;
+    background:rgba(20,28,44,.82); color:#fff; font-size:12px; font-weight:800;
+    padding:3px 10px; border-radius:999px; white-space:nowrap; pointer-events:none; }
+  #crosshair.track #chLabel, #crosshair.lock #chLabel { display:block; }
+  #crosshair.lock #chLabel { background:rgba(122,16,16,.88); }
   #banner { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center;
     flex-direction:column; gap:14px; background:rgba(10,16,30,.45); }
   #banner.show { display:flex; }
@@ -137,7 +158,7 @@
   <button class="modeTab on" id="modeSoloBtn" role="tab" aria-selected="true">🎮 Campaign / Sandbox</button>
   <button class="modeTab" id="modeMultiBtn" role="tab" aria-selected="false">🌐 Multiplayer</button>
 </nav>
-<div id="verStamp">v12 · multiplayer</div>
+<div id="verStamp">v13 · crosshair aim</div>
 
 <div class="bar" id="topbar">
   <span class="chip" id="counts"><span class="blueTxt">🔵 0</span> vs <span class="redTxt">0 🔴</span></span>
@@ -183,6 +204,12 @@
 
 <div id="possessUi">
   <div id="possessInfo"></div>
+  <div id="crosshair" aria-hidden="true">
+    <span class="tick ch-n"></span><span class="tick ch-s"></span>
+    <span class="tick ch-w"></span><span class="tick ch-e"></span>
+    <span class="tick ch-dot"></span>
+    <div id="chLabel"></div>
+  </div>
   <div id="joy"><div id="joyKnob"></div></div>
   <div class="pbtns">
     <button class="pbtn" id="specialBtn">⭐<br>SPECIAL</button>
@@ -935,6 +962,10 @@ var budget=600, sandbox=true, infiniteMoney=false, currentPreset=-1, currentMap=
 function unlimited(){return sandbox||infiniteMoney;}
 var battleTime=0, timeScale=1, slowMo=false, paused=false, showBars=true, soundOn=true;
 var possessed=null, shake=0;
+/* crosshair aim: where the center of the screen points while possessing.
+   point = world spot shots fly to, enemy = fighter under the crosshair */
+var aimState={point:new THREE.Vector3(0,1.2,10),enemy:null,dist:0,inRange:false,valid:false,label:""};
+var crossBloom=0, crossState="off";
 function $(id){return document.getElementById(id);}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function rand(a,b){return a+Math.random()*(b-a);}
@@ -1306,7 +1337,8 @@ function fireProjectile(u,target,spreadMul,dmgMul,aimDir){
   var def=u.def, p=unitPos(u);
   var from=new THREE.Vector3(p.x,p.y+(def.body==="veh"?2.1:1.9)*def.scale,p.z);
   var to;
-  if(aimDir){ to=from.clone().addScaledVector(aimDir,def.range); to.y=1.2; }
+  if(aimDir&&aimDir.point){ to=aimDir.point.clone(); } /* crosshair: shoot exactly there */
+  else if(aimDir){ to=new THREE.Vector3(from.x+aimDir.x*def.range,1.2,from.z+aimDir.z*def.range); }
   else if(target){ var tp=unitPos(target);
     var lead=clamp(dist2d(p,tp)/def.projSpd,0,1.4)*0.55;
     to=new THREE.Vector3(tp.x+target.vx*lead,tp.y+1.25*target.def.scale,tp.z+target.vz*lead);
@@ -1315,10 +1347,20 @@ function fireProjectile(u,target,spreadMul,dmgMul,aimDir){
   var dist=dir.length(); dir.normalize();
   var lob = (def.proj==="rock"||def.proj==="bomb"||def.proj==="hay"||def.proj==="cannonball"||def.proj==="firework");
   var spd=def.projSpd;
-  var vel=dir.multiplyScalar(spd);
-  if(lob) vel.y += dist*0.42;
-  else if(def.proj==="arrow"||def.proj==="spear") vel.y += dist*0.13;
-  vel.x+=rand(-1,1)*(spreadMul||0.4); vel.z+=rand(-1,1)*(spreadMul||0.4); vel.y+=rand(-0.4,0.4)*(spreadMul||0.4);
+  var vel;
+  if(lob&&aimDir&&aimDir.point){
+    /* ballistic arc solved to land on the crosshair point */
+    var dh=Math.hypot(to.x-from.x,to.z-from.z);
+    var T=clamp(dh/Math.max(10,spd*0.72),0.45,2.4);
+    vel=new THREE.Vector3((to.x-from.x)/T,(to.y-from.y)/T+0.5*19*T,(to.z-from.z)/T);
+  } else {
+    vel=dir.multiplyScalar(spd);
+    if(lob) vel.y += dist*0.42;
+    else if(def.proj==="arrow"||def.proj==="spear") vel.y += dist*0.13;
+  }
+  /* wobbly inaccuracy still applies, just a bit tighter when the player aims */
+  var spread=(spreadMul||0.4)*(aimDir&&aimDir.point?0.72:1);
+  vel.x+=rand(-1,1)*spread; vel.z+=rand(-1,1)*spread; vel.y+=rand(-0.4,0.4)*spread;
   var mesh=projMesh(def.proj,def.fcolor);
   mesh.position.copy(from); scene.add(mesh);
   projectiles.push({mesh:mesh,vel:vel,team:u.team,src:u,dmg:def.dmg*(dmgMul||1),
@@ -1416,21 +1458,26 @@ function doAttack(u,target,aimDir){
           dealDamage(u,e,def.dmg,(ep.x-p.x)/ed,(ep.z-p.z)/ed,def.knock*3.2);
         }}
       u.spinVel+=9;
-    } else if(target){
-      var reach=def.range+0.85*target.def.scale;
-      if(dist2d(p,unitPos(target))<=reach||aimDir){
-        var hitTarget=target;
-        if(aimDir){ /* possessed swing: nearest enemy in front */
-          var best=null,bd=reach+0.6;
+    } else {
+      /* swing toward where the fighter faces — for the player that's the
+         crosshair direction, so melee hits whoever is in front of it */
+      var hitTarget=null;
+      if(aimDir){
+        if(aimDir.enemy&&aimDir.enemy.alive&&
+           dist2d(p,unitPos(aimDir.enemy))<=def.range+0.85*aimDir.enemy.def.scale+0.5)
+          hitTarget=aimDir.enemy;
+        else{
+          var best=null,bd=1e9;
           for(var k=0;k<units.length;k++){var e2=units[k];
             if(!e2.alive||e2.team===u.team)continue;
             var d2=dist2d(p,unitPos(e2));
-            if(d2<bd){var ep2=unitPos(e2);
-              if(((ep2.x-p.x)*dirx+(ep2.z-p.z)*dirz)/(d2||1)>0.25){best=e2;bd=d2;}}}
+            if(d2<=def.range+0.85*e2.def.scale+0.5&&d2<bd){var ep2=unitPos(e2);
+              if(((ep2.x-p.x)*dirx+(ep2.z-p.z)*dirz)/(d2||1)>0.3){best=e2;bd=d2;}}}
           hitTarget=best;
         }
-        if(hitTarget)dealDamage(u,hitTarget,def.dmg,dirx,dirz,def.knock*3.4);
-      }
+      } else if(target&&dist2d(p,unitPos(target))<=def.range+0.85*target.def.scale)
+        hitTarget=target;
+      if(hitTarget)dealDamage(u,hitTarget,def.dmg,dirx,dirz,def.knock*3.4);
     }
     if(hasFlag(def,"E")){ killUnit(u,u); }
     if(hasFlag(def,"C")&&Math.random()<0.5){u.vx+=dirx*3.5;u.vz+=dirz*3.5;}
@@ -1438,7 +1485,14 @@ function doAttack(u,target,aimDir){
   else if(def.kind==="proj"){
     if(hasFlag(def,"M")){
       var n=def.name==="Hwacha"?9:def.name==="Blunderbuss"?6:5;
-      for(var s=0;s<n;s++)fireProjectile(u,target,def.name==="Blunderbuss"?2.6:1.7,def.name==="Hwacha"?1:0.55,aimDir);
+      for(var s=0;s<n;s++){
+        var a2=aimDir;
+        if(aimDir&&aimDir.point){ /* fan the volley around the crosshair */
+          a2={x:aimDir.x,z:aimDir.z,enemy:aimDir.enemy,point:aimDir.point.clone()};
+          a2.point.x+=rand(-1.9,1.9); a2.point.z+=rand(-1.9,1.9);
+        }
+        fireProjectile(u,target,def.name==="Blunderbuss"?2.6:1.7,def.name==="Hwacha"?1:0.55,a2);
+      }
     } else fireProjectile(u,target,0.45,1,aimDir);
     u.vx-=dirx*clamp(def.dmg/45,0.3,1.6); u.vz-=dirz*clamp(def.dmg/45,0.3,1.6); /* recoil */
   }
@@ -1451,7 +1505,7 @@ function doAttack(u,target,aimDir){
       spawnBeam(chestPos(u),chestPos(bestAlly),0x5be37d,0.07);
       var bp=unitPos(bestAlly); spawnP(bp.x,bp.y+2,bp.z,8,0x5be37d,1.2,2.6,0.7,-1);
       snd("heal");
-    } else if(target)fireProjectile(u,target,0.5,0.7,aimDir);
+    } else if(target||aimDir)fireProjectile(u,target,0.5,0.7,aimDir);
   }
   else if(def.kind==="buff"){
     for(var b=0;b<units.length;b++){var al2=units[b];
@@ -1485,9 +1539,20 @@ function doAttack(u,target,aimDir){
   else if(def.kind==="zap"){
     snd("zap");
     var hit=target;
-    if(aimDir){var bd2=def.range+6;hit=null;
-      for(var z2=0;z2<units.length;z2++){var e5=units[z2];
-        if(e5.alive&&e5.team!==u.team){var d5=dist2d(p,unitPos(e5));if(d5<bd2){bd2=d5;hit=e5;}}}}
+    if(aimDir){hit=null;
+      if(aimDir.enemy&&aimDir.enemy.alive&&dist2d(p,unitPos(aimDir.enemy))<=def.range+8)
+        hit=aimDir.enemy; /* zapped whoever the crosshair is on */
+      else{var bd2=1e9;
+        for(var z2=0;z2<units.length;z2++){var e5=units[z2];
+          if(!e5.alive||e5.team===u.team)continue;
+          var ep5=unitPos(e5),d5=dist2d(p,ep5);
+          if(d5>def.range+6)continue;
+          /* nearest to the crosshair point wins; else nearest in front */
+          var score=aimDir.point?dist2d(aimDir.point,ep5)
+            :d5-(((ep5.x-p.x)*dirx+(ep5.z-p.z)*dirz)/(d5||1)>0.5?8:0);
+          if(score<bd2){bd2=score;hit=e5;}}
+        if(aimDir.point&&hit&&dist2d(aimDir.point,unitPos(hit))>6)hit=null;
+      }}
     if(hit){
       var from=chestPos(u); from.y+=1.2;
       var mid=chestPos(hit); mid.x+=rand(-1,1); mid.y+=2.5;
@@ -1594,7 +1659,21 @@ function fireCustomProj(u,type,dirX,dirZ,speed,dmg,opts){
   opts=opts||{};
   var p=unitPos(u);
   var from=new THREE.Vector3(p.x,p.y+(u.def.body==="veh"?2.1:1.9)*u.def.scale,p.z);
-  var vel=new THREE.Vector3(dirX*speed,opts.vy||0,dirZ*speed);
+  var vel;
+  if(opts.point){ /* crosshair-aimed special shot */
+    var dx=opts.point.x-from.x,dy=opts.point.y-from.y,dz=opts.point.z-from.z;
+    if(opts.grav){ /* lobbed: arc that lands on the point */
+      var T=clamp(Math.hypot(dx,dz)/Math.max(10,speed*0.8),0.45,2.2);
+      vel=new THREE.Vector3(dx/T,dy/T+0.5*opts.grav*T,dz/T);
+    } else {
+      var dl=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;
+      vel=new THREE.Vector3(dx/dl*speed,dy/dl*speed,dz/dl*speed);
+    }
+  } else vel=new THREE.Vector3(dirX*speed,opts.vy||0,dirZ*speed);
+  if(opts.spread){ /* wobble */
+    vel.x+=rand(-1,1)*opts.spread; vel.z+=rand(-1,1)*opts.spread;
+    vel.y+=rand(-0.4,0.4)*opts.spread;
+  }
   var mesh=projMesh(type,u.def.fcolor);
   mesh.position.copy(from); scene.add(mesh);
   projectiles.push({mesh:mesh,vel:vel,team:u.team,src:u,dmg:dmg,type:type,
@@ -1606,13 +1685,28 @@ function specialEnemies(u,x,z,r){
   return units.filter(function(e){return e.alive&&e.team!==u.team&&
     dist2d({x:x,z:z},unitPos(e))<r+0.7*e.def.scale;});
 }
-function doSpecial(u,yaw){
+function doSpecial(u,yaw,aim){
   if(!u||!u.alive||gameState!=="battle")return false;
   if((u.specialCd||0)>0)return false;
   var sp=specialFor(u.def), def=u.def, p=unitPos(u);
   u.specialCd=sp.cd; u.attackT=1;
   if(typeof yaw==="number")u.yaw=yaw;
+  /* crosshair aim: direction + world point the player is pointing at */
+  var aimPoint=aim&&aim.point?aim.point:null;
+  var aimEnemy=aim&&aim.enemy&&aim.enemy.alive?aim.enemy:null;
+  if(aimPoint){
+    var adx=aimPoint.x-p.x,adz=aimPoint.z-p.z,adl=Math.hypot(adx,adz);
+    if(adl>0.5)u.yaw=Math.atan2(adx,adz);
+  }
   var dx=Math.sin(u.yaw),dz=Math.cos(u.yaw);
+  /* aim point clamped to a max distance from the fighter (null = no aim) */
+  function clampAim(maxD,minD){
+    if(!aimPoint)return null;
+    var ddx=aimPoint.x-p.x,ddz=aimPoint.z-p.z,dd=Math.hypot(ddx,ddz)||1;
+    var cd=clamp(dd,minD||0,maxD);
+    return{x:p.x+ddx/dd*cd,z:p.z+ddz/dd*cd,y:aimPoint.y,d:cd};
+  }
+  function aimPtAt(x,z,y){return new THREE.Vector3(x,y==null?1.2:y,z);}
   var dmg=def.dmg;
   rigImpulse(u,3.2,0,0.7);
   if(typeof NET!=="undefined"&&NET&&NET.mode==="host")
@@ -1651,7 +1745,9 @@ function doSpecial(u,yaw){
         dealDamage(u,e,dmg*1.7,dx,dz,9,{noDodge:true});});
       if(sp.kind==="ninja")for(var ni=-1;ni<=1;ni++){
         var na=u.yaw+ni*0.16;
-        fireCustomProj(u,"arrow",Math.sin(na),Math.cos(na),42,dmg*0.9,{pierce:true,knock:3});}
+        var nOpts={pierce:true,knock:3,spread:0.5};
+        if(aimPoint)nOpts.point=aimPtAt(aimPoint.x-dz*ni*1.3,aimPoint.z+dx*ni*1.3,aimPoint.y);
+        fireCustomProj(u,"arrow",Math.sin(na),Math.cos(na),42,dmg*0.9,nOpts);}
       break; }
     case "dive": {
       u.vy=10.5; u.vx+=dx*14; u.vz+=dz*14; u.downT=0; snd("shout");
@@ -1659,14 +1755,19 @@ function doSpecial(u,yaw){
       break; }
     case "lightning": {
       snd("zap");
-      var best=null,bd=26;
-      units.forEach(function(e){if(e.alive&&e.team!==u.team){
-        var d=dist2d(p,unitPos(e));
-        var ep=unitPos(e);
-        var facing=d>0.1?((ep.x-p.x)*dx+(ep.z-p.z)*dz)/d:1;
-        var score=d-(facing>0.3?7:0);
-        if(score<bd){bd=score;best=e;}}});
-      var tx=best?unitPos(best).x:p.x+dx*12, tz=best?unitPos(best).z:p.z+dz*12;
+      var tx,tz,la=clampAim(28,0);
+      if(aimEnemy){tx=unitPos(aimEnemy).x;tz=unitPos(aimEnemy).z;}
+      else if(la){tx=la.x+rand(-0.7,0.7);tz=la.z+rand(-0.7,0.7);} /* strike the crosshair */
+      else{
+        var best=null,bd=26;
+        units.forEach(function(e){if(e.alive&&e.team!==u.team){
+          var d=dist2d(p,unitPos(e));
+          var ep=unitPos(e);
+          var facing=d>0.1?((ep.x-p.x)*dx+(ep.z-p.z)*dz)/d:1;
+          var score=d-(facing>0.3?7:0);
+          if(score<bd){bd=score;best=e;}}});
+        tx=best?unitPos(best).x:p.x+dx*12; tz=best?unitPos(best).z:p.z+dz*12;
+      }
       spawnBeam(new THREE.Vector3(tx,26,tz),new THREE.Vector3(tx,0.5,tz),0x9fd8ff,0.3);
       spawnBeam(new THREE.Vector3(tx+1.4,20,tz-1),new THREE.Vector3(tx,1,tz),0xffffff,0.16);
       explode(tx,1,tz,5.2,dmg*1.8,u.team,u,0x9fd8ff);
@@ -1677,7 +1778,8 @@ function doSpecial(u,yaw){
       for(var bf=0;bf<26;bf++){var bt=bf/26;
         spawnP(p.x+dx*(1.5+bt*9)+rand(-1,1)*bt*2.4,p.y+2.2*def.scale-bt*1.6,
           p.z+dz*(1.5+bt*9)+rand(-1,1)*bt*2.4,2,bf<8?0xffd166:0xff6a22,1.6,1.4,0.65,-1);}
-      specialEnemies(u,p.x+dx*4.5,p.z+dz*4.5,5.6).forEach(function(e){
+      var bc=clampAim(7,2.5);
+      specialEnemies(u,bc?bc.x:p.x+dx*4.5,bc?bc.z:p.z+dz*4.5,5.6).forEach(function(e){
         var ep=unitPos(e),ed=dist2d(p,ep)||1;
         if(((ep.x-p.x)*dx+(ep.z-p.z)*dz)/ed>0.25){
           dealDamage(u,e,dmg*1.5,(ep.x-p.x)/ed,(ep.z-p.z)/ed,5,{noDodge:true});
@@ -1685,9 +1787,14 @@ function doSpecial(u,yaw){
       break; }
     case "soulgrab": case "void": {
       snd("zap");
-      var gx=sp.kind==="void"?p.x+dx*7:p.x, gz=sp.kind==="void"?p.z+dz*7:p.z;
+      /* void implodes on the crosshair; soul grab yanks whoever is under
+         the crosshair (or nearby) toward the fighter */
+      var ga=clampAim(sp.kind==="void"?13:17,2.5);
+      var gx=sp.kind==="void"?(ga?ga.x:p.x+dx*7):p.x,
+          gz=sp.kind==="void"?(ga?ga.z:p.z+dz*7):p.z;
+      var sx=ga?ga.x:gx, sz=ga?ga.z:gz;
       spawnRing(gx,gz,0xb48cff,9);
-      var grabbed=specialEnemies(u,gx,gz,sp.kind==="void"?8:11).slice(0,9);
+      var grabbed=specialEnemies(u,sx,sz,sp.kind==="void"?8:11).slice(0,9);
       grabbed.forEach(function(e){
         var ep=unitPos(e);
         spawnBeam(chestPos(e),new THREE.Vector3(gx,2.2,gz),0xb48cff,0.09);
@@ -1696,7 +1803,7 @@ function doSpecial(u,yaw){
         dealDamage(u,e,dmg*1.1,(gx-ep.x)/ed,(gz-ep.z)/ed,2,{noDodge:true});
         if(sp.kind==="soulgrab")u.hp=Math.min(u.maxhp,u.hp+dmg*0.35);
       });
-      if(sp.kind==="void")u.pendingSlam={t:0.55,radius:6,dmg:dmg*1.7,color:0xb48cff};
+      if(sp.kind==="void")u.pendingSlam={t:0.55,radius:6,dmg:dmg*1.7,color:0xb48cff,x:gx,z:gz};
       break; }
     case "healpulse": {
       snd("heal"); spawnRing(p.x,p.z,0x5be37d,11);
@@ -1719,20 +1826,32 @@ function doSpecial(u,yaw){
       var vn=def.body==="veh"?7:6;
       for(var vi=0;vi<vn;vi++){
         var va=u.yaw+(vi-(vn-1)/2)*0.09;
-        if(def.kind==="proj")fireProjectile(u,null,1.1,0.85,{x:Math.sin(va),z:Math.cos(va)});
-        else fireCustomProj(u,"arrow",Math.sin(va),Math.cos(va),40,dmg*0.85,{pierce:true});}
+        var off=(vi-(vn-1)/2)*1.15; /* fan across the crosshair */
+        if(def.kind==="proj"){
+          var vAim={x:Math.sin(va),z:Math.cos(va)};
+          if(aimPoint)vAim.point=aimPtAt(aimPoint.x-dz*off+rand(-0.5,0.5),
+            aimPoint.z+dx*off+rand(-0.5,0.5),aimPoint.y);
+          fireProjectile(u,null,1.1,0.85,vAim);
+        } else {
+          var vOpts={pierce:true,spread:0.7};
+          if(aimPoint)vOpts.point=aimPtAt(aimPoint.x-dz*off,aimPoint.z+dx*off,aimPoint.y);
+          fireCustomProj(u,"arrow",Math.sin(va),Math.cos(va),40,dmg*0.85,vOpts);
+        }}
       snd(def.weapon==="gun"||def.weapon==="musket"?"gun":"bow");
       break; }
     case "aimed": {
       snd("gun"); shake=Math.min(0.8,shake+0.2);
-      fireCustomProj(u,"bullet",dx,dz,78,dmg*2.4,{pierce:true,knock:8,life:2});
+      var aOpts={pierce:true,knock:8,life:2,spread:0.3};
+      if(aimPoint)aOpts.point=aimPoint.clone();
+      fireCustomProj(u,"bullet",dx,dz,78,dmg*2.4,aOpts);
       spawnP(p.x+dx*1.2,p.y+2,p.z+dz*1.2,10,0xffd166,1.6,1.6,0.4,0);
       break; }
     case "freeze": {
       snd("zap");
       for(var fi=-1;fi<=1;fi++){var fa=u.yaw+fi*0.1;
-        fireCustomProj(u,"arrow",Math.sin(fa),Math.cos(fa),44,dmg*0.9,
-          {pierce:true,freeze:2.4,knock:3});}
+        var fOpts={pierce:true,freeze:2.4,knock:3,spread:0.5};
+        if(aimPoint)fOpts.point=aimPtAt(aimPoint.x-dz*fi*1.4,aimPoint.z+dx*fi*1.4,aimPoint.y);
+        fireCustomProj(u,"arrow",Math.sin(fa),Math.cos(fa),44,dmg*0.9,fOpts);}
       spawnP(p.x,p.y+2,p.z,14,0xbfe8ff,2,2.4,0.7,1);
       break; }
     case "freezenova": {
@@ -1744,17 +1863,20 @@ function doSpecial(u,yaw){
       break; }
     case "barrage": {
       snd("boom");
-      var bn=7;
+      var bn=7,ba2=clampAim(36,3);
       for(var bi=0;bi<bn;bi++){
         var ba=u.yaw+(bi-(bn-1)/2)*0.13;
+        var bOpts={vy:11+Math.random()*3,grav:19,aoe:4.2,life:4,spread:0.8};
+        if(ba2)bOpts.point=aimPtAt(ba2.x+rand(-2.8,2.8),ba2.z+rand(-2.8,2.8),0.9);
         fireCustomProj(u,def.proj||"rock",Math.sin(ba),Math.cos(ba),
-          21+Math.random()*5,Math.max(38,dmg*0.95),
-          {vy:11+Math.random()*3,grav:19,aoe:4.2,life:4});}
+          21+Math.random()*5,Math.max(38,dmg*0.95),bOpts);}
       u.vx-=dx*2.4;u.vz-=dz*2.4;
       break; }
     case "eyebeams": {
       snd("zap"); u.vy=Math.max(u.vy,6.5);
-      var ex=p.x+dx*19,ez=p.z+dz*19;
+      var ea=clampAim(20,5);
+      var ex=ea?ea.x:p.x+dx*19,ez=ea?ea.z:p.z+dz*19;
+      var beamLen=ea?clamp(ea.d,6,20):19;
       var eye=new THREE.Vector3(p.x,p.y+2.6,p.z);
       spawnBeam(eye,new THREE.Vector3(ex,1.2,ez),0xff5040,0.16);
       spawnBeam(new THREE.Vector3(p.x-dz*0.3,p.y+2.6,p.z+dx*0.3),
@@ -1762,7 +1884,7 @@ function doSpecial(u,yaw){
       units.forEach(function(e){if(e.alive&&e.team!==u.team){
         var ep=unitPos(e),rx=ep.x-p.x,rz=ep.z-p.z;
         var along=rx*dx+rz*dz,lat=Math.abs(rx*dz-rz*dx);
-        if(along>0&&along<20&&lat<1.9)
+        if(along>0&&along<beamLen+1&&lat<1.9)
           dealDamage(u,e,dmg*1.5,dx,dz,10,{noDodge:true});}});
       explode(ex,0.8,ez,3.4,dmg,u.team,u,0xff8c2e);
       break; }
@@ -1809,15 +1931,18 @@ function playerSpecial(){
     setHint("⭐ "+sp.name+" recharging… "+possessed.specialCd.toFixed(1)+"s");
     return;
   }
+  var aim=currentAim(possessed);
+  crossBloom=1.2;
   if(typeof NET!=="undefined"&&NET&&NET.mode==="guest"){
     possessed.specialCd=sp.cd; possessed.attackT=1;
-    netSend({t:"special",id:possessed.netId,yaw:possYaw});
+    netSend({t:"special",id:possessed.netId,yaw:possYaw,
+      ax:netR2(aim.point.x),ay:netR2(aim.point.y),az:netR2(aim.point.z)});
     snd("pop"); updateSpecialBtn();
     setHint(sp.icon+" "+sp.name+"!");
     return;
   }
-  possessed.yaw=possYaw;
-  if(doSpecial(possessed,possYaw))setHint(sp.icon+" "+sp.name+"!");
+  possessed.yaw=Math.atan2(aim.x,aim.z);
+  if(doSpecial(possessed,possessed.yaw,aim))setHint(sp.icon+" "+sp.name+"!");
 }
 
 /* ================= AI + WOBBLE PHYSICS ================= */
@@ -1860,8 +1985,9 @@ function updateUnit(u,dt){
     if(u.pendingSlam){u.pendingSlam.t-=dt;
       if(u.pendingSlam.t<=0){var ps=u.pendingSlam;u.pendingSlam=null;
         var pp=unitPos(u);
-        explode(pp.x,0.8,pp.z,ps.radius,ps.dmg,u.team,u,ps.color||0xffd166);
-        spawnRing(pp.x,pp.z,ps.color||0xffd166,ps.radius*1.6);
+        var psx=typeof ps.x==="number"?ps.x:pp.x, psz=typeof ps.z==="number"?ps.z:pp.z;
+        explode(psx,0.8,psz,ps.radius,ps.dmg,u.team,u,ps.color||0xffd166);
+        spawnRing(psx,psz,ps.color||0xffd166,ps.radius*1.6);
         shake=Math.min(1,shake+0.35); rigImpulse(u,3.5,0,0.3);}}
     if(hasFlag(def,"U")){u.summonT-=dt; if(u.summonT<=0){u.summonT=rand(6,9);summonMinion(u);}}
     if(u===possessed){
@@ -2447,10 +2573,16 @@ function updateCamera(dt){
     var p=unitPos(possessed);
     var fx=Math.sin(possYaw),fz=Math.cos(possYaw);
     var dist=8.5+possessed.def.scale*2.2;
+    /* possPitch is the aim: drag up = crosshair rises to the horizon and
+       beyond, drag down = camera climbs and the crosshair drops to his feet */
+    var camY=Math.max(p.y+2.2+dist*Math.sin(possPitch)+possessed.def.scale,p.y+0.75);
     var desired=new THREE.Vector3(p.x-fx*dist*Math.cos(possPitch),
-      p.y+2.2+dist*Math.sin(possPitch)+possessed.def.scale,p.z-fz*dist*Math.cos(possPitch));
+      camY,p.z-fz*dist*Math.cos(possPitch));
     camera.position.lerp(desired,1-Math.exp(-dt*7));
-    camera.lookAt(p.x+fx*7+shx,p.y+1.9*possessed.def.scale+shy,p.z+fz*7);
+    var lookDist=7-clamp(possPitch-0.3,0,0.65)*4.5;
+    var lookY=p.y+1.9*possessed.def.scale
+      +clamp(-possPitch,0,0.32)*7-clamp(possPitch-0.3,0,0.65)*1.1;
+    camera.lookAt(p.x+fx*lookDist+shx,lookY+shy,p.z+fz*lookDist);
     return;
   }
   if(camMode==="free"){
@@ -2483,6 +2615,92 @@ function updateCamera(dt){
     camTarget.z+Math.cos(camYaw)*cp*camDist);
   camera.lookAt(camTarget.x,camTarget.y,camTarget.z);
 }
+/* ================= CROSSHAIR AIM =================
+   While possessing, the center of the screen is the aim point: dragging
+   (finger or mouse) swings the camera and the crosshair with it. Attacks
+   and specials fire at aimState.point; the crosshair turns amber over an
+   enemy and red when that enemy is inside the fighter's range. */
+function crosshairRange(u){
+  var d=u.def;
+  /* red must mean "this will actually connect" (enemy size adds on top) */
+  if(d.kind==="melee")return d.range+0.55;
+  if(d.kind==="breath"||d.kind==="shout")return d.range+0.5;
+  if(d.kind==="heal"||d.kind==="buff")return d.range+4;
+  return d.range+2; /* proj/zap: a little slack, shots fly on past it */
+}
+function updateCrosshair(dt){
+  var el=$("crosshair");
+  if(!possessed||!possessed.alive||gameState!=="battle"){
+    if(crossState!=="off"){crossState="off";el.className="";
+      aimState.valid=false;aimState.enemy=null;aimState.label="";}
+    return;
+  }
+  var origin=camera.position;
+  var dir=new THREE.Vector3(); camera.getWorldDirection(dir);
+  /* nearest enemy the center ray passes through (forgiving radius) */
+  var best=null,bestT=1e9;
+  for(var i=0;i<units.length;i++){var e=units[i];
+    if(!e.alive||e.team===possessed.team)continue;
+    var ep=unitPos(e);
+    var cx=ep.x,cy=ep.y+1.35*e.def.scale,cz=ep.z;
+    var ox=cx-origin.x,oy=cy-origin.y,oz=cz-origin.z;
+    var t=ox*dir.x+oy*dir.y+oz*dir.z;
+    if(t<2||t>95)continue;
+    var px=origin.x+dir.x*t-cx,py=origin.y+dir.y*t-cy,pz=origin.z+dir.z*t-cz;
+    var r=1.15*e.def.scale+0.4+t*0.01;
+    if(px*px+py*py+pz*pz<r*r&&t<bestT){best=e;bestT=t;}
+  }
+  var groundT=dir.y<-0.02?-origin.y/dir.y:1e9;
+  var point,enemy=null;
+  if(best&&bestT<=groundT+1.5){
+    var bp=unitPos(best);
+    point=new THREE.Vector3(bp.x,bp.y+1.35*best.def.scale,bp.z); enemy=best;
+  } else if(groundT<110){
+    point=new THREE.Vector3(origin.x+dir.x*groundT,0.9,origin.z+dir.z*groundT);
+  } else {
+    point=new THREE.Vector3(origin.x+dir.x*70,origin.y+dir.y*70,origin.z+dir.z*70);
+  }
+  /* never aim inside his own feet: keep the point a step in front */
+  var p=unitPos(possessed);
+  var dx=point.x-p.x,dz=point.z-p.z,dh=Math.hypot(dx,dz);
+  if(dh<3){
+    point.x=p.x+Math.sin(possYaw)*3; point.z=p.z+Math.cos(possYaw)*3;
+    if(!enemy)point.y=Math.max(point.y,1.0);
+    dh=3;
+  }
+  aimState.point.copy(point); aimState.enemy=enemy; aimState.dist=dh;
+  aimState.valid=true;
+  aimState.inRange=!!enemy&&dh<=crosshairRange(possessed)+0.8*enemy.def.scale;
+  crossBloom=Math.max(0,crossBloom-dt*3.2);
+  var state=enemy?(aimState.inRange?"lock":"track"):"";
+  var cls="show"+(state?" "+state:"")+(possessed.def.kind==="melee"?" melee":"");
+  if(cls!==crossState){crossState=cls;el.className=cls;}
+  var spread=(state==="lock"?4.5:state==="track"?6:7)
+    +crossBloom*9+(possessed.moveAmt||0)*3;
+  el.style.setProperty("--spread",spread.toFixed(1)+"px");
+  if(enemy){
+    var label=enemy.def.name+" · "+Math.round(dh)+"m"+
+      (aimState.inRange?"":" · out of range");
+    if(label!==aimState.label){aimState.label=label;$("chLabel").textContent=label;}
+  }
+}
+/* the shot the player is asking for right now: crosshair point (with a
+   touch of target lead) + horizontal direction from the fighter to it */
+function currentAim(u){
+  if(aimState.valid&&u===possessed){
+    var pt=aimState.point.clone(),e=aimState.enemy;
+    if(e&&e.alive){
+      var tof=clamp(aimState.dist/Math.max(12,u.def.projSpd||26),0,1.2);
+      pt.x+=(e.velX||0)*tof*0.55; pt.z+=(e.velZ||0)*tof*0.55;
+      pt.y=unitPos(e).y+1.3*e.def.scale;
+    }
+    var p=unitPos(u),dx=pt.x-p.x,dz=pt.z-p.z,dl=Math.hypot(dx,dz)||1;
+    return{x:dx/dl,z:dz/dl,point:pt,enemy:e&&e.alive?e:null};
+  }
+  var fx=Math.sin(possYaw),fz=Math.cos(possYaw),pp=unitPos(u);
+  return{x:fx,z:fz,enemy:null,
+    point:new THREE.Vector3(pp.x+fx*12,1.2,pp.z+fz*12)};
+}
 /* ================= POSSESS & PLAYER INPUT ================= */
 var keys={},joyVec={x:0,y:0},playerBlocking=false,playerAttacking=false;
 function playerMoveVector(){
@@ -2514,7 +2732,7 @@ function possess(u){
   $("possessUi").classList.add("show");
   $("possessBtn").textContent="🚪 Release fighter";
   var sp=specialFor(u.def);
-  setHint("🕹 You ARE the "+u.def.name+"! Move • ATK • ⭐ "+sp.name+" ("+sp.cd+"s cooldown)");
+  setHint("🕹 You ARE the "+u.def.name+"! Drag to aim the crosshair 🎯 — ATK and ⭐ "+sp.name+" fire where it points");
   snd("pop"); updatePossessInfo();
   if(typeof NET!=="undefined"&&NET&&NET.mode==="guest")netSendInput(true);
 }
@@ -2542,17 +2760,19 @@ function updateSpecialBtn(){
 }
 function playerAttack(){
   if(!possessed||!possessed.alive||gameState!=="battle")return;
+  if(possessed.cooldown>0)return;
+  var aim=currentAim(possessed); /* shoot where the crosshair points */
+  crossBloom=1;
   if(typeof NET!=="undefined"&&NET&&NET.mode==="guest"){
-    if(possessed.cooldown>0)return;
     possessed.cooldown=possessed.def.rate; possessed.attackT=1; playerAttacking=true;
     setTimeout(function(){playerAttacking=false;},260);
-    netSend({t:"attack",id:possessed.netId,yaw:possYaw}); snd("swing"); return;
+    netSend({t:"attack",id:possessed.netId,yaw:possYaw,
+      ax:netR2(aim.point.x),ay:netR2(aim.point.y),az:netR2(aim.point.z)});
+    snd("swing"); return;
   }
-  if(possessed.cooldown>0)return;
-  possessed.yaw=possYaw; playerAttacking=true;
+  possessed.yaw=Math.atan2(aim.x,aim.z); playerAttacking=true;
   setTimeout(function(){playerAttacking=false;},260);
-  var aim={x:Math.sin(possYaw),z:Math.cos(possYaw)};
-  doAttack(possessed,possessed.target,aim);
+  doAttack(possessed,aim.enemy||possessed.target,aim);
 }
 function playerJump(){
   if(!possessed||!possessed.alive)return;
@@ -2766,7 +2986,7 @@ canvas.addEventListener("pointermove",function(e){
     var mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
     if(pinchMid){
       var mdx=mid.x-pinchMid.x,mdy=mid.y-pinchMid.y;
-      if(possessed){possYaw-=mdx*0.006;possPitch=clamp(possPitch+mdy*0.004,-0.15,1.05);}
+      if(possessed){possYaw-=mdx*0.006;possPitch=clamp(possPitch+mdy*0.0045,-0.32,0.95);}
       else if(camMode==="free"){freeYaw-=mdx*0.005;freePitch=clamp(freePitch-mdy*0.004,-1.25,1.25);}
       else{camYaw-=mdx*0.006;camPitch=clamp(camPitch+mdy*0.004,0.14,1.35);}
     }
@@ -2781,7 +3001,8 @@ canvas.addEventListener("pointermove",function(e){
   if(Math.hypot(e.clientX-orbitDrag.x,e.clientY-orbitDrag.y)>9)orbitDrag.moved=true;
   if(!orbitDrag.moved)return;
   if(possessed){
-    possYaw-=dx*0.006; possPitch=clamp(possPitch+dy*0.004,-0.15,1.05);
+    /* drag = aim: right/left swings the crosshair, up raises it, down drops it */
+    possYaw-=dx*0.006; possPitch=clamp(possPitch+dy*0.0045,-0.32,0.95);
   } else if(camMode==="free"){
     freeYaw-=dx*0.005; freePitch=clamp(freePitch-dy*0.004,-1.25,1.25);
   } else {
@@ -3164,6 +3385,7 @@ function loop(){
     }
     if(typeof netTick==="function")netTick(rawDt);
     updateCamera(rawDt);
+    updateCrosshair(rawDt);
     renderer.render(scene,camera);
   }catch(err){
     var d=$("err");d.style.display="block";d.textContent="Error: "+err.message;
@@ -3628,6 +3850,16 @@ function netReplicaUpdate(u,dt){
   }
   animateUnit(u,dt,vx,vz);
 }
+/* rebuild the guest's crosshair aim on the host (clamped to sane bounds) */
+function netAimFromMsg(u,msg){
+  if(typeof msg.ax!=="number"||typeof msg.az!=="number"||
+     !isFinite(msg.ax)||!isFinite(msg.az))return null;
+  var pt=new THREE.Vector3(clamp(msg.ax,-70,70),
+    clamp(typeof msg.ay==="number"&&isFinite(msg.ay)?msg.ay:1.2,0,14),
+    clamp(msg.az,-50,50));
+  var p=unitPos(u),dx=pt.x-p.x,dz=pt.z-p.z,dl=Math.hypot(dx,dz)||1;
+  return{x:dx/dl,z:dz/dl,point:pt,enemy:null};
+}
 function netSendInput(force){
   if(NET.mode!=="guest")return;
   var mv=possessed?playerMoveVector():{x:0,z:0,amt:0};
@@ -3749,15 +3981,17 @@ function netHandle(msg){
       if(NET.mode==="host"){
         var au=netUnitByNetId(msg.id);
         if(au&&au.alive&&au.team==="red"&&gameState==="battle"&&au.cooldown<=0){
-          au.yaw=+msg.yaw||au.yaw;
-          doAttack(au,au.target,{x:Math.sin(au.yaw),z:Math.cos(au.yaw)});
+          var aAim=netAimFromMsg(au,msg);
+          au.yaw=aAim?Math.atan2(aAim.x,aAim.z):(+msg.yaw||au.yaw);
+          doAttack(au,au.target,aAim||{x:Math.sin(au.yaw),z:Math.cos(au.yaw)});
         }
       }
       break;
     case "special":
       if(NET.mode==="host"){
         var su=netUnitByNetId(msg.id);
-        if(su&&su.alive&&su.team==="red")doSpecial(su,+msg.yaw);
+        if(su&&su.alive&&su.team==="red")
+          doSpecial(su,+msg.yaw,netAimFromMsg(su,msg));
       }
       break;
     case "fx":
@@ -3933,8 +4167,20 @@ function netSelfTest(){
     var red=units.filter(function(u){return u.team==="red";})[0];
     netHandle({t:"input",from:"guest-test",mid:"gt:3",id:red.netId,mx:-1,mz:0,yaw:-Math.PI/2,block:false});
     log.push("guest input stored for netId="+NET.guestInput.id);
-    netHandle({t:"attack",from:"guest-test",mid:"gt:4",id:red.netId,yaw:-Math.PI/2});
-    log.push("guest attack -> red cooldown="+red.cooldown.toFixed(2));
+    netHandle({t:"attack",from:"guest-test",mid:"gt:4",id:red.netId,yaw:-Math.PI/2,
+      ax:-12,ay:1.3,az:0});
+    log.push("guest crosshair attack -> red cooldown="+red.cooldown.toFixed(2)+
+      " yaw="+red.yaw.toFixed(2));
+    /* crosshair-aimed projectile flies at the aim point */
+    var archer=units.filter(function(u){return u.def.name==="Archer";})[0];
+    archer.cooldown=0;
+    var projBefore=projectiles.length;
+    doAttack(archer,null,{x:1,z:0,enemy:null,
+      point:new THREE.Vector3(0,1.3,3)});
+    var lastProj=projectiles[projectiles.length-1];
+    log.push("aimed shot spawned="+(projectiles.length===projBefore+1)+
+      " vel="+(lastProj?lastProj.vel.toArray().map(function(v){
+        return v.toFixed(1);}).join(","):"none"));
     /* special powers: host unit + guest-requested */
     var knight=units.filter(function(u){return u.team==="blue";})[0];
     knight.specialCd=0;
@@ -3982,6 +4228,16 @@ loadPreset(0);
 $("presetSel").value="0";
 camYaw=0; camPitch=0.66;
 window.BS={units:units,defs:UNIT_DEFS,start:startBattle,possessRandom:possessRandom,
+  possess:possess,release:releasePossess,attack:playerAttack,special:playerSpecial,
+  setAim:function(yaw,pitch){possYaw=yaw;possPitch=pitch;},
+  aim:function(){return{valid:aimState.valid,
+    enemy:aimState.enemy?aimState.enemy.def.name:null,
+    dist:+aimState.dist.toFixed(1),inRange:aimState.inRange,cross:crossState,
+    point:[+aimState.point.x.toFixed(1),+aimState.point.y.toFixed(1),
+           +aimState.point.z.toFixed(1)],
+    projectiles:projectiles.length,
+    projVel:projectiles.length?projectiles[projectiles.length-1].vel.toArray()
+      .map(function(v){return +v.toFixed(1);}):null};},
   paintLine:function(x1,z1,x2,z2){painting={id:-1,lastX:x1,lastZ:z1,placed:0,erased:0,hinted:false};
     if(eraseMode)painting.erased+=eraseAt({x:x1,z:z1},2.1);
     else painting.placed+=placeClusterAt({x:x1,z:z1},false).placed;
