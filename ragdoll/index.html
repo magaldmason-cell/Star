@@ -102,7 +102,7 @@
   <button class="chip" id="soundBtn">🔊</button>
   <button class="chip" id="hideBtn">🙈 Hide UI</button>
 </div>
-<div id="hint">Pick a unit below, tap your side to place it. Then hit START BATTLE!</div>
+<div id="hint">Pick a unit below, then drag your finger on a side to paint your army! Two fingers drag to move the camera.</div>
 
 <div id="panel">
   <div class="row" id="factionRow"></div>
@@ -314,7 +314,9 @@ sun.shadow.mapSize.set(1536, 1536);
 sun.shadow.camera.left=-70; sun.shadow.camera.right=70; sun.shadow.camera.top=55; sun.shadow.camera.bottom=-55;
 sun.shadow.camera.far=180; sun.shadow.bias=-0.0004;
 scene.add(sun);
-scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x6a7a52, 0.95));
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x6a7a52, 1.0));
+var fill=new THREE.DirectionalLight(0xbcd8ff,0.55);
+fill.position.set(-45,32,-40); scene.add(fill);
 var ARENA = {x:46, z:30};
 var matCache = {};
 function mat(color, rough){ var k=color+"_"+(rough||0.75);
@@ -515,7 +517,8 @@ function buildWeapon(wname, accent){
     case "sword": case "katana": case "rapier":
       add(part(GEO.cyl,dark,0.11,0.34,0.11,0,0.1,0));
       add(part(GEO.box,gold,wname==="rapier"?0.3:0.44,0.09,0.14,0,0.3,0));
-      add(part(GEO.box,steel,wname==="rapier"?0.07:0.15,wname==="katana"?1.35:1.15,0.05,0,0.95,0)); break;
+      add(part(GEO.box,steel,wname==="rapier"?0.07:0.15,wname==="katana"?1.35:1.15,0.05,0,0.95,0));
+      add(part(GEO.cone,steel,wname==="rapier"?0.08:0.16,0.34,0.06,0,wname==="katana"?1.78:1.68,0)); break;
     case "dagger": add(part(GEO.cyl,dark,0.1,0.26,0.1,0,0.06,0));
       add(part(GEO.box,steel,0.13,0.62,0.05,0,0.5,0)); break;
     case "axe": add(part(GEO.cyl,wood,0.11,1.15,0.11,0,0.5,0));
@@ -536,8 +539,11 @@ function buildWeapon(wname, accent){
       var pk=add(part(GEO.box,steel,0.12,0.18,1.15,0,1.08,0)); pk.rotation.x=0.15; break;
     case "bow": { var bow=add(new THREE.Mesh(new THREE.TorusGeometry(0.62,0.05,8,20,Math.PI),wood));
       bow.rotation.z=Math.PI/2; bow.position.y=0.55; bow.castShadow=true;
-      add(part(GEO.cyl,mat(0xf0e6d2),0.025,1.24,0.025,0,0.55,0)); break; }
+      add(part(GEO.cyl,mat(0xf0e6d2),0.025,1.24,0.025,0,0.55,0));
+      var arr=add(part(GEO.cyl,wood,0.045,1.05,0.045,0,0.55,0.18)); arr.rotation.x=Math.PI/2;
+      var atip=add(part(GEO.cone,steel,0.12,0.3,0.12,0,0.55,0.82)); atip.rotation.x=Math.PI/2; break; }
     case "gun": case "blunder": add(part(GEO.box,wood,0.16,0.22,0.55,0,0.05,0.1));
+      var grip=add(part(GEO.box,dark,0.13,0.34,0.16,0,-0.16,-0.05)); grip.rotation.x=0.35;
       var gb=add(part(GEO.cyl,dark,0.11,0.6,0.11,0,0.16,0.42)); gb.rotation.x=Math.PI/2; break;
     case "musket": add(part(GEO.box,wood,0.15,0.2,1.0,0,0.02,0.2));
       var mb=add(part(GEO.cyl,dark,0.09,1.15,0.09,0,0.14,0.55)); mb.rotation.x=Math.PI/2; break;
@@ -570,52 +576,96 @@ function buildUnitMesh(def, team){
   var body=new THREE.Group();           /* wobble lean / tumble */
   root.add(body);
   var tc=TEAM_COLOR[team], td=TEAM_DARK[team], accent=def.fcolor;
-  var skin = def.name.indexOf("Skeleton")===0 ? mat(0xf4f1e6,0.5) : mat(0xf2c79b,0.65);
+  var skinColor = def.name.indexOf("Skeleton")===0?0xf4f1e6 : def.name==="Zombie"?0x9ab86a :
+    def.name==="Vampire"||def.name==="Banshee"?0xe6d9ec : def.name==="Cactus"?0x3e8e4f :
+    def.name==="Scarecrow"?0xe3c878 : def.name==="Ice Giant"||def.name==="Ullr"?0xcfe8f4 :
+    def.name==="Tree Giant"?0x8a6a4e : def.name==="Reaper"||def.name==="Dark Peasant"?0xcfc4b8 : 0xf2c79b;
+  var skin = mat(skinColor,0.65);
   var parts={};
   if(def.body==="human"){
-    var torso=part(GEO.capsule,mat(tc),1.08,0.72,0.82,0,1.38,0); body.add(torso);
-    var headG=new THREE.Group(); headG.position.set(0,2.12,0); body.add(headG);
+    parts.detail=[];
+    function det(m){m.castShadow=false;parts.detail.push(m);return m;}
+    var armored=["helmet","plume","horned","winged"].indexOf(def.hat)>=0||def.cost>=650;
+    var steelM=mat(0xb9c2cc,0.32), accentM=mat(accent,0.55);
+    var torsoColor=def.name==="Cactus"?0x3e8e4f:def.name==="Scarecrow"?0xc9a86a:
+      def.name.indexOf("Skeleton")===0?0xe8e2d2:tc;
+    /* pelvis + tunic skirt, torso, chest plate / sash, belt */
+    body.add(part(GEO.cyl,mat(td),1.04,0.46,0.88,0,1.1,0));
+    var torso=part(GEO.capsule,mat(torsoColor),1.06,0.7,0.8,0,1.5,0); body.add(torso);
+    var chest=part(GEO.sph,armored?steelM:accentM,0.92,0.95,0.42,0,1.62,0.3); body.add(chest);
+    var sash=det(part(GEO.box,armored?mat(tc):mat(0xf4f1e6,0.6),0.24,1.05,0.1,0.02,1.52,0.47));
+    sash.rotation.z=0.62; body.add(sash);
+    body.add(det(part(GEO.cyl,mat(0x4a3524,0.7),1.0,0.2,0.84,0,1.24,0)));
+    body.add(det(part(GEO.box,mat(0xffc93c,0.3),0.24,0.18,0.08,0,1.24,0.44)));
+    /* neck + head with face */
+    body.add(det(part(GEO.cyl,skin,0.36,0.34,0.36,0,2.02,0)));
+    var headG=new THREE.Group(); headG.position.set(0,2.14,0); body.add(headG);
     headG.add(part(GEO.sph,skin,0.84,0.88,0.84,0,0.2,0));
-    /* googly eyes */
     [-0.15,0.15].forEach(function(x){
-      headG.add(part(GEO.sph,mat(0xffffff,0.4),0.2,0.24,0.12,x,0.26,0.33));
-      headG.add(part(GEO.sph,mat(0x1a1a22,0.4),0.09,0.11,0.06,x,0.26,0.4));
+      headG.add(part(GEO.sph,mat(0xffffff,0.35),0.21,0.25,0.13,x,0.28,0.33));
+      headG.add(det(part(GEO.sph,mat(0x1a1a22,0.35),0.1,0.12,0.07,x,0.28,0.41)));
+      var brow=det(part(GEO.box,mat(0x4a3524),0.2,0.05,0.05,x,0.45,0.38));
+      brow.rotation.z=x<0?-0.25:0.25; headG.add(brow);
+      headG.add(det(part(GEO.sph,skin,0.16,0.22,0.1,x*2.75,0.2,0))); /* ears */
     });
+    var nose=det(part(GEO.cone,skin,0.16,0.3,0.16,0,0.12,0.45)); nose.rotation.x=1.35; headG.add(nose);
+    headG.add(det(part(GEO.box,mat(0x8a4a3a,0.6),0.24,0.06,0.05,0,-0.06,0.4))); /* mouth */
+    if(def.hat==="none"||def.hat==="headband"){
+      var hairCols=[0x4a3524,0x23232e,0xd9a441,0xa85a2e,0x8a8f94];
+      var hc=hairCols[Math.abs(def.name.charCodeAt(0)+def.name.length)%hairCols.length];
+      headG.add(part(GEO.sph,mat(hc,0.8),0.9,0.66,0.9,0,0.44,-0.08));
+    }
     var hat=buildHat(def.hat,accent,team); hat.position.y=0.42; headG.add(hat);
     parts.head=headG;
+    /* two-segment arms: shoulder pad, upper arm (sleeve), forearm, hand */
     function arm(side){
-      var sh=new THREE.Group(); sh.position.set(side*0.62,1.74,0); body.add(sh);
-      sh.add(part(GEO.capsule,mat(tc),0.4,0.6,0.4,0,-0.42,0));
-      sh.rotation.z=side*0.22; return sh;
+      var sh=new THREE.Group(); sh.position.set(side*0.62,1.78,0); body.add(sh);
+      sh.add(part(GEO.sph,armored?steelM:accentM,0.54,0.5,0.54,side*0.05,0.08,0));
+      sh.add(part(GEO.capsule,mat(td),0.38,0.42,0.38,0,-0.3,0));
+      var el=new THREE.Group(); el.position.set(0,-0.56,0); sh.add(el);
+      el.add(part(GEO.capsule,armored?steelM:skin,0.33,0.38,0.33,0,-0.27,0));
+      el.add(part(GEO.sph,armored?steelM:skin,0.31,0.31,0.31,0,-0.58,0.02));
+      el.rotation.x=-0.35;
+      sh.rotation.z=side*0.24;
+      return {sh:sh,el:el};
     }
-    parts.armL=arm(-1); parts.armR=arm(1);
+    var aL=arm(-1),aR=arm(1);
+    parts.armL=aL.sh; parts.armR=aR.sh; parts.forearmL=aL.el; parts.forearmR=aR.el;
     var weapon=buildWeapon(def.weapon,accent);
-    weapon.position.set(0,-0.9,0.05); parts.armR.add(weapon); parts.weapon=weapon;
+    weapon.position.set(0,-0.6,0.05); weapon.rotation.x=-0.12;
+    parts.forearmR.add(weapon); parts.weapon=weapon;
     if((" "+def.flags+" ").indexOf(" S ")>=0){
       var shield=new THREE.Group();
-      shield.add(part(GEO.box,mat(accent,0.5),0.12,1.15,0.85,0,0,0));
-      shield.add(part(GEO.sph,mat(0xc7d0da,0.3),0.2,0.2,0.2,-0.1,0,0));
-      shield.position.set(-0.22,-0.75,0.15); parts.armL.add(shield);
+      shield.add(part(GEO.box,accentM,0.13,1.2,0.88,0,0,0));
+      shield.add(part(GEO.box,mat(tc),0.06,0.95,0.2,-0.09,0,0));
+      shield.add(det(part(GEO.sph,steelM,0.22,0.22,0.22,-0.12,0,0)));
+      shield.position.set(-0.24,-0.45,0.14); shield.rotation.y=0.45;
+      parts.forearmL.add(shield);
     }
     if(def.name==="Super Peasant"||def.name==="Dark Peasant"||def.name==="Void Monarch"){
-      var cape=part(GEO.box,mat(def.name==="Super Peasant"?0xd63b3b:0x2b2140),0.95,1.7,0.08,0,1.25,-0.48);
+      var cape=part(GEO.box,mat(def.name==="Super Peasant"?0xd63b3b:0x2b2140),0.95,1.7,0.08,0,1.3,-0.5);
       cape.rotation.x=0.18; body.add(cape);
     }
-    if((" "+def.flags+" ").indexOf(" F ")>=0 && def.body==="human"){
+    if((" "+def.flags+" ").indexOf(" F ")>=0){
       parts.wings=[];
       [-1,1].forEach(function(s){
-        var w=new THREE.Group(); w.position.set(s*0.3,1.85,-0.35);
+        var w=new THREE.Group(); w.position.set(s*0.3,1.9,-0.35);
         var wm=part(GEO.cone,mat(0xf4f8fc,0.6),0.16,1.7,0.75,s*0.75,0.25,0);
         wm.rotation.z=s*1.25; w.add(wm); body.add(w); parts.wings.push(w);
       });
     }
+    /* two-segment legs: thigh (pants), shin, boot */
     function leg(side){
-      var hip=new THREE.Group(); hip.position.set(side*0.26,1.0,0); body.add(hip);
-      hip.add(part(GEO.capsule,mat(td),0.38,0.6,0.38,0,-0.45,0));
-      hip.add(part(GEO.box,mat(0x4a3524),0.34,0.2,0.55,0,-0.92,0.1));
-      return hip;
+      var hip=new THREE.Group(); hip.position.set(side*0.27,1.04,0); body.add(hip);
+      hip.add(part(GEO.capsule,mat(td),0.42,0.42,0.42,0,-0.28,0));
+      var knee=new THREE.Group(); knee.position.set(0,-0.54,0); hip.add(knee);
+      knee.add(part(GEO.capsule,def.name.indexOf("Skeleton")===0?skin:mat(td),0.35,0.36,0.35,0,-0.24,0));
+      knee.add(part(GEO.box,mat(0x4a3524,0.7),0.36,0.2,0.58,0,-0.48,0.1));
+      knee.rotation.x=0.08;
+      return {hip:hip,knee:knee};
     }
-    parts.legL=leg(-1); parts.legR=leg(1);
+    var lL=leg(-1),lR=leg(1);
+    parts.legL=lL.hip; parts.legR=lR.hip; parts.shinL=lL.knee; parts.shinR=lR.knee;
   } else if(def.body==="beast"){
     var fur = def.name==="Mammoth"?0x8a6a4e : def.name==="Raptor"?0x5d9a4e : def.name==="Dino Rider"?0x6aa84f : 0x7a5230;
     var b=part(GEO.capsule,mat(fur),1.5,1.7,1.35,0,1.55,0); b.rotation.x=Math.PI/2; body.add(b);
@@ -652,6 +702,10 @@ function buildUnitMesh(def, team){
       rider.add(part(GEO.sph,skin,0.66,0.7,0.66,0,1.35,0));
       var rh=buildHat(def.hat,accent,team); rh.position.y=1.75; rider.add(rh);
       var rw=buildWeapon(def.weapon,accent); rw.position.set(0.55,0.75,0.2); rw.rotation.x=1.2; rider.add(rw);
+      [-1,1].forEach(function(sd){
+        var ra=part(GEO.capsule,mat(tc),0.32,0.55,0.32,sd*0.52,0.55,0.08); ra.rotation.z=sd*0.35; rider.add(ra);
+        var rl=part(GEO.capsule,mat(td),0.34,0.55,0.34,sd*0.5,-0.25,0.15); rl.rotation.z=sd*0.5; rider.add(rl);
+      });
       parts.rider=rider;
     }
     parts.armL=parts.armR=null;
@@ -744,7 +798,7 @@ function buildUnitMesh(def, team){
   root.scale.setScalar(def.scale);
   /* health bar */
   var barBg=makeBar(0x222a38), barFg=makeBar(0x37c94e);
-  var barY = def.body==="human"?3.15:3.6;
+  var barY = def.body==="human"?3.4:3.6;
   barBg.scale.set(1.05,0.17,1); barFg.scale.set(0.99,0.12,1);
   barBg.position.y=barY; barFg.position.y=barY;
   root.add(barBg); root.add(barFg);
@@ -757,6 +811,7 @@ function buildUnitMesh(def, team){
 
 /* ================= STATE ================= */
 var units=[], projectiles=[], beams=[], rings=[];
+var detailOn=true; /* tiny face/belt details hide in mega battles */
 var gameState="placement"; /* placement | battle | ended */
 var budget=600, sandbox=true, currentPreset=-1, currentMap=0;
 var battleTime=0, timeScale=1, slowMo=false, paused=false, showBars=true, soundOn=true;
@@ -874,6 +929,7 @@ function spawnUnit(defName,team,x,z,summoned){
     wobSeed:Math.random()*100 };
   built.root.traverse(function(o){o.userData.unit=u;
     if(o.isMesh&&Math.max(o.scale.x,o.scale.y,o.scale.z)<0.38)o.castShadow=false;});
+  if(built.parts.detail)built.parts.detail.forEach(function(m){m.visible=detailOn;});
   units.push(u);
   return u;
 }
@@ -1313,6 +1369,7 @@ function integrateBody(u,dt,dead){
   var downAngle=u.downBlend*(def.body==="veh"?0.35:1.42);
   u.body.rotation.x=u.leanX-downAngle+u.tumble;
   u.body.rotation.z=u.leanZ+u.downBlend*0.25*Math.sin(u.wobSeed);
+  u.body.rotation.y=lerp(u.body.rotation.y,0,dt*5);
   u.body.position.y=u.downBlend*0.25*def.scale;
   u.root.rotation.y=u.yaw;
   /* hit flash pop */
@@ -1324,8 +1381,12 @@ function integrateBody(u,dt,dead){
   if(show){var frac=clamp(u.hp/u.maxhp,0,1);
     u.barFg.scale.x=0.99*Math.max(0.02,frac);
     u.barFg.material.color.set(frac>0.55?0x37c94e:frac>0.28?0xffc93c:0xff5040);}
-  u.ring.visible=(u===possessed);
-  if(u.ring.visible){var rs=1+Math.sin(performance.now()*0.008)*0.12;u.ring.scale.set(rs,rs,1);}
+  u.ring.visible=u.alive||u.deadT<2;
+  var ringBase=def.body==="human"?1:1.55;
+  if(u===possessed){u.ring.material.color.set(0xffd166);u.ring.material.opacity=0.95;
+    var rs=ringBase*(1+Math.sin(performance.now()*0.008)*0.12);u.ring.scale.set(rs,rs,1);}
+  else{u.ring.material.color.set(TEAM_COLOR[u.team]);u.ring.material.opacity=0.34;
+    u.ring.scale.set(ringBase,ringBase,1);}
 }
 function animateUnit(u,dt,mx,mz){
   var def=u.def,parts=u.parts,t=performance.now()*0.001;
@@ -1345,6 +1406,12 @@ function animateUnit(u,dt,mx,mz){
     parts.legR.rotation.x=sw2*1.0*amp+Math.cos(t*6.3+u.wobSeed)*0.08;
     parts.legL.rotation.z=0.1+Math.sin(u.phase*0.5+u.wobSeed)*0.14*amp;
     parts.legR.rotation.z=-0.1-Math.cos(u.phase*0.5+u.wobSeed)*0.14*amp;
+    if(parts.shinL){ /* floppy knees bend as each leg swings through */
+      parts.shinL.rotation.x=0.1+(0.25+0.95*Math.max(0,Math.sin(u.phase+2.2)))*amp
+        +Math.sin(t*8.1+u.wobSeed)*0.09;
+      parts.shinR.rotation.x=0.1+(0.25+0.95*Math.max(0,Math.sin(u.phase+Math.PI+2.2)))*amp
+        +Math.cos(t*7.4+u.wobSeed)*0.09;
+    }
   }
   if(parts.legs)for(var i=0;i<parts.legs.length;i++){
     parts.legs[i].rotation.x=Math.sin(u.phase+(i%2?Math.PI:0)+(i>1?0.5:0))*0.75*amp;
@@ -1361,7 +1428,7 @@ function animateUnit(u,dt,mx,mz){
   if(parts.head&&def.body==="human"){
     parts.head.rotation.z=Math.sin(t*2.7+u.wobSeed)*0.16*(0.5+amp)+u.leanZ*0.5;
     parts.head.rotation.x=Math.sin(t*3.4+u.wobSeed*2)*0.1-u.leanX*0.45;
-    parts.head.position.y=2.12+Math.abs(Math.sin(u.phase))*0.09*amp;
+    parts.head.position.y=2.14+Math.abs(Math.sin(u.phase))*0.09*amp;
   }
   if(parts.armL&&parts.armR){
     var atk=u.attackT;
@@ -1369,10 +1436,14 @@ function animateUnit(u,dt,mx,mz){
       parts.armL.rotation.x+=dt*17*u.armFlail;
       parts.armR.rotation.x-=dt*15*u.armFlail;
       parts.armL.rotation.z=0.9; parts.armR.rotation.z=-0.9;
+      if(parts.forearmL){parts.forearmL.rotation.x=Math.sin(t*13+u.wobSeed)*1.15-0.3;
+        parts.forearmR.rotation.x=Math.cos(t*11.5+u.wobSeed)*1.15-0.3;}
     } else if(u.blocking){
       parts.armL.rotation.x=lerp(parts.armL.rotation.x,-1.35,dt*14);
       parts.armR.rotation.x=lerp(parts.armR.rotation.x,-0.7,dt*14);
       parts.armL.rotation.z=0.25; parts.armR.rotation.z=-0.25;
+      if(parts.forearmL){parts.forearmL.rotation.x=lerp(parts.forearmL.rotation.x,-0.45,dt*14);
+        parts.forearmR.rotation.x=lerp(parts.forearmR.rotation.x,-1.0,dt*14);}
     } else {
       /* floppy run arms, opposite legs, lots of lag */
       var flail=u.armFlail;
@@ -1385,6 +1456,14 @@ function animateUnit(u,dt,mx,mz){
         +Math.cos(t*4.7+u.wobSeed)*0.13;
       parts.armR.rotation.z=-0.35-Math.sin(u.phase+1)*0.4*amp-swingCurve*0.5;
       if(hasFlag(def,"W")&&atk>0.4){parts.armL.rotation.x=-1.5;parts.armR.rotation.x=-1.5;}
+      if(parts.forearmL){ /* elbows flop with lag; weapon arm cocks back then snaps straight */
+        parts.forearmL.rotation.x=-0.5+sw*0.6*amp*flail+Math.sin(t*6.2+u.wobSeed)*0.16;
+        parts.forearmL.rotation.z=0.18+Math.sin(u.phase+1.6)*0.3*amp;
+        parts.forearmR.rotation.x=-0.42+sw2*0.5*amp*flail-windup*1.25+swingCurve*0.38
+          +Math.cos(t*5.8+u.wobSeed)*0.16;
+        parts.forearmR.rotation.z=-0.18-Math.sin(u.phase+1.6)*0.3*amp-swingCurve*0.3;
+      }
+      u.body.rotation.y=Math.sin(u.phase)*0.15*amp;
     }
   }
   /* body bob */
@@ -1420,7 +1499,7 @@ function loadPreset(idx){
   budget=Math.max(pr[2],blueCost,redCost); sandbox=false; updateBudgetBtn();
   placeFormation(pr[3],"red"); placeFormation(pr[4],"blue");
   toPlacement();
-  setHint("⚔️ "+pr[0]+" — budget "+budget+" per side. Add units, then START BATTLE! ("+UNIT_COUNT+" units in the roster)");
+  setHint("⚔️ "+pr[0]+" — budget "+budget+" per side. Drag your finger to paint more units, then START BATTLE! ("+UNIT_COUNT+" units in the roster)");
   refreshCounts();
 }
 function randomArmy(team,amount,count){
@@ -1457,6 +1536,7 @@ function startBattle(){
   $("panel").classList.add("hidden"); $("battleHud").classList.add("show");
   $("banner").classList.remove("show");
   zoneBlue.visible=zoneRed.visible=midLine.visible=false;
+  if(typeof ghostRing!=="undefined"&&ghostRing){ghostRing.visible=false;ghostDisc.visible=false;}
   setHint("⚔️ FIGHT! Tap any fighter to possess and play as him!");
   snd("cheer");
   refreshCounts();
@@ -1494,6 +1574,9 @@ function refreshCounts(){
   var r=gameState==="placement"?units.filter(function(u){return u.team==="red";}).length:aliveCount("red");
   $("counts").innerHTML='<span class="blueTxt">🔵 '+b+'</span> vs <span class="redTxt">'+r+' 🔴</span>';
   var cap=sandbox?"∞":budget;
+  var wantDetail=units.length<=85;
+  if(wantDetail!==detailOn){detailOn=wantDetail;
+    units.forEach(function(u){if(u.parts.detail)u.parts.detail.forEach(function(m){m.visible=detailOn;});});}
   $("blueSpent").textContent="("+spent("blue")+"/"+cap+")";
   $("redSpent").textContent="("+spent("red")+"/"+cap+")";
 }
@@ -1635,27 +1718,52 @@ function pickUnit(e){
     var d=dist2d(gp,unitPos(u)); if(d<bd){bd=d;best=u;}});
   return best;
 }
-function tryPlace(e){
-  var gp=groundPoint(e); if(!gp)return;
-  if(eraseMode){
-    var u=pickUnit(e);
-    if(u){spawnP(unitPos(u).x,1.6,unitPos(u).z,12,0xffffff,2.4,3.4,0.6,4);removeUnit(u);snd("pop");
-      setHint("🧽 Removed. Tap more units to erase, or turn Erase off.");refreshCounts();}
-    return;
-  }
+/* --- drag-to-paint placement --- */
+var ghostRing=new THREE.Mesh(new THREE.RingGeometry(0.85,1.05,32),
+  new THREE.MeshBasicMaterial({color:0x7db4ff,transparent:true,opacity:0.95,side:THREE.DoubleSide,depthWrite:false}));
+ghostRing.rotation.x=-Math.PI/2; ghostRing.position.y=0.07; ghostRing.visible=false; scene.add(ghostRing);
+var ghostDisc=new THREE.Mesh(new THREE.CircleGeometry(0.85,32),
+  new THREE.MeshBasicMaterial({color:0x7db4ff,transparent:true,opacity:0.22,depthWrite:false}));
+ghostDisc.rotation.x=-Math.PI/2; ghostDisc.position.y=0.06; ghostDisc.visible=false; scene.add(ghostDisc);
+function paintSpacing(){
+  var def=UNIT_DEFS[selectedUnit];
+  var s=clamp(1.6*def.scale,1.4,3.8);
+  if(placeQty>1)s*=Math.ceil(Math.sqrt(placeQty));
+  return s;
+}
+function updateGhost(gp){
+  if(gameState!=="placement"||!gp){ghostRing.visible=ghostDisc.visible=false;return;}
   var def=UNIT_DEFS[selectedUnit];
   var side=gp.x<-1.2?"blue":gp.x>1.2?"red":null;
-  if(!side){setHint("⚠️ Tap on the 🔵 blue side or 🔴 red side, not the middle line.");return;}
-  if(side!==placeTeam){
-    placeTeam=side; syncTeamButtons();
+  var afford=eraseMode||!side||sandbox||spent(side)+def.cost<=budget;
+  var col=eraseMode?0xffffff:!side?0xffd166:!afford?0xff5040:(side==="blue"?0x7db4ff:0xff8f8f);
+  var r=eraseMode?2.3:paintSpacing()*0.62;
+  ghostRing.material.color.set(col); ghostDisc.material.color.set(col);
+  ghostRing.position.x=ghostDisc.position.x=clamp(gp.x,-ARENA.x-2,ARENA.x+2);
+  ghostRing.position.z=ghostDisc.position.z=clamp(gp.z,-ARENA.z-2,ARENA.z+2);
+  ghostRing.scale.set(r,r,1); ghostDisc.scale.set(r,r,1);
+  ghostRing.visible=ghostDisc.visible=true;
+}
+function tooCloseToUnit(x,z,def){
+  for(var i=0;i<units.length;i++){var o=units[i];
+    var minD=0.52*(def.scale+o.def.scale)+0.25;
+    var dx=o.root.position.x-x,dz=o.root.position.z-z;
+    if(dx*dx+dz*dz<minD*minD)return true;
   }
-  var cols=Math.ceil(Math.sqrt(placeQty)),placed=0;
+  return false;
+}
+/* place a tap-cluster (qty) at a ground point. checkOverlap=true for paint steps.
+   returns {placed, blocked:"budget"|"cap"|null} */
+function placeClusterAt(gp,checkOverlap){
+  var def=UNIT_DEFS[selectedUnit];
+  var side=gp.x<-1.2?"blue":gp.x>1.2?"red":null;
+  if(!side)return{placed:0,blocked:null,middle:true};
+  if(side!==placeTeam){placeTeam=side;syncTeamButtons();}
+  if(checkOverlap&&tooCloseToUnit(gp.x,gp.z,def))return{placed:0,blocked:null,overlap:true};
+  var cols=Math.ceil(Math.sqrt(placeQty)),placed=0,blocked=null;
   for(var i=0;i<placeQty;i++){
-    if(!sandbox&&spent(placeTeam)+def.cost>budget){
-      setHint("💸 Not enough budget for "+def.name+" ("+def.cost+"). Budget "+budget+" — erase units or go ♾ Sandbox.");
-      break;
-    }
-    if(units.length>=240){setHint("⚠️ Army cap reached (240 fighters). That's plenty of chaos!");break;}
+    if(!sandbox&&spent(placeTeam)+def.cost>budget){blocked="budget";break;}
+    if(units.length>=240){blocked="cap";break;}
     var col=i%cols,row=Math.floor(i/cols);
     var spacing=2.1*Math.max(1,def.scale*0.85);
     var x=gp.x+(col-(cols-1)/2)*spacing;
@@ -1666,23 +1774,95 @@ function tryPlace(e){
     if(nu){nu.y=1.6;nu.vy=0;placed++;
       spawnP(x,0.4,z,7,placeTeam==="blue"?0x7db4ff:0xff8f8f,1.8,2.6,0.5,5);}
   }
-  if(placed){snd("pop");
-    setHint("Placed "+placed+"× "+def.name+" on "+(placeTeam==="blue"?"🔵 blue":"🔴 red")+
-      ". Keep tapping to add more, then START BATTLE!");}
+  if(placed)snd("pop");
+  return{placed:placed,blocked:blocked};
+}
+function eraseAt(gp,radius){
+  var n=0;
+  for(var i=units.length-1;i>=0;i--){var u=units[i];
+    if(dist2d(gp,unitPos(u))<radius+0.5*u.def.scale){
+      spawnP(unitPos(u).x,1.6,unitPos(u).z,10,0xffffff,2.4,3.4,0.6,4);
+      removeUnit(u);n++;
+    }}
+  if(n)snd("pop");
+  return n;
+}
+var painting=null; /* {id,lastX,lastZ,placed,erased,hinted} */
+function paintBlockedHint(blocked){
+  if(!painting||painting.hinted)return; painting.hinted=true; painting.blocked=true;
+  var def=UNIT_DEFS[selectedUnit];
+  if(blocked==="budget")setHint("💸 Out of budget for "+def.name+" ("+def.cost+" each) on this side — erase units, raise the budget, or go ♾ Sandbox.");
+  else if(blocked==="cap")setHint("⚠️ Army cap reached (240 fighters). That's plenty of chaos!");
+}
+function paintStepTo(gp){
+  if(!painting||!gp)return;
+  var step=eraseMode?1.15:paintSpacing();
+  var dx=gp.x-painting.lastX,dz=gp.z-painting.lastZ;
+  var dist=Math.hypot(dx,dz),guard=0;
+  while(dist>=step&&guard++<80){
+    painting.lastX+=dx/dist*step; painting.lastZ+=dz/dist*step;
+    if(eraseMode){painting.erased+=eraseAt({x:painting.lastX,z:painting.lastZ},2.1);}
+    else{
+      var res=placeClusterAt({x:painting.lastX,z:painting.lastZ},true);
+      painting.placed+=res.placed;
+      if(res.blocked){paintBlockedHint(res.blocked);
+        painting.lastX=gp.x;painting.lastZ=gp.z;refreshCounts();return;}
+    }
+    dx=gp.x-painting.lastX;dz=gp.z-painting.lastZ;dist=Math.hypot(dx,dz);
+    if((painting.placed+painting.erased)%6===0)refreshCounts();
+  }
+}
+function startPaint(e){
+  var gp=groundPoint(e);
+  painting={id:e.pointerId,lastX:gp?gp.x:0,lastZ:gp?gp.z:0,placed:0,erased:0,hinted:false};
+  if(!gp)return;
+  updateGhost(gp);
+  if(eraseMode){
+    painting.erased+=eraseAt(gp,2.1);
+    if(!painting.erased)setHint("🧽 Drag across fighters to erase them.");
+  } else {
+    var res=placeClusterAt(gp,false);
+    painting.placed+=res.placed;
+    if(res.middle)setHint("⚠️ Paint on the 🔵 blue side or 🔴 red side, not the middle line.");
+    else if(res.blocked)paintBlockedHint(res.blocked);
+    else if(res.placed)setHint("🎨 Painting "+UNIT_DEFS[selectedUnit].name+"s — keep dragging to lay down a whole army!");
+  }
+  refreshCounts();
+}
+function finishPaint(){
+  if(!painting)return;
+  var def=UNIT_DEFS[selectedUnit];
+  if(painting.blocked){/* keep the budget/cap hint on screen */}
+  else if(eraseMode&&painting.erased>0)
+    setHint("🧽 Erased "+painting.erased+" fighter"+(painting.erased>1?"s":"")+". Drag to erase more, or turn Erase off.");
+  else if(painting.placed>1)
+    setHint("🎨 Painted "+painting.placed+"× "+def.name+" on "+(placeTeam==="blue"?"🔵 blue":"🔴 red")+
+      " ("+units.length+" total). Drag for more, then START BATTLE!");
+  painting=null;
   refreshCounts(); refreshUnitCards();
 }
+var orbitDrag=null,pinchMid=null;
+canvas.addEventListener("contextmenu",function(e){e.preventDefault();});
 canvas.addEventListener("pointerdown",function(e){
   audio();
   canvas.setPointerCapture(e.pointerId);
   pointers[e.pointerId]={x:e.clientX,y:e.clientY};
-  if(Object.keys(pointers).length===2){
+  var count=Object.keys(pointers).length;
+  if(count===2){
+    finishPaint(); orbitDrag=null;
     var pts=Object.values(pointers);
     pinchDist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
-    dragStart=null;
-  } else dragStart={x:e.clientX,y:e.clientY,t:performance.now(),moved:false};
+    pinchMid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+    return;
+  }
+  if(gameState==="placement"&&e.button===0&&!e.shiftKey){startPaint(e);return;}
+  orbitDrag={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),moved:false};
 });
 canvas.addEventListener("pointermove",function(e){
-  if(!pointers[e.pointerId])return;
+  if(!pointers[e.pointerId]){
+    if(gameState==="placement"&&e.pointerType==="mouse")updateGhost(groundPoint(e));
+    return;
+  }
   var prev=pointers[e.pointerId];
   var dx=e.clientX-prev.x,dy=e.clientY-prev.y;
   pointers[e.pointerId]={x:e.clientX,y:e.clientY};
@@ -1692,11 +1872,24 @@ canvas.addEventListener("pointermove",function(e){
     var nd=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
     if(pinchDist>0&&!possessed&&camMode!=="free")
       camDist=clamp(camDist*pinchDist/Math.max(20,nd),14,120);
-    pinchDist=nd; return;
+    pinchDist=nd;
+    var mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+    if(pinchMid){
+      var mdx=mid.x-pinchMid.x,mdy=mid.y-pinchMid.y;
+      if(possessed){possYaw-=mdx*0.006;possPitch=clamp(possPitch+mdy*0.004,-0.15,1.05);}
+      else if(camMode==="free"){freeYaw-=mdx*0.005;freePitch=clamp(freePitch-mdy*0.004,-1.25,1.25);}
+      else{camYaw-=mdx*0.006;camPitch=clamp(camPitch+mdy*0.004,0.14,1.35);}
+    }
+    pinchMid=mid; return;
   }
-  if(!dragStart)return;
-  if(Math.hypot(e.clientX-dragStart.x,e.clientY-dragStart.y)>9)dragStart.moved=true;
-  if(!dragStart.moved)return;
+  if(painting&&e.pointerId===painting.id){
+    var gp=groundPoint(e);
+    if(gp){paintStepTo(gp);updateGhost(gp);}
+    return;
+  }
+  if(!orbitDrag||e.pointerId!==orbitDrag.id)return;
+  if(Math.hypot(e.clientX-orbitDrag.x,e.clientY-orbitDrag.y)>9)orbitDrag.moved=true;
+  if(!orbitDrag.moved)return;
   if(possessed){
     possYaw-=dx*0.006; possPitch=clamp(possPitch+dy*0.004,-0.15,1.05);
   } else if(camMode==="free"){
@@ -1707,17 +1900,26 @@ canvas.addEventListener("pointermove",function(e){
 });
 function pointerEnd(e){
   delete pointers[e.pointerId];
-  if(dragStart&&!dragStart.moved&&performance.now()-dragStart.t<600){
-    if(gameState==="placement")tryPlace(e);
-    else if(gameState==="battle"){
+  if(painting&&e.pointerId===painting.id)finishPaint();
+  else if(orbitDrag&&e.pointerId===orbitDrag.id){
+    if(!orbitDrag.moved&&performance.now()-orbitDrag.t<600&&gameState==="battle"){
       var u=pickUnit(e);
       if(u)possess(u);
     }
+    orbitDrag=null;
   }
-  dragStart=null;
+  pinchMid=null;
+  var rest=Object.keys(pointers);
+  if(rest.length===1){
+    var p=pointers[rest[0]];
+    orbitDrag={id:Number(rest[0]),x:p.x,y:p.y,t:performance.now(),moved:true};
+  }
 }
 canvas.addEventListener("pointerup",pointerEnd);
-canvas.addEventListener("pointercancel",function(e){delete pointers[e.pointerId];dragStart=null;});
+canvas.addEventListener("pointercancel",pointerEnd);
+canvas.addEventListener("pointerleave",function(e){
+  if(e.pointerType==="mouse"&&!painting)updateGhost(null);
+});
 canvas.addEventListener("wheel",function(e){
   e.preventDefault();
   if(possessed)return;
@@ -1800,7 +2002,7 @@ function showSelInfo(){
   if(hasFlag(d,"M"))tags.push("multi-shot"); if(hasFlag(d,"V"))tags.push("drains HP");
   $("selInfo").textContent=d.name+" • 💰"+d.cost+" • ❤️"+d.hp+" • ⚔️"+d.dmg+
     (d.kind==="proj"?" • range "+d.range:"")+(tags.length?" • "+tags.join(", "):"")+
-    " — tap the "+(placeTeam==="blue"?"🔵 blue":"🔴 red")+" side to place ×"+placeQty;
+    " — drag your finger on the 🔵/🔴 side to paint them (tap = ×"+placeQty+")";
 }
 function buildUI(){
   var fr=$("factionRow");
@@ -1833,7 +2035,7 @@ function buildUI(){
   });
   $("eraseBtn").addEventListener("click",function(){
     eraseMode=!eraseMode; $("eraseBtn").classList.toggle("on",eraseMode);
-    setHint(eraseMode?"🧽 Erase mode: tap fighters to remove them.":"Erase off. Tap a side to place "+selectedUnit+".");
+    setHint(eraseMode?"🧽 Erase mode: drag across fighters to wipe them out.":"Erase off. Drag on a side to paint "+selectedUnit+"s.");
   });
   $("clearBtn").addEventListener("click",function(){
     for(var i=units.length-1;i>=0;i--)if(units[i].team===placeTeam)removeUnit(units[i]);
@@ -1874,7 +2076,7 @@ function buildUI(){
   $("pauseBtn").addEventListener("click",togglePause);
   $("restartBtn").addEventListener("click",function(){resetFight();startBattle();});
   $("editBtn").addEventListener("click",function(){toPlacement();
-    setHint("✏️ Edit your armies, then START BATTLE again.");});
+    setHint("✏️ Edit your armies — drag to paint more — then START BATTLE again.");});
   $("rematchBtn").addEventListener("click",function(){resetFight();startBattle();});
   $("bannerEditBtn").addEventListener("click",function(){toPlacement();
     setHint("✏️ Edit your armies, then START BATTLE again.");});
@@ -2001,6 +2203,11 @@ loadPreset(0);
 $("presetSel").value="0";
 camYaw=0; camPitch=0.66;
 window.BS={units:units,defs:UNIT_DEFS,start:startBattle,possessRandom:possessRandom,
+  paintLine:function(x1,z1,x2,z2){painting={id:-1,lastX:x1,lastZ:z1,placed:0,erased:0,hinted:false};
+    if(eraseMode)painting.erased+=eraseAt({x:x1,z:z1},2.1);
+    else painting.placed+=placeClusterAt({x:x1,z:z1},false).placed;
+    paintStepTo({x:x2,z:z2});var n=painting.placed+painting.erased;finishPaint();return n;},
+  select:function(name,team){selectedUnit=name;if(team){placeTeam=team;syncTeamButtons();}refreshUnitCards();},
   loadPreset:loadPreset,state:function(){return gameState;},
   alive:function(t){return aliveCount(t);}};
 loop();
