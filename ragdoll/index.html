@@ -356,35 +356,37 @@ midLine.rotation.x=-Math.PI/2; midLine.position.y=0.04; scene.add(midLine);
 var decorGroup=new THREE.Group(); scene.add(decorGroup);
 var obstacles=[]; /* {x,z,r} */
 var clouds=[];
+var swayables=[]; /* decor that wobbles in the wind / when bumped */
 function scatterDecor(map){
   while(decorGroup.children.length) decorGroup.remove(decorGroup.children[0]);
-  obstacles=[]; clouds=[];
+  obstacles=[]; clouds=[]; swayables=[];
+  function sway(g,amt,freq){swayables.push({obj:g,amt:amt,freq:freq,phase:rng()*20,bx:g.rotation.x,bz:g.rotation.z,by:g.position.y});return g;}
   var rng=(function(seed){return function(){seed=(seed*16807)%2147483647;return seed/2147483647;};})(1234567+MAPS.indexOf(map)*999);
   function tree(x,z,s,leaf,trunk){ var g=new THREE.Group();
     g.add(part(GEO.cyl,mat(trunk||0x7a5230),0.5*s,2.2*s,0.5*s,0,1.1*s,0));
     g.add(part(GEO.sph,mat(leaf),2.6*s,2.6*s,2.6*s,0,3.4*s,0));
     g.add(part(GEO.sph,mat(leaf),1.8*s,1.8*s,1.8*s,0.9*s,2.7*s,0.4*s));
-    g.position.set(x,0,z); decorGroup.add(g); }
+    g.position.set(x,0,z); decorGroup.add(sway(g,0.022,0.9)); }
   function pine(x,z,s){ var g=new THREE.Group();
     g.add(part(GEO.cyl,mat(0x5d4030),0.45*s,1.6*s,0.45*s,0,0.8*s,0));
     g.add(part(GEO.cone,mat(0x2e5d43),2.4*s,3.4*s,2.4*s,0,3*s,0));
     g.add(part(GEO.cone,mat(0xf4f9fc),1.3*s,1.6*s,1.3*s,0,4.4*s,0));
-    g.position.set(x,0,z); decorGroup.add(g); }
+    g.position.set(x,0,z); decorGroup.add(sway(g,0.018,0.8)); }
   function rock(x,z,s,c){ var m=part(GEO.sph,mat(c||0x8b8f94,0.95),2*s,1.3*s,1.7*s,x,0.45*s,z);
     m.rotation.y=rng()*3; decorGroup.add(m); if(Math.abs(x)<ARENA.x&&Math.abs(z)<ARENA.z) obstacles.push({x:x,z:z,r:1.1*s}); }
   function cactus(x,z,s){ var g=new THREE.Group();
     g.add(part(GEO.capsule,mat(0x3e8e4f),0.8*s,1.6*s,0.8*s,0,1.5*s,0));
     var a=part(GEO.capsule,mat(0x3e8e4f),0.45*s,0.8*s,0.45*s,0.75*s,1.9*s,0); a.rotation.z=-0.7; g.add(a);
     var b=part(GEO.capsule,mat(0x3e8e4f),0.45*s,0.7*s,0.45*s,-0.7*s,1.6*s,0); b.rotation.z=0.7; g.add(b);
-    g.position.set(x,0,z); decorGroup.add(g); }
+    g.position.set(x,0,z); decorGroup.add(sway(g,0.03,1.1)); }
   function palm(x,z,s){ var g=new THREE.Group();
     var t=part(GEO.cyl,mat(0x9a7a52),0.45*s,4.4*s,0.45*s,0,2.2*s,0); t.rotation.z=0.16; g.add(t);
     for(var i=0;i<6;i++){ var l=part(GEO.cone,mat(0x3f9e57),0.7*s,3*s,0.25*s,0.35*s,4.6*s,0);
       l.rotation.z=1.9; var hold=new THREE.Group(); hold.rotation.y=i/6*Math.PI*2; hold.add(l); g.add(hold); }
-    g.position.set(x,0,z); decorGroup.add(g); }
+    g.position.set(x,0,z); decorGroup.add(sway(g,0.045,1.25)); }
   function grave(x,z){ var g=new THREE.Group();
     var s=part(GEO.box,mat(0x9aa0a8,0.9),0.9,1.4,0.22,0,0.6,0); s.rotation.z=(rng()-0.5)*0.3; g.add(s);
-    g.position.set(x,0,z); g.rotation.y=rng()*3; decorGroup.add(g);
+    g.position.set(x,0,z); g.rotation.y=rng()*3; decorGroup.add(sway(g,0.012,0.6));
     if(Math.abs(x)<ARENA.x&&Math.abs(z)<ARENA.z) obstacles.push({x:x,z:z,r:0.7}); }
   function tower(x,z){ var g=new THREE.Group();
     g.add(part(GEO.cyl,mat(0xa8adb5,0.9),6,15,6,0,7.5,0));
@@ -433,7 +435,7 @@ function scatterDecor(map){
     cl.add(part(GEO.sph,cm,7,2.6,4,0,0,0)); cl.add(part(GEO.sph,cm,4.6,2.2,3.4,3,0.6,0.5));
     cl.children.forEach(function(c){c.castShadow=false;});
     cl.position.set((rng()-0.5)*220, 34+rng()*16, -40-rng()*80);
-    decorGroup.add(cl); clouds.push(cl);
+    decorGroup.add(sway(cl,0.01,0.35)); clouds.push(cl);
   }
   groundMesh.material.map = groundTexture(map.ground);
   groundMesh.material.needsUpdate = true;
@@ -581,7 +583,7 @@ function buildUnitMesh(def, team){
     def.name==="Scarecrow"?0xe3c878 : def.name==="Ice Giant"||def.name==="Ullr"?0xcfe8f4 :
     def.name==="Tree Giant"?0x8a6a4e : def.name==="Reaper"||def.name==="Dark Peasant"?0xcfc4b8 : 0xf2c79b;
   var skin = mat(skinColor,0.65);
-  var parts={};
+  var parts={jiggle:[]};
   if(def.body==="human"){
     parts.detail=[];
     function det(m){m.castShadow=false;parts.detail.push(m);return m;}
@@ -593,17 +595,21 @@ function buildUnitMesh(def, team){
     body.add(part(GEO.cyl,mat(td),1.04,0.46,0.88,0,1.1,0));
     var torso=part(GEO.capsule,mat(torsoColor),1.06,0.7,0.8,0,1.5,0); body.add(torso);
     var chest=part(GEO.sph,armored?steelM:accentM,0.92,0.95,0.42,0,1.62,0.3); body.add(chest);
+    parts.chest=chest; parts.jiggle.push({obj:chest,amt:0.05,pos:0.03,squash:0.06});
     var sash=det(part(GEO.box,armored?mat(tc):mat(0xf4f1e6,0.6),0.24,1.05,0.1,0.02,1.52,0.47));
-    sash.rotation.z=0.62; body.add(sash);
+    sash.rotation.z=0.62; body.add(sash); parts.jiggle.push({obj:sash,amt:0.09,pos:0.02});
     body.add(det(part(GEO.cyl,mat(0x4a3524,0.7),1.0,0.2,0.84,0,1.24,0)));
     body.add(det(part(GEO.box,mat(0xffc93c,0.3),0.24,0.18,0.08,0,1.24,0.44)));
     /* neck + head with face */
     body.add(det(part(GEO.cyl,skin,0.36,0.34,0.36,0,2.02,0)));
     var headG=new THREE.Group(); headG.position.set(0,2.14,0); body.add(headG);
     headG.add(part(GEO.sph,skin,0.84,0.88,0.84,0,0.2,0));
+    parts.eyes=[]; parts.eyeWhites=[];
     [-0.15,0.15].forEach(function(x){
-      headG.add(part(GEO.sph,mat(0xffffff,0.35),0.21,0.25,0.13,x,0.28,0.33));
-      headG.add(det(part(GEO.sph,mat(0x1a1a22,0.35),0.1,0.12,0.07,x,0.28,0.41)));
+      var ew=part(GEO.sph,mat(0xffffff,0.35),0.21,0.25,0.13,x,0.28,0.33);
+      headG.add(ew); parts.eyeWhites.push(ew);
+      var pupil=det(part(GEO.sph,mat(0x1a1a22,0.35),0.1,0.12,0.07,x,0.28,0.41));
+      headG.add(pupil); parts.eyes.push(pupil);
       var brow=det(part(GEO.box,mat(0x4a3524),0.2,0.05,0.05,x,0.45,0.38));
       brow.rotation.z=x<0?-0.25:0.25; headG.add(brow);
       headG.add(det(part(GEO.sph,skin,0.16,0.22,0.1,x*2.75,0.2,0))); /* ears */
@@ -613,14 +619,16 @@ function buildUnitMesh(def, team){
     if(def.hat==="none"||def.hat==="headband"){
       var hairCols=[0x4a3524,0x23232e,0xd9a441,0xa85a2e,0x8a8f94];
       var hc=hairCols[Math.abs(def.name.charCodeAt(0)+def.name.length)%hairCols.length];
-      headG.add(part(GEO.sph,mat(hc,0.8),0.9,0.66,0.9,0,0.44,-0.08));
+      var hair=part(GEO.sph,mat(hc,0.8),0.9,0.66,0.9,0,0.44,-0.08); headG.add(hair);
+      parts.jiggle.push({obj:hair,amt:0.1,pos:0.05});
     }
-    var hat=buildHat(def.hat,accent,team); hat.position.y=0.42; headG.add(hat);
+    var hat=buildHat(def.hat,accent,team); hat.position.y=0.42; headG.add(hat); parts.hat=hat;
     parts.head=headG;
     /* two-segment arms: shoulder pad, upper arm (sleeve), forearm, hand */
     function arm(side){
       var sh=new THREE.Group(); sh.position.set(side*0.62,1.78,0); body.add(sh);
-      sh.add(part(GEO.sph,armored?steelM:accentM,0.54,0.5,0.54,side*0.05,0.08,0));
+      var pad=part(GEO.sph,armored?steelM:accentM,0.54,0.5,0.54,side*0.05,0.08,0); sh.add(pad);
+      parts.jiggle.push({obj:pad,amt:0.14,pos:0.05});
       sh.add(part(GEO.capsule,mat(td),0.38,0.42,0.38,0,-0.3,0));
       var el=new THREE.Group(); el.position.set(0,-0.56,0); sh.add(el);
       el.add(part(GEO.capsule,armored?steelM:skin,0.33,0.38,0.33,0,-0.27,0));
@@ -640,11 +648,12 @@ function buildUnitMesh(def, team){
       shield.add(part(GEO.box,mat(tc),0.06,0.95,0.2,-0.09,0,0));
       shield.add(det(part(GEO.sph,steelM,0.22,0.22,0.22,-0.12,0,0)));
       shield.position.set(-0.24,-0.45,0.14); shield.rotation.y=0.45;
-      parts.forearmL.add(shield);
+      parts.forearmL.add(shield); parts.shield=shield;
     }
     if(def.name==="Super Peasant"||def.name==="Dark Peasant"||def.name==="Void Monarch"){
       var cape=part(GEO.box,mat(def.name==="Super Peasant"?0xd63b3b:0x2b2140),0.95,1.7,0.08,0,1.3,-0.5);
-      cape.rotation.x=0.18; body.add(cape);
+      cape.rotation.x=0.18; body.add(cape); parts.cape=cape;
+      parts.jiggle.push({obj:cape,amt:0.42,pos:0.04});
     }
     if((" "+def.flags+" ").indexOf(" F ")>=0){
       parts.wings=[];
@@ -670,14 +679,18 @@ function buildUnitMesh(def, team){
     var fur = def.name==="Mammoth"?0x8a6a4e : def.name==="Raptor"?0x5d9a4e : def.name==="Dino Rider"?0x6aa84f : 0x7a5230;
     var b=part(GEO.capsule,mat(fur),1.5,1.7,1.35,0,1.55,0); b.rotation.x=Math.PI/2; body.add(b);
     var saddle=part(GEO.box,mat(tc),1.15,0.3,1.1,0,2.3,0); body.add(saddle);
+    parts.jiggle.push({obj:saddle,amt:0.07,pos:0.06});
     var headG2=new THREE.Group(); headG2.position.set(0,1.95,1.35); body.add(headG2);
     headG2.add(part(GEO.sph,mat(fur),0.95,0.9,1.05,0,0,0.15));
+    parts.eyes=[];
     [-0.3,0.3].forEach(function(x){
       headG2.add(part(GEO.sph,mat(0xffffff,0.4),0.24,0.28,0.14,x,0.28,0.62));
-      headG2.add(part(GEO.sph,mat(0x1a1a22,0.4),0.11,0.13,0.07,x,0.28,0.7));
+      var bp=part(GEO.sph,mat(0x1a1a22,0.4),0.11,0.13,0.07,x,0.28,0.7);
+      headG2.add(bp); parts.eyes.push(bp);
     });
     if(def.name==="Mammoth"){
       var trunk=part(GEO.capsule,mat(fur),0.42,1.3,0.42,0,-0.75,0.55); trunk.rotation.x=0.25; headG2.add(trunk);
+      parts.jiggle.push({obj:trunk,amt:0.38,pos:0.05});
       [-1,1].forEach(function(s){var t=part(GEO.cone,mat(0xf0e6d2),0.22,1.7,0.22,s*0.55,-0.35,0.75);
         t.rotation.x=1.9; t.rotation.z=s*0.35; headG2.add(t);});
       headG2.add(part(GEO.sph,mat(0x75573e),1.5,0.8,1.2,0,0.55,-0.1));
@@ -689,6 +702,7 @@ function buildUnitMesh(def, team){
     }
     parts.head=headG2;
     var tail=part(GEO.capsule,mat(fur),0.3,1.0,0.3,0,1.8,-1.5); tail.rotation.x=-0.9; body.add(tail);
+    parts.tail=tail; parts.jiggle.push({obj:tail,amt:0.5,pos:0.03});
     parts.legs=[];
     [[-0.55,0.85],[0.55,0.85],[-0.55,-0.85],[0.55,-0.85]].forEach(function(p){
       var hip=new THREE.Group(); hip.position.set(p[0],1.25,p[1]); body.add(hip);
@@ -706,7 +720,8 @@ function buildUnitMesh(def, team){
         var ra=part(GEO.capsule,mat(tc),0.32,0.55,0.32,sd*0.52,0.55,0.08); ra.rotation.z=sd*0.35; rider.add(ra);
         var rl=part(GEO.capsule,mat(td),0.34,0.55,0.34,sd*0.5,-0.25,0.15); rl.rotation.z=sd*0.5; rider.add(rl);
       });
-      parts.rider=rider;
+      parts.rider=rider; parts.hat=rh; parts.weapon=rw;
+      parts.jiggle.push({obj:rider,amt:0.16,pos:0.14});
     }
     parts.armL=parts.armR=null;
   } else if(def.body==="dragon"){
@@ -716,9 +731,11 @@ function buildUnitMesh(def, team){
     var dh=new THREE.Group(); dh.position.set(0,2.9,1.25); body.add(dh);
     dh.add(part(GEO.sph,mat(dc),0.9,0.85,1.0,0,0,0.1));
     dh.add(part(GEO.box,mat(dc),0.6,0.42,0.9,0,-0.18,0.75));
+    parts.eyes=[];
     [-0.3,0.3].forEach(function(x){
       dh.add(part(GEO.sph,mat(0xffd166,0.4),0.26,0.3,0.14,x,0.3,0.55));
-      dh.add(part(GEO.sph,mat(0x1a1a22,0.4),0.1,0.16,0.07,x,0.3,0.63));
+      var dp=part(GEO.sph,mat(0x1a1a22,0.4),0.1,0.16,0.07,x,0.3,0.63);
+      dh.add(dp); parts.eyes.push(dp);
       var horn=part(GEO.cone,mat(0xf0e6d2),0.18,0.85,0.18,x*1.5,0.55,-0.25); horn.rotation.x=-0.7; dh.add(horn);
     });
     parts.head=dh;
@@ -729,6 +746,7 @@ function buildUnitMesh(def, team){
       body.add(w); parts.wings.push(w);
     });
     var dtail=part(GEO.capsule,mat(dc),0.4,1.6,0.4,0,1.5,-1.9); dtail.rotation.x=-1.1; body.add(dtail);
+    parts.tail=dtail; parts.jiggle.push({obj:dtail,amt:0.34,pos:0.04});
     parts.legs=[];
     [[-0.5,0.6],[0.5,0.6],[-0.5,-0.7],[0.5,-0.7]].forEach(function(p){
       var hip=new THREE.Group(); hip.position.set(p[0],1.15,p[1]); body.add(hip);
@@ -753,7 +771,7 @@ function buildUnitMesh(def, team){
       var pusher=new THREE.Group(); pusher.position.set(0,0.2,-1.75); body.add(pusher);
       pusher.add(part(GEO.capsule,mat(tc),0.85,0.8,0.7,0,1.35,0));
       pusher.add(part(GEO.sph,skin,0.68,0.72,0.68,0,2.2,0));
-      var ph=buildHat("straw",accent,team); ph.position.y=2.6; pusher.add(ph);
+      var ph=buildHat("straw",accent,team); ph.position.y=2.6; pusher.add(ph); parts.hat=ph;
       pusher.rotation.x=0.35; parts.head=pusher;
     } else if(def.name==="Longship"){
       var hull=part(GEO.box,mat(0x7a5230),1.9,1.1,4.6,0,1.35,0); body.add(hull);
@@ -761,14 +779,17 @@ function buildUnitMesh(def, team){
       body.add(part(GEO.sph,mat(0x8a5a34),0.7,0.65,0.9,0,3.25,2.85));
       body.add(part(GEO.cyl,wood,0.16,3.6,0.16,0,3.1,-0.2));
       var sail=part(GEO.box,mat(tc),2.3,2.1,0.1,0,3.7,-0.2); body.add(sail);
+      parts.jiggle.push({obj:sail,amt:0.1,pos:0.03});
       for(var si=0;si<3;si++){ var crew=new THREE.Group(); crew.position.set(si%2?0.5:-0.5,1.9,-1.4+si*1.1);
         crew.add(part(GEO.capsule,mat(tc),0.7,0.6,0.6,0,0.5,0));
-        crew.add(part(GEO.sph,skin,0.6,0.64,0.6,0,1.25,0)); body.add(crew); }
+        crew.add(part(GEO.sph,skin,0.6,0.64,0.6,0,1.25,0)); body.add(crew);
+        parts.jiggle.push({obj:crew,amt:0.22,pos:0.1}); }
       parts.head=body;
     } else if(def.name==="Da Vinci Tank"){
       var dome=part(GEO.sph,mat(0xa8845c,0.55),2.5,1.7,2.5,0,1.55,0); body.add(dome);
       var barrel=part(GEO.cyl,mat(0x3a3f47,0.4),0.3,1.7,0.3,0,1.75,1.55); barrel.rotation.x=Math.PI/2; body.add(barrel);
-      body.add(part(GEO.sph,mat(tc),0.55,0.55,0.55,0,2.85,0));
+      var tankTop=part(GEO.sph,mat(tc),0.55,0.55,0.55,0,2.85,0); body.add(tankTop);
+      parts.jiggle.push({obj:tankTop,amt:0.2,pos:0.08});
       parts.head=body;
     } else if(def.name==="Hwacha"){
       var rack=part(GEO.box,darkWood,1.9,1.5,0.35,0,2.0,0.5); rack.rotation.x=-0.5; body.add(rack);
@@ -909,6 +930,130 @@ function spawnBeam(a,b,color,thick){
   scene.add(m); beams.push({mesh:m,t:0});
 }
 /* ================= UNITS ================= */
+
+/* ================= ACTIVE-RAGDOLL WOBBLE RIG =================
+   TABS-style: nothing is keyframed. Every joint is an underdamped spring
+   "muscle" chasing a target pose, and every attached thing (weapon, hat,
+   shield, googly eyes, cape, tail, rider...) is a spring chasing its mount
+   while inertia from the parent joint's motion shoves it around. Heavy
+   weapons get weak springs, so they lag, whip, and drag the unit off balance. */
+var WEAPON_WEIGHT={hammer:2.6,axe:1.9,scythe:1.7,halberd:1.8,lance:1.6,spear:1.2,club:1.5,
+  pickaxe:1.6,bow:0.7,musket:1.3,gun:0.8,blunder:1.1,sword:1.0,katana:0.8,rapier:0.6,
+  dagger:0.45,staff:0.9,pitchfork:1.1,bone:0.8,bomb:0.9,dynamite:0.8,harpoon:1.1,paint:0.6,shout:0.7};
+function weaponWeight(u){return (WEAPON_WEIGHT[u.def.weapon]||0.7)*(0.65+u.def.scale*0.45);}
+function makeJoint(obj,stiff,damp){
+  return {obj:obj,x:obj.rotation.x,y:obj.rotation.y,z:obj.rotation.z,vx:0,vy:0,vz:0,
+    brx:obj.rotation.x,bry:obj.rotation.y,brz:obj.rotation.z,
+    bx:obj.position.x,by:obj.position.y,bz:obj.position.z,
+    ox:0,oy:0,oz:0,pvx:0,pvy:0,pvz:0,stiff:stiff,damp:damp};
+}
+function initRig(u){
+  var parts=u.parts,J={},w=weaponWeight(u);
+  function add(key,obj,stiff,damp){if(obj)J[key]=makeJoint(obj,stiff,damp);}
+  if(u.def.body==="human"){
+    add("head",parts.head,44,4.0);
+    add("armL",parts.armL,40,4.4); add("armR",parts.armR,40,4.4);
+    add("forearmL",parts.forearmL,31,3.7); add("forearmR",parts.forearmR,31,3.7);
+    add("legL",parts.legL,56,6.0); add("legR",parts.legR,56,6.0);
+    add("shinL",parts.shinL,47,5.0); add("shinR",parts.shinR,47,5.0);
+    /* weapon held by a spring grip: heavier = floppier, more lag + whip */
+    add("weapon",parts.weapon,30/(0.45+w*0.55),2.4+w*0.55);
+    add("hat",parts.hat,64,4.2);
+    add("shield",parts.shield,42,3.9);
+    if(parts.wings)parts.wings.forEach(function(wg,i){add("wing"+i,wg,30,3.4);});
+  } else if(u.def.body==="beast"||u.def.body==="dragon"){
+    add("head",parts.head,36,3.8);
+    if(parts.legs)parts.legs.forEach(function(lg,i){add("leg"+i,lg,50,5.8);});
+    if(parts.wings)parts.wings.forEach(function(wg,i){add("wing"+i,wg,26,3.2);});
+    add("hat",parts.hat,60,4.0);
+    add("weapon",parts.weapon,26/(0.45+w*0.55),2.6);
+  } else { /* vehicle: wheels wobble on their axles, catapult arm springs */
+    if(parts.head&&parts.head!==u.body)add("head",parts.head,40,4.0);
+    add("hat",parts.hat,60,4.0);
+    if(parts.catapultArm)add("catapult",parts.catapultArm,95,5.2);
+    u.wheelWob=(parts.wheels||[]).map(function(){return{a:0,v:0};});
+  }
+  var eyes=(parts.eyes||[]).map(function(e){
+    return {obj:e,bx:e.position.x,by:e.position.y,bz:e.position.z,ox:0,oy:0,vx:0,vy:0};});
+  var jig=(parts.jiggle||[]).map(function(e){
+    return {obj:e.obj,amt:e.amt||0.1,pos:e.pos||0,squash:e.squash||0,
+      bx:e.obj.position.x,by:e.obj.position.y,bz:e.obj.position.z,
+      brx:e.obj.rotation.x,bry:e.obj.rotation.y,brz:e.obj.rotation.z,
+      bsx:e.obj.scale.x,bsy:e.obj.scale.y,bsz:e.obj.scale.z,
+      ox:0,oy:0,oz:0,rx:0,ry:0,rz:0,vx:0,vy:0,vz:0,rvx:0,rvy:0,rvz:0,seed:Math.random()*20};});
+  u.rig={J:J,eyes:eyes,jig:jig};
+  u.balanceT=0; u.catchT=0; u.getUpT=0; u.downVel=0; u.spinYawVel=0;
+  u.velX=0; u.velZ=0; u.accelX=0; u.accelZ=0; u.yawVel=0; u.windmill=Math.random()*6;
+}
+function resetRig(u){
+  if(!u.rig)return;
+  var J=u.rig.J;
+  for(var k in J){var j=J[k];
+    j.x=j.brx;j.y=j.bry;j.z=j.brz;j.obj.rotation.set(j.brx,j.bry,j.brz);
+    j.vx=j.vy=j.vz=0;j.ox=j.oy=j.oz=0;j.pvx=j.pvy=j.pvz=0;
+    j.obj.position.set(j.bx,j.by,j.bz);}
+  u.rig.eyes.forEach(function(e){e.ox=e.oy=e.vx=e.vy=0;e.obj.position.set(e.bx,e.by,e.bz);});
+  u.rig.jig.forEach(function(e){e.ox=e.oy=e.oz=e.rx=e.ry=e.rz=0;
+    e.vx=e.vy=e.vz=e.rvx=e.rvy=e.rvz=0;
+    e.obj.position.set(e.bx,e.by,e.bz);e.obj.rotation.set(e.brx,e.bry,e.brz);
+    e.obj.scale.set(e.bsx,e.bsy,e.bsz);});
+  u.leanX=u.leanZ=u.leanVX=u.leanVZ=0;u.balanceT=u.catchT=u.getUpT=0;u.downVel=0;
+  u.spinYawVel=0;u.velX=u.velZ=u.accelX=u.accelZ=u.yawVel=0;
+}
+/* spring a joint's rotation toward a target pose (substepped, underdamped).
+   wrap=true snaps the joint angle to the equivalent turn nearest the target
+   so exiting a windmill doesn't spin the arm back through 20 radians. */
+function springJoint(j,tx,ty,tz,dt,stiffMul,dampMul,wrap){
+  if(!j)return;
+  if(wrap!==false){
+    var T=Math.PI*2;
+    j.x+=Math.round((tx-j.x)/T)*T; j.y+=Math.round((ty-j.y)/T)*T; j.z+=Math.round((tz-j.z)/T)*T;
+  }
+  var stiff=j.stiff*(stiffMul||1),damp=j.damp*(dampMul||1);
+  var n=Math.max(1,Math.min(8,Math.ceil(dt/0.0167))),h=dt/n;
+  for(var i=0;i<n;i++){
+    j.vx+=((tx-j.x)*stiff-j.vx*damp)*h;
+    j.vy+=((ty-j.y)*stiff-j.vy*damp)*h;
+    j.vz+=((tz-j.z)*stiff-j.vz*damp)*h;
+    j.vx=clamp(j.vx,-34,34);j.vy=clamp(j.vy,-34,34);j.vz=clamp(j.vz,-34,34);
+    j.x+=j.vx*h;j.y+=j.vy*h;j.z+=j.vz*h;
+  }
+  j.obj.rotation.set(j.x,j.y,j.z);
+}
+/* spring a joint's position offset (head bob, hat slide, shield sag...) */
+function springPos(j,tx,ty,tz,dt,stiff,damp){
+  if(!j)return;
+  var n=Math.max(1,Math.min(8,Math.ceil(dt/0.0167))),h=dt/n;
+  for(var i=0;i<n;i++){
+    j.pvx+=((tx-j.ox)*stiff-j.pvx*damp)*h;
+    j.pvy+=((ty-j.oy)*stiff-j.pvy*damp)*h;
+    j.pvz+=((tz-j.oz)*stiff-j.pvz*damp)*h;
+    j.ox+=j.pvx*h;j.oy+=j.pvy*h;j.oz+=j.pvz*h;
+  }
+  j.obj.position.set(j.bx+j.ox,j.by+j.oy,j.bz+j.oz);
+}
+/* a shove at a point on the body: height 0=legs 0.5=chest 1=head, side -1..1.
+   Everything attached gets kicked, not just the torso. */
+function rigImpulse(u,power,side,height){
+  if(!u.rig)return;
+  var J=u.rig.J,k=power/(0.7+u.def.scale*0.45);
+  side=side||0;height=height==null?0.55:height;
+  if(J.head){J.head.vx+=k*(0.5+height*1.1)*rand(0.7,1.2);J.head.vz+=side*k*0.9;J.head.vy+=side*k*0.6;}
+  if(J.hat){J.hat.vx-=k*(0.6+height)*rand(0.8,1.3);J.hat.vz-=side*k*1.1;J.hat.pvy+=k*0.55;}
+  if(J.armL){J.armL.vx+=k*rand(-0.9,0.9);J.armL.vz+=k*0.8;}
+  if(J.armR){J.armR.vx+=k*rand(-0.9,0.9);J.armR.vz-=k*0.8;}
+  if(J.forearmL)J.forearmL.vx+=k*rand(-1.1,1.1);
+  if(J.forearmR)J.forearmR.vx+=k*rand(-1.1,1.1);
+  if(J.weapon){J.weapon.vx+=k*rand(0.6,1.4)*(Math.random()<0.5?-1:1);J.weapon.vz+=side*k*1.2;}
+  if(J.shield){J.shield.vx+=k*1.1;J.shield.vz+=side*k*0.9;J.shield.pvy-=k*0.3;}
+  if(height<0.4){ /* leg sweep */
+    if(J.legL)J.legL.vx+=k*1.5; if(J.legR)J.legR.vx-=k*1.2;
+    if(J.shinL)J.shinL.vx+=k*1.8; if(J.shinR)J.shinR.vx+=k*1.4;
+  }
+  u.rig.eyes.forEach(function(e){e.vx+=side*k*0.16;e.vy+=k*0.14*rand(-1,1);});
+  u.rig.jig.forEach(function(e){e.rvx+=k*rand(-1.4,1.4);e.rvz+=k*rand(-1.4,1.4);e.vy+=k*0.12;});
+}
+
 var unitSeq=0;
 function spawnUnit(defName,team,x,z,summoned){
   var def=UNIT_DEFS[defName]; if(!def)return null;
@@ -927,6 +1072,7 @@ function spawnUnit(defName,team,x,z,summoned){
     slowT:0, burnT:0, poisonT:0, freezeT:0, buffT:0, summonT:rand(2.5,5), blocking:false,
     chargeT:0, tripCheck:Math.random(), removed:false, flyHover:hasFlag(def,"F")?rand(2.6,3.6):0,
     wobSeed:Math.random()*100 };
+  initRig(u);
   built.root.traverse(function(o){o.userData.unit=u;
     if(o.isMesh&&Math.max(o.scale.x,o.scale.y,o.scale.z)<0.38)o.castShadow=false;});
   if(built.parts.detail)built.parts.detail.forEach(function(m){m.visible=detailOn;});
@@ -951,17 +1097,28 @@ function resetUnitToHome(u){
   u.downT=0; u.downBlend=0; u.deadT=0; u.tumble=0; u.spinVel=0; u.target=null;
   u.slowT=u.burnT=u.poisonT=u.freezeT=u.buffT=0; u.cooldown=rand(0.2,0.9); u.attackT=0; u.hitT=0;
   u.root.scale.setScalar(u.def.scale);
+  resetRig(u);
 }
 function unitPos(u){return u.root.position;}
 function chestPos(u){var p=u.root.position;return new THREE.Vector3(p.x,p.y+1.5*u.def.scale,p.z);}
-function applyKnock(u,dx,dz,power,up){
+function applyKnock(u,dx,dz,power,up,opts){
+  opts=opts||{};
   var mass=0.55+u.def.scale*0.75+(u.def.body==="veh"?1.6:0);
   var f=power/mass;
   u.vx+=dx*f; u.vz+=dz*f;
   if(up)u.vy+=up/mass;
-  u.leanVZ+= (Math.random()-0.5)*f*0.55; u.leanVX+=f*0.5;
+  var height=opts.hitH==null?rand(0.3,0.85):opts.hitH;
+  var side=opts.hitSide==null?rand(-1,1):opts.hitSide;
+  /* force at the impact point: high hits pitch him over, low hits sweep the
+     legs out, off-center hits spin him around his own axis */
+  u.leanVX+=f*(0.25+height*0.75);
+  u.leanVZ+=side*f*0.45+(Math.random()-0.5)*f*0.3;
+  u.spinYawVel=(u.spinYawVel||0)+side*f*(0.35+height*0.5);
   if(f>5.5){ u.spinVel+=(Math.random()<0.5?-1:1)*f*0.55; }
-  if(f>3.4&&Math.random()<0.65)u.stumbleT=Math.max(u.stumbleT,rand(0.5,1.1));
+  if(height<0.32&&f>2.6&&u.def.body==="human"&&u.y<=0.05&&Math.random()<0.55){
+    u.downT=Math.max(u.downT,rand(0.8,1.4)); /* legs swept */
+  } else if(f>3.4&&Math.random()<0.65)u.stumbleT=Math.max(u.stumbleT,rand(0.5,1.1));
+  rigImpulse(u,f*0.85,side,height);
 }
 function dealDamage(src,target,dmg,dx,dz,knock,opts){
   if(!target.alive||gameState!=="battle")return;
@@ -970,18 +1127,22 @@ function dealDamage(src,target,dmg,dx,dz,knock,opts){
   if(hasFlag(tdef,"D")&&!opts.noDodge&&Math.random()<0.22){
     spawnP(unitPos(target).x,1.8*tdef.scale,unitPos(target).z,5,0xffffff,1.6,2.4,0.45,2);
     target.vx+=(Math.random()-0.5)*7; target.vz+=(Math.random()-0.5)*7;
-    target.leanVZ+=rand(-4,4); return;
+    target.leanVZ+=rand(-4,4); rigImpulse(target,3.2,rand(-1,1),0.6); return;
   }
   var mult=1;
   if(target.blocking)mult*=0.18;
   else if(hasFlag(tdef,"S")&&Math.random()<0.45){mult*=0.3; snd("thud");
+    rigImpulse(target,2.6,rand(-0.6,0.6),0.55);
     spawnP(unitPos(target).x,1.5*tdef.scale,unitPos(target).z,4,0xffd166,2,2.5,0.35,4);}
   if(src&&src.buffT>0)dmg*=1.35;
   dmg*=mult*rand(0.85,1.18);
   target.hp-=dmg; target.hitT=0.16;
   var p=unitPos(target);
   spawnP(p.x,p.y+1.7*tdef.scale,p.z,Math.min(10,3+dmg*0.06),0xffd166,2.2,3,0.55,5);
-  if(knock)applyKnock(target,dx,dz,knock,knock>7?knock*0.55:0);
+  if(opts.hitH==null)opts.hitH=rand(0.25,0.9);
+  if(opts.hitSide==null)opts.hitSide=rand(-1,1);
+  if(knock)applyKnock(target,dx,dz,knock,knock>7?knock*0.55:0,opts);
+  else rigImpulse(target,1.1,opts.hitSide,opts.hitH);
   if(src){
     if(hasFlag(src.def,"Z")&&Math.random()<0.4){target.slowT=2.2; if(Math.random()<0.25)target.freezeT=0.9;}
     if(hasFlag(src.def,"B"))target.burnT=2.6;
@@ -998,6 +1159,7 @@ function killUnit(u,src){
   if(!u.alive)return;
   u.alive=false; u.deadT=0; u.hp=0;
   u.downT=999; u.spinVel=rand(-3,3); u.vy=Math.max(u.vy,2.2);
+  rigImpulse(u,5.5,rand(-1,1),rand(0.3,0.9));
   var p=unitPos(u);
   spawnP(p.x,p.y+2*u.def.scale,p.z,14,0xffd166,2.6,4.2,0.9,4);
   snd("die");
@@ -1013,7 +1175,7 @@ function explode(x,y,z,radius,dmg,team,src,color){
     var p=unitPos(u), dx=p.x-x, dz=p.z-z, d=Math.sqrt(dx*dx+dz*dz);
     if(d<radius+u.def.scale*0.6){
       var fall=1-d/(radius+1.5);
-      dealDamage(src,u,dmg*Math.max(0.3,fall),d>0.1?dx/d:1,d>0.1?dz/d:0,9*fall+3,{noDodge:true});
+      dealDamage(src,u,dmg*Math.max(0.3,fall),d>0.1?dx/d:1,d>0.1?dz/d:0,9*fall+3,{noDodge:true,hitH:0.45,hitSide:rand(-1,1)});
       if(u.alive)u.vy+=5.5*fall;
     }
   }
@@ -1059,7 +1221,7 @@ function fireProjectile(u,target,spreadMul,dmgMul,aimDir){
   projectiles.push({mesh:mesh,vel:vel,team:u.team,src:u,dmg:def.dmg*(dmgMul||1),
     type:def.proj,life:4.5,grav:lob?19:(def.proj==="arrow"||def.proj==="spear")?9:0,
     aoe:hasFlag(def,"A")?(def.proj==="cannonball"||def.proj==="rock"&&def.cost>=900?4.6:3.2):0,
-    pierce:hasFlag(def,"Q"),hitIds:{},spin:rand(-7,7)});
+    pierce:hasFlag(def,"Q"),hitIds:{},spin:rand(-7,7),seed:rand(0,20),tumble:0});
   if(def.weapon==="gun"||def.weapon==="musket"||def.weapon==="blunder"){snd("gun");
     spawnP(from.x,from.y,from.z,5,0xffd166,1.4,1.2,0.3,0);}
   else if(def.weapon==="bow")snd("bow");
@@ -1072,8 +1234,17 @@ function updateProjectiles(dt){
     pr.mesh.position.addScaledVector(pr.vel,dt);
     var mp=pr.mesh.position;
     if(pr.type==="firework"||pr.type==="magic")spawnP(mp.x,mp.y,mp.z,1,pr.type==="magic"?0xb48cff:0xffa02e,0.4,0.4,0.4,0);
-    pr.mesh.rotation.x+=pr.spin*dt*0.3;
     if(pr.vel.lengthSq()>1)pr.mesh.lookAt(mp.x+pr.vel.x,mp.y+pr.vel.y,mp.z+pr.vel.z);
+    /* projectiles wobble too: arrows fishtail, rocks/bombs tumble end over end */
+    var pnow=performance.now()*0.001;
+    if(pr.type==="arrow"||pr.type==="bolt"||pr.type==="spear"){
+      pr.mesh.rotateX(Math.sin(pnow*26+pr.seed)*0.13);
+      pr.mesh.rotateZ(Math.cos(pnow*21+pr.seed)*0.1);
+    } else if(pr.type==="rock"||pr.type==="bomb"||pr.type==="hay"||pr.type==="cannonball"||pr.type==="paint"){
+      pr.tumble+=pr.spin*dt; pr.mesh.rotateX(pr.tumble); pr.mesh.rotateZ(pr.tumble*0.63);
+    } else if(pr.type==="magic"||pr.type==="firework"){
+      var ps=1+Math.sin(pnow*18+pr.seed)*0.22; pr.mesh.scale.set(ps,ps,ps);
+    }
     var dead=pr.life<=0;
     if(!dead)for(var j=0;j<units.length;j++){ var u=units[j];
       if(!u.alive||u.team===pr.team||pr.hitIds[u.id])continue;
@@ -1084,7 +1255,13 @@ function updateProjectiles(dt){
         var dl=Math.sqrt(pr.vel.x*pr.vel.x+pr.vel.z*pr.vel.z)||1;
         if(pr.aoe>0){ explode(mp.x,Math.max(0.7,mp.y),mp.z,pr.aoe,pr.dmg,pr.team,pr.src,
             pr.type==="firework"?0xffa02e:0xff8c2e); dead=true; }
-        else dealDamage(pr.src,u,pr.dmg,pr.vel.x/dl,pr.vel.z/dl,pr.type==="spear"?4.5:2.6,{pull:true});
+        else { /* impact point: where on the body it actually landed */
+          var hitH=clamp((mp.y-p.y)/(2.7*u.def.scale),0,1);
+          var rx2=Math.cos(u.yaw),rz2=-Math.sin(u.yaw);
+          var hitSide=clamp(((mp.x-p.x)*rx2+(mp.z-p.z)*rz2)/(0.7*u.def.scale),-1,1);
+          dealDamage(pr.src,u,pr.dmg,pr.vel.x/dl,pr.vel.z/dl,pr.type==="spear"?4.5:2.6,
+            {pull:true,hitH:hitH,hitSide:hitSide});
+        }
         if(!pr.pierce){dead=true;}
         break;
       }
@@ -1104,6 +1281,20 @@ function doAttack(u,target,aimDir){
   /* weapon momentum throws the wobbly body around */
   var mom=clamp(def.dmg/60,0.35,2.2)*(def.body==="human"?1:0.25);
   u.leanVX-=mom*rand(1.6,2.6); u.leanVZ+=rand(-1,1)*mom*1.1;
+  if(u.rig){var RJ=u.rig.J,ww=weaponWeight(u);
+    if(RJ.weapon)RJ.weapon.vx-=3.2+ww*2.4;      /* cock the weapon back */
+    if(RJ.armR)RJ.armR.vx-=2.6;
+    if(RJ.forearmR)RJ.forearmR.vx-=2.2;
+    if(RJ.head)RJ.head.vx-=1.1;
+    if(RJ.hat)RJ.hat.vx+=1.4;
+    if(def.kind==="proj"){ /* recoil rattles hat, eyes, shield, everything */
+      if(RJ.weapon)RJ.weapon.vx+=4.5+ww*1.6;
+      if(RJ.armR)RJ.armR.vx+=3.0;
+      if(RJ.head)RJ.head.vx-=2.0;
+      if(RJ.hat){RJ.hat.vx+=2.6;RJ.hat.pvy+=1.1;}
+      rigImpulse(u,clamp(def.dmg/38,0.5,2.4),rand(-0.5,0.5),0.7);
+    }
+  }
   if(def.body==="veh"&&u.parts.catapultArm)u.parts.catapultArm.userData.fire=1;
   var p=unitPos(u);
   var dirx=Math.sin(u.yaw),dirz=Math.cos(u.yaw);
@@ -1242,6 +1433,7 @@ function updateUnit(u,dt){
     }
     if(u.deadT>3.4){p.y-=dt*0.55; if(p.y<-3.2){u.removed=true;u.root.visible=false;}}
     integrateBody(u,dt,true);
+    animateUnit(u,dt,0,0); /* corpse limbs keep flopping, hat/eyes settle */
     return;
   }
   var moveX=0,moveZ=0,wantMove=0;
@@ -1303,6 +1495,7 @@ function updateUnit(u,dt){
           /* tripping over a fallen fighter */
           u.tripCheck=-2.5; u.downT=Math.max(u.downT,rand(0.7,1.3));
           u.vx+=Math.sin(u.yaw)*2.4;u.vz+=Math.cos(u.yaw)*2.4;u.leanVX+=5;
+          rigImpulse(u,4.2,rand(-1,1),0.2);
           spawnP(p.x,0.5,p.z,6,0xcbb28a,1.6,2,0.5,6); snd("thud");
         }
       }
@@ -1314,20 +1507,55 @@ function updateUnit(u,dt){
     var ox2=p.x-o2.x,oz2=p.z-o2.z,od3=Math.sqrt(ox2*ox2+oz2*oz2);
     var md=o2.r+0.7*def.scale;
     if(od3<md&&od3>0.01){p.x=o2.x+ox2/od3*md;p.z=o2.z+oz2/od3*md;
-      if(Math.random()<dt*2)u.stumbleT=Math.max(u.stumbleT,0.4);}
+      if(Math.random()<dt*2){u.stumbleT=Math.max(u.stumbleT,0.4);rigImpulse(u,1.6,rand(-1,1),0.35);}}
   }
   /* speed with stumble / slow / charge / buff */
   u.stumbleT=Math.max(0,u.stumbleT-dt); u.chargeT=Math.max(0,u.chargeT-dt);
+  u.getUpT=Math.max(0,(u.getUpT||0)-dt);
+  u.balanceT=Math.max(0,(u.balanceT||0)-dt);
+  u.catchT=Math.max(0,(u.catchT||0)-dt);
   var speed=def.speed*(u.buffT>0?1.25:1)*(u.slowT>0?0.45:1)*(frozen?0:1)
-    *(u.stumbleT>0?0.35:1)*(u.chargeT>0?1.85:1)*(u.blocking?0.35:1);
-  if(u.downT>0){u.downT-=dt;wantMove=0;
-    u.downBlend=Math.min(1,u.downBlend+dt*5);
-  } else u.downBlend=Math.max(0,u.downBlend-dt*2.6);
+    *(u.stumbleT>0?0.35:1)*(u.chargeT>0?1.85:1)*(u.blocking?0.35:1)
+    *(u.getUpT>0?0.45:1)*(u.catchT>0?1.35:1);
+  if(u.downT>0){var wasDown=u.downT;u.downT-=dt;wantMove=0;
+    if(wasDown>0&&u.downT<=0&&u.alive){ /* scramble back up, wobbling hard */
+      u.getUpT=0.85; u.stumbleT=Math.max(u.stumbleT,0.5);
+      u.leanVX-=rand(2.5,4.5); u.leanVZ+=rand(-3,3);
+      rigImpulse(u,3.4,rand(-1,1),0.6);
+    }
+  }
   var wobbleDir=u.stumbleT>0?Math.sin(performance.now()*0.02+u.wobSeed)*0.7:0;
   var mx=(moveX+wobbleDir*Math.cos(u.yaw))*speed*wantMove;
   var mz=(moveZ-wobbleDir*Math.sin(u.yaw))*speed*wantMove;
   u.moveAmt=lerp(u.moveAmt,wantMove,dt*6);
+  /* actual velocity + acceleration: drives lean lag and every spring's inertia */
+  var nvx=mx+u.vx,nvz=mz+u.vz;
+  if(dt>0){u.accelX=lerp(u.accelX||0,clamp((nvx-(u.velX||0))/dt,-40,40),0.35);
+          u.accelZ=lerp(u.accelZ||0,clamp((nvz-(u.velZ||0))/dt,-40,40),0.35);}
+  u.velX=nvx;u.velZ=nvz;
+  if(u.spinYawVel){u.yaw+=u.spinYawVel*dt;u.spinYawVel*=Math.exp(-dt*2.6);
+    if(Math.abs(u.spinYawVel)<0.02)u.spinYawVel=0;}
   p.x+=(mx+u.vx)*dt; p.z+=(mz+u.vz)*dt;
+  /* BALANCE: center of mass vs feet. Lean too far and he steps to catch
+     himself; lean way too far and the step fails and he eats dirt. */
+  if(u.alive&&gameState==="battle"&&u.downT<=0&&u.y<=0.05&&def.body!=="veh"&&u.flyHover<=0&&u.balanceT<=0){
+    var leanMag=Math.sqrt(u.leanX*u.leanX+u.leanZ*u.leanZ);
+    var catchAt=0.62+def.scale*0.1,fallAt=1.12+def.scale*0.12;
+    if(leanMag>fallAt&&Math.random()<0.8){
+      u.downT=rand(0.8,1.5);u.balanceT=1.2;
+      u.vx+=Math.sin(u.yaw)*u.leanX*2.6+Math.cos(u.yaw)*u.leanZ*2.6;
+      u.vz+=Math.cos(u.yaw)*u.leanX*2.6-Math.sin(u.yaw)*u.leanZ*2.6;
+      rigImpulse(u,4.6,Math.sign(u.leanZ)||1,0.5);
+      spawnP(p.x,0.4,p.z,8,0xcbb28a,2,2.2,0.55,6);snd("thud");
+    } else if(leanMag>catchAt){
+      u.balanceT=0.55;u.catchT=0.42;u.phase+=1.35; /* the catch step */
+      u.vx+=Math.sin(u.yaw)*u.leanX*2.1+Math.cos(u.yaw)*u.leanZ*2.1;
+      u.vz+=Math.cos(u.yaw)*u.leanX*2.1-Math.sin(u.yaw)*u.leanZ*2.1;
+      u.leanVX-=u.leanX*2.4;u.leanVZ-=u.leanZ*2.4;
+      u.stumbleT=Math.max(u.stumbleT,0.32);
+      rigImpulse(u,1.7,Math.sign(u.leanZ)||1,0.45);
+    }
+  }
   var damp=Math.exp(-dt*(u.y>0.1?0.7:3.4));
   u.vx*=damp; u.vz*=damp;
   p.x=clamp(p.x,-ARENA.x-14,ARENA.x+14); p.z=clamp(p.z,-ARENA.z-10,ARENA.z+10);
@@ -1338,6 +1566,7 @@ function updateUnit(u,dt){
     if(u.y<=groundY){
       var impact=-u.vy; u.y=groundY; u.vy=0;
       if(impact>7&&def.body==="human"){u.downT=Math.max(u.downT,rand(0.8,1.5));u.leanVX+=6;}
+      if(impact>2.2)rigImpulse(u,clamp(impact*0.42,0.8,4.6),rand(-0.7,0.7),0.25);
       if(impact>4){spawnP(p.x,0.3,p.z,10,0xcbb28a,2.4,2.2,0.6,6);snd("thud");u.stumbleT=Math.max(u.stumbleT,0.6);}
       if(def.scale>1.7){shake=Math.min(0.9,shake+0.25);snd("stomp");
         spawnP(p.x,0.3,p.z,18,0xcbb28a,3.6,2.6,0.8,6);}
@@ -1358,6 +1587,18 @@ function integrateBody(u,dt,dead){
     targetLeanZ=Math.sin(t*2.3+u.wobSeed*2)*0.13*(0.4+u.moveAmt);
     if(u.stumbleT>0){targetLeanZ+=Math.sin(t*11+u.wobSeed)*0.5;targetLeanX+=0.35;}
     if(u.chargeT>0)targetLeanX+=0.4;
+    /* marionette lag: starting/stopping/turning throws the torso around */
+    var fx=Math.sin(u.yaw),fz=Math.cos(u.yaw);
+    var fwdAcc=(u.accelX||0)*fx+(u.accelZ||0)*fz;
+    var latAcc=(u.accelX||0)*fz-(u.accelZ||0)*fx;
+    targetLeanX+=clamp(-fwdAcc*0.028,-0.42,0.42);
+    targetLeanZ+=clamp(latAcc*0.024,-0.38,0.38);
+    if(u.getUpT>0){targetLeanX+=Math.sin(t*9+u.wobSeed)*0.34;targetLeanZ+=Math.cos(t*7.6+u.wobSeed)*0.4;}
+    if(u.catchT>0)targetLeanX+=0.22;
+    if(u.blocking)targetLeanX-=0.14;
+  } else if(u.alive){ /* placement idle sway */
+    targetLeanX=Math.sin(t*1.7+u.wobSeed)*0.045;
+    targetLeanZ=Math.sin(t*1.35+u.wobSeed*2)*0.06;
   }
   var stiff=def.body==="veh"?26:15, dampC=def.body==="veh"?7:3.1;
   u.leanVX+=((targetLeanX-u.leanX)*stiff-u.leanVX*dampC)*dt;
@@ -1366,6 +1607,11 @@ function integrateBody(u,dt,dead){
   u.leanZ=clamp(u.leanZ+u.leanVZ*dt,-1.5,1.5);
   if(u.y>0.35&&Math.abs(u.spinVel)>0.4)u.tumble+=u.spinVel*dt;
   else u.tumble=lerp(u.tumble,Math.round(u.tumble/(Math.PI*2))*Math.PI*2,dt*5);
+  /* fall/get-up is a spring too: he overshoots past upright and wobbles */
+  var downTarget=(!u.alive||u.downT>0)?1:0;
+  var dStiff=downTarget?34:19,dDamp=downTarget?7.5:4.1;
+  u.downVel=((u.downVel||0)+((downTarget-u.downBlend)*dStiff-(u.downVel||0)*dDamp)*dt);
+  u.downBlend=clamp(u.downBlend+u.downVel*dt,-0.22,1.08);
   var downAngle=u.downBlend*(def.body==="veh"?0.35:1.42);
   u.body.rotation.x=u.leanX-downAngle+u.tumble;
   u.body.rotation.z=u.leanZ+u.downBlend*0.25*Math.sin(u.wobSeed);
@@ -1379,6 +1625,10 @@ function integrateBody(u,dt,dead){
   var show=showBars&&u.alive&&gameState!=="placement";
   u.barBg.visible=show; u.barFg.visible=show;
   if(show){var frac=clamp(u.hp/u.maxhp,0,1);
+    var barBob=Math.sin(t*3.2+u.wobSeed)*0.06+u.leanZ*0.14;
+    var barY0=def.body==="human"?3.4:3.6;
+    u.barBg.position.y=barY0+barBob;u.barFg.position.y=barY0+barBob;
+    u.barBg.position.x=barBob*0.6;u.barFg.position.x=barBob*0.6;
     u.barFg.scale.x=0.99*Math.max(0.02,frac);
     u.barFg.material.color.set(frac>0.55?0x37c94e:frac>0.28?0xffc93c:0xff5040);}
   u.ring.visible=u.alive||u.deadT<2;
@@ -1386,88 +1636,240 @@ function integrateBody(u,dt,dead){
   if(u===possessed){u.ring.material.color.set(0xffd166);u.ring.material.opacity=0.95;
     var rs=ringBase*(1+Math.sin(performance.now()*0.008)*0.12);u.ring.scale.set(rs,rs,1);}
   else{u.ring.material.color.set(TEAM_COLOR[u.team]);u.ring.material.opacity=0.34;
-    u.ring.scale.set(ringBase,ringBase,1);}
+    var rp=ringBase*(1+Math.sin(t*4.4+u.wobSeed)*0.045);u.ring.scale.set(rp,rp,1);}
 }
 function animateUnit(u,dt,mx,mz){
   var def=u.def,parts=u.parts,t=performance.now()*0.001;
+  if(dt<=0)return;
+  var J=u.rig?u.rig.J:{};
   var speedNow=Math.sqrt(mx*mx+mz*mz);
   var prevPhase=u.phase;
-  u.phase+=dt*(2.2+speedNow*1.55)*(u.stumbleT>0?1.7:1);
+  var down=u.downBlend>0.35||!u.alive;
+  var flailing=u.alive&&(u.stumbleT>0||u.getUpT>0.25||u.catchT>0);
+  u.phase+=dt*(2.2+speedNow*1.55)*(u.stumbleT>0?1.7:1)*(u.catchT>0?1.9:1);
   var sw=Math.sin(u.phase),sw2=Math.sin(u.phase+Math.PI);
-  var amp=clamp(u.moveAmt,0,1)*(u.downBlend>0.4?0.15:1);
+  var amp=clamp(u.moveAmt,0,1)*(down?0.12:1);
+  var idle=1-amp;
   /* giant stomp shake on footfalls */
   if(def.scale>1.65&&amp>0.4&&Math.floor(prevPhase/Math.PI)!==Math.floor(u.phase/Math.PI)){
     var p=unitPos(u); spawnP(p.x,0.25,p.z,8,0xcbb28a,2.6,1.8,0.6,6);
     if(camera.position.distanceTo(p)<42){shake=Math.min(0.65,shake+0.13);snd("stomp");}
+    rigImpulse(u,1.1,0,0.15);
   }
-  if(parts.legL){
-    /* floppy legs: big swing, knees flop with lag, feet drag */
-    parts.legL.rotation.x=sw*1.0*amp+Math.sin(t*7+u.wobSeed)*0.08;
-    parts.legR.rotation.x=sw2*1.0*amp+Math.cos(t*6.3+u.wobSeed)*0.08;
-    parts.legL.rotation.z=0.1+Math.sin(u.phase*0.5+u.wobSeed)*0.14*amp;
-    parts.legR.rotation.z=-0.1-Math.cos(u.phase*0.5+u.wobSeed)*0.14*amp;
-    if(parts.shinL){ /* floppy knees bend as each leg swings through */
-      parts.shinL.rotation.x=0.1+(0.25+0.95*Math.max(0,Math.sin(u.phase+2.2)))*amp
-        +Math.sin(t*8.1+u.wobSeed)*0.09;
-      parts.shinR.rotation.x=0.1+(0.25+0.95*Math.max(0,Math.sin(u.phase+Math.PI+2.2)))*amp
-        +Math.cos(t*7.4+u.wobSeed)*0.09;
-    }
-  }
-  if(parts.legs)for(var i=0;i<parts.legs.length;i++){
-    parts.legs[i].rotation.x=Math.sin(u.phase+(i%2?Math.PI:0)+(i>1?0.5:0))*0.75*amp;
-  }
-  if(parts.wheels)for(var w=0;w<parts.wheels.length;w++)
-    parts.wheels[w].rotation.x+=speedNow*dt*1.6;
-  if(parts.catapultArm){
-    var arm=parts.catapultArm;
-    if(arm.userData.fire){arm.rotation.x-=dt*11; if(arm.rotation.x<-1.15){arm.userData.fire=0;arm.userData.reload=1;}}
-    else if(arm.userData.reload){arm.rotation.x+=dt*1.7; if(arm.rotation.x>=0.85){arm.rotation.x=0.85;arm.userData.reload=0;}}
-  }
-  if(parts.wings)for(var wi=0;wi<parts.wings.length;wi++)
-    parts.wings[wi].rotation.z=(wi===0?-1:1)*Math.sin(t*(def.body==="dragon"?5.5:9)+u.wobSeed)*0.55;
-  if(parts.head&&def.body==="human"){
-    parts.head.rotation.z=Math.sin(t*2.7+u.wobSeed)*0.16*(0.5+amp)+u.leanZ*0.5;
-    parts.head.rotation.x=Math.sin(t*3.4+u.wobSeed*2)*0.1-u.leanX*0.45;
-    parts.head.position.y=2.14+Math.abs(Math.sin(u.phase))*0.09*amp;
-  }
-  if(parts.armL&&parts.armR){
-    var atk=u.attackT;
-    if(u.stumbleT>0||u.downBlend>0.3){ /* windmill flail */
-      parts.armL.rotation.x+=dt*17*u.armFlail;
-      parts.armR.rotation.x-=dt*15*u.armFlail;
-      parts.armL.rotation.z=0.9; parts.armR.rotation.z=-0.9;
-      if(parts.forearmL){parts.forearmL.rotation.x=Math.sin(t*13+u.wobSeed)*1.15-0.3;
-        parts.forearmR.rotation.x=Math.cos(t*11.5+u.wobSeed)*1.15-0.3;}
-    } else if(u.blocking){
-      parts.armL.rotation.x=lerp(parts.armL.rotation.x,-1.35,dt*14);
-      parts.armR.rotation.x=lerp(parts.armR.rotation.x,-0.7,dt*14);
-      parts.armL.rotation.z=0.25; parts.armR.rotation.z=-0.25;
-      if(parts.forearmL){parts.forearmL.rotation.x=lerp(parts.forearmL.rotation.x,-0.45,dt*14);
-        parts.forearmR.rotation.x=lerp(parts.forearmR.rotation.x,-1.0,dt*14);}
+  var atk=u.attackT;
+  var swingCurve=atk>0?Math.sin((1-atk)*Math.PI):0;
+  var windup=atk>0.72?(atk-0.72)/0.28:0;
+  var ranged=(def.kind==="proj"||def.kind==="heal"||def.kind==="zap"||def.kind==="breath"||def.kind==="shout");
+  var aiming=ranged&&u.alive&&!down&&gameState==="battle"&&(atk>0||(u.target&&u.target.alive&&
+    dist2d(unitPos(u),unitPos(u.target))<def.range+3));
+  var ww=weaponWeight(u);
+
+  /* ---------- LEGS: pendulating thighs, floppy knees, catch steps ---------- */
+  if(J.legL){
+    var stride=1.02*amp+(u.catchT>0?0.55:0);
+    var legLX,legRX,shinLX,shinRX;
+    if(down){ /* sprawled */
+      legLX=0.55+Math.sin(u.wobSeed)*0.5; legRX=-0.35+Math.cos(u.wobSeed)*0.55;
+      shinLX=0.9+Math.sin(u.wobSeed*2)*0.5; shinRX=0.35+Math.cos(u.wobSeed*3)*0.5;
     } else {
-      /* floppy run arms, opposite legs, lots of lag */
-      var flail=u.armFlail;
-      parts.armL.rotation.x=sw2*1.15*amp*flail-0.15+Math.sin(t*5.1+u.wobSeed)*0.13;
-      parts.armL.rotation.z=0.35+Math.sin(u.phase+1)*0.4*amp;
-      var swingCurve=atk>0?Math.sin((1-atk)*Math.PI):0;
-      var windup=atk>0.72?(atk-0.72)/0.28:0;
-      parts.armR.rotation.x=sw*1.05*amp*flail-0.15
-        -swingCurve*2.5+windup*1.15
-        +Math.cos(t*4.7+u.wobSeed)*0.13;
-      parts.armR.rotation.z=-0.35-Math.sin(u.phase+1)*0.4*amp-swingCurve*0.5;
-      if(hasFlag(def,"W")&&atk>0.4){parts.armL.rotation.x=-1.5;parts.armR.rotation.x=-1.5;}
-      if(parts.forearmL){ /* elbows flop with lag; weapon arm cocks back then snaps straight */
-        parts.forearmL.rotation.x=-0.5+sw*0.6*amp*flail+Math.sin(t*6.2+u.wobSeed)*0.16;
-        parts.forearmL.rotation.z=0.18+Math.sin(u.phase+1.6)*0.3*amp;
-        parts.forearmR.rotation.x=-0.42+sw2*0.5*amp*flail-windup*1.25+swingCurve*0.38
-          +Math.cos(t*5.8+u.wobSeed)*0.16;
-        parts.forearmR.rotation.z=-0.18-Math.sin(u.phase+1.6)*0.3*amp-swingCurve*0.3;
-      }
-      u.body.rotation.y=Math.sin(u.phase)*0.15*amp;
+      legLX=sw*stride+Math.sin(t*7+u.wobSeed)*0.07*idle-u.leanX*0.35;
+      legRX=sw2*stride+Math.cos(t*6.3+u.wobSeed)*0.07*idle-u.leanX*0.35;
+      shinLX=0.1+(0.22+1.0*Math.max(0,Math.sin(u.phase+2.2)))*amp+Math.sin(t*8.1+u.wobSeed)*0.08;
+      shinRX=0.1+(0.22+1.0*Math.max(0,Math.sin(u.phase+Math.PI+2.2)))*amp+Math.cos(t*7.4+u.wobSeed)*0.08;
+      if(u.y>0.25){legLX+=0.5;legRX-=0.35;shinLX+=0.7;shinRX+=0.4;} /* airborne tuck/kick */
+    }
+    springJoint(J.legL,legLX,0,0.1+Math.sin(u.phase*0.5+u.wobSeed)*0.16*amp+u.leanZ*0.3,dt);
+    springJoint(J.legR,legRX,0,-0.1-Math.cos(u.phase*0.5+u.wobSeed)*0.16*amp+u.leanZ*0.3,dt);
+    springJoint(J.shinL,shinLX,0,Math.sin(t*5.3+u.wobSeed)*0.1,dt);
+    springJoint(J.shinR,shinRX,0,Math.cos(t*4.9+u.wobSeed)*0.1,dt);
+  }
+  if(parts.legs&&J.leg0){
+    for(var i=0;i<parts.legs.length;i++){
+      var lj=J["leg"+i]; if(!lj)continue;
+      var ltx=down?(i%2?0.7:-0.5):Math.sin(u.phase+(i%2?Math.PI:0)+(i>1?0.55:0))*0.8*amp
+        +Math.sin(t*6+i+u.wobSeed)*0.06*idle;
+      springJoint(lj,ltx,0,(i%2?1:-1)*0.06+u.leanZ*0.2,dt);
     }
   }
-  /* body bob */
-  if(def.body!=="veh")u.body.position.y+=Math.abs(Math.sin(u.phase))*0.13*amp*def.scale;
+
+  /* ---------- ARMS: spring shoulders + elbows, windmill when falling ---------- */
+  if(J.armL&&J.armR){
+    var aLX,aLZ,aRX,aRZ,fLX,fLZ,fRX,fRZ,armStiff=1,armWrap=true;
+    if(flailing||down&&u.alive){
+      u.windmill+=dt*(13+u.armFlail*5);
+      aLX=u.windmill; aRX=-u.windmill+Math.PI*0.7;
+      aLZ=0.95; aRZ=-0.95; armStiff=2.3; armWrap=false;
+      fLX=Math.sin(t*13+u.wobSeed)*1.2-0.3; fRX=Math.cos(t*11.5+u.wobSeed)*1.2-0.3;
+      fLZ=0.4; fRZ=-0.4;
+    } else if(down){ /* dead sprawl */
+      aLX=-2.5+Math.sin(u.wobSeed)*0.7; aRX=0.8+Math.cos(u.wobSeed)*0.8;
+      aLZ=1.15; aRZ=-1.0;
+      fLX=-0.4+Math.sin(u.wobSeed*2)*0.6; fRX=-1.1+Math.cos(u.wobSeed*2)*0.6;
+      fLZ=0.3; fRZ=-0.3;
+    } else if(u.blocking){
+      aLX=-1.35+Math.sin(t*9+u.wobSeed)*0.07; aRX=-0.7; aLZ=0.25; aRZ=-0.25;
+      fLX=-0.45; fRX=-1.0; fLZ=0.1; fRZ=-0.1; armStiff=1.9;
+    } else if(aiming){
+      /* weapon arm up and pointing, support arm for bow/long gun, all trembling */
+      var tremble=Math.sin(t*11+u.wobSeed)*0.045;
+      aRX=-1.42+tremble+windup*0.35-swingCurve*0.22; aRZ=-0.16;
+      fRX=-0.12+windup*0.3; fRZ=-0.06;
+      var twoHand=(def.weapon==="bow"||def.weapon==="musket"||def.weapon==="blunder");
+      aLX=twoHand?-1.3+tremble:sw2*0.9*amp-0.2;
+      aLZ=twoHand?0.3:0.4+Math.sin(u.phase+1)*0.35*amp;
+      fLX=twoHand?-0.25:-0.55+sw*0.5*amp;
+      fLZ=0.15;
+      armStiff=1.5;
+    } else {
+      var flail=u.armFlail;
+      aLX=sw2*1.18*amp*flail-0.15+Math.sin(t*5.1+u.wobSeed)*0.14*idle-u.leanX*0.4;
+      aLZ=0.38+Math.sin(u.phase+1)*0.42*amp+u.leanZ*0.55;
+      aRX=sw*1.08*amp*flail-0.15-swingCurve*2.55+windup*1.2
+        +Math.cos(t*4.7+u.wobSeed)*0.14*idle-u.leanX*0.4;
+      aRZ=-0.38-Math.sin(u.phase+1)*0.42*amp-swingCurve*0.55+u.leanZ*0.55;
+      fLX=-0.52+sw*0.62*amp*flail+Math.sin(t*6.2+u.wobSeed)*0.17;
+      fLZ=0.2+Math.sin(u.phase+1.6)*0.32*amp;
+      fRX=-0.44+sw2*0.52*amp*flail-windup*1.3+swingCurve*0.42
+        +Math.cos(t*5.8+u.wobSeed)*0.17;
+      fRZ=-0.2-Math.sin(u.phase+1.6)*0.32*amp-swingCurve*0.34;
+      if(hasFlag(def,"W")&&atk>0.35){aLX=-1.55;aRX=-1.55;aLZ=1.2;aRZ=-1.2;}
+    }
+    springJoint(J.armL,aLX,0,aLZ,dt,armStiff,1.15,armWrap);
+    springJoint(J.armR,aRX,0,aRZ,dt,armStiff,1.15,armWrap);
+    springJoint(J.forearmL,fLX,0,fLZ,dt,armStiff,1,armWrap);
+    springJoint(J.forearmR,fRX,0,fRZ,dt,armStiff,1,armWrap);
+    u.body.rotation.y=Math.sin(u.phase)*0.16*amp-swingCurve*0.38+windup*0.22;
+  }
+
+  /* ---------- HEAD: springy neck, lolling, counter-lean, look at target ---------- */
+  var headYaw=0;
+  if(u.target&&u.target.alive&&u.alive&&def.body==="human"){
+    var tp=unitPos(u.target),pp=unitPos(u);
+    headYaw=clamp(angleDiff(Math.atan2(tp.x-pp.x,tp.z-pp.z),u.yaw),-0.65,0.65)*0.75;
+  }
+  if(J.head){
+    var hTX,hTY,hTZ;
+    if(down){hTX=0.5+Math.sin(u.wobSeed)*0.4;hTY=Math.sin(u.wobSeed*2)*0.7;hTZ=0.85*Math.sign(Math.sin(u.wobSeed)||1);}
+    else{
+      hTX=Math.sin(t*3.4+u.wobSeed*2)*0.11-u.leanX*0.5+windup*0.22-swingCurve*0.18
+        +(u.stumbleT>0?Math.sin(t*10+u.wobSeed)*0.3:0);
+      hTY=headYaw+Math.sin(t*1.9+u.wobSeed)*0.14*idle;
+      hTZ=Math.sin(t*2.7+u.wobSeed)*0.17*(0.45+amp)+u.leanZ*0.55
+        +(u.getUpT>0?Math.sin(t*8+u.wobSeed)*0.35:0);
+    }
+    springJoint(J.head,hTX,hTY,hTZ,dt,down?0.55:1,down?0.7:1);
+    /* bob + sway on the neck spring */
+    springPos(J.head,
+      Math.sin(u.phase)*0.05*amp+u.leanZ*0.07,
+      Math.abs(Math.sin(u.phase))*0.1*amp+Math.sin(t*2.9+u.wobSeed)*0.025*idle-(down?0.12:0),
+      Math.cos(u.phase)*0.04*amp,dt,120,7);
+  }
+
+  /* ---------- WEAPON: spring grip. Lags the hand, whips through swings,
+        and its momentum drags the whole unit off balance ---------- */
+  if(J.weapon){
+    var wTX=J.weapon.brx,wTY=J.weapon.bry,wTZ=J.weapon.brz;
+    if(down){wTX+=1.27;wTZ+=0.5*Math.sin(u.wobSeed);}        /* droops/drags */
+    else if(aiming){wTX+=(def.weapon==="bow"?0.22:0.07)+windup*0.4-swingCurve*0.3;wTZ+=Math.sin(t*9+u.wobSeed)*0.05;}
+    else{wTX+=-windup*1.55+swingCurve*2.3;wTZ+=swingCurve*0.75-windup*0.3;wTY+=swingCurve*0.4;}
+    /* inertia: the forearm's motion shoves the weapon the other way */
+    if(J.forearmR){J.weapon.vx-=J.forearmR.vx*dt*(2.2+ww*1.5);J.weapon.vz-=J.forearmR.vz*dt*2.4;}
+    if(J.armR)J.weapon.vx-=J.armR.vx*dt*(1.2+ww);
+    springJoint(J.weapon,wTX,wTY,wTZ,dt,atk>0?1.35:1,1);
+    springPos(J.weapon,Math.sin(t*6.4+u.wobSeed)*0.02,Math.sin(u.phase*2)*0.03*amp,0,dt,90,6);
+    /* heavy weapon momentum unbalances the wielder */
+    if(u.alive&&atk>0&&def.body==="human"){
+      u.leanVX+=J.weapon.vx*ww*dt*0.16;
+      u.leanVZ+=J.weapon.vz*ww*dt*0.13;
+      u.spinYawVel=(u.spinYawVel||0)+J.weapon.vz*ww*dt*0.05;
+    }
+  }
+
+  /* ---------- SHIELD: sags, bounces, lags the forearm ---------- */
+  if(J.shield){
+    if(J.forearmL){J.shield.vx-=J.forearmL.vx*dt*2.6;J.shield.vz-=J.forearmL.vz*dt*2.2;}
+    var sTX=u.blocking?-0.35:Math.sin(u.phase*2+1)*0.1*amp+(down?0.8:0);
+    springJoint(J.shield,sTX,0.45+Math.sin(t*5.6+u.wobSeed)*0.07,
+      Math.cos(u.phase+0.8)*0.14*amp+(down?0.6:0),dt,u.blocking?1.8:1,1);
+    springPos(J.shield,0,-0.05+Math.abs(Math.sin(u.phase))*0.05*amp,0,dt,80,5.5);
+  }
+
+  /* ---------- HAT/HELMET: rides the head on its own spring, slides around ---------- */
+  if(J.hat){
+    if(J.head){J.hat.vx-=J.head.vx*dt*3.4;J.hat.vz-=J.head.vz*dt*3.4;J.hat.vy-=J.head.vy*dt*2.2;}
+    var hatTX=down?0.65*Math.sin(u.wobSeed):Math.sin(t*4.3+u.wobSeed)*0.06-u.leanX*0.22;
+    var hatTZ=down?0.8*Math.cos(u.wobSeed):Math.cos(t*3.7+u.wobSeed)*0.06+u.leanZ*0.3;
+    springJoint(J.hat,hatTX,Math.sin(t*1.6+u.wobSeed)*0.05,hatTZ,dt);
+    springPos(J.hat,u.leanZ*0.09,Math.abs(Math.sin(u.phase))*0.045*amp-(down?0.1:0),
+      -u.leanX*0.07,dt,110,6);
+  }
+
+  /* ---------- WINGS flap on springs ---------- */
+  if(parts.wings){
+    for(var wi=0;wi<parts.wings.length;wi++){
+      var wj=J["wing"+wi]; if(!wj)continue;
+      var flap=Math.sin(t*(def.body==="dragon"?5.5:9.5)+u.wobSeed)*(down?0.12:0.6);
+      springJoint(wj,Math.sin(t*7+wi+u.wobSeed)*0.1,0,(wi===0?-1:1)*flap,dt);
+    }
+  }
+
+  /* ---------- VEHICLE bits ---------- */
+  if(parts.wheels){
+    for(var w=0;w<parts.wheels.length;w++){
+      parts.wheels[w].rotation.x+=speedNow*dt*1.6*(mx*Math.sin(u.yaw)+mz*Math.cos(u.yaw)>=0?1:-1);
+      var wob=u.wheelWob?u.wheelWob[w]:null;
+      if(wob){ /* axle wobble */
+        var wTarget=Math.sin(u.phase*2.2+w*1.7+u.wobSeed)*0.09*amp+u.leanZ*0.12;
+        wob.v+=((wTarget-wob.a)*70-wob.v*4.5)*dt; wob.a+=wob.v*dt;
+        parts.wheels[w].rotation.z=wob.a;
+        parts.wheels[w].position.y=0.55+Math.abs(Math.sin(u.phase*2.2+w*1.7))*0.045*amp;
+      }
+    }
+  }
+  if(J.catapult&&parts.catapultArm){
+    var arm=parts.catapultArm,cTarget=0.85;
+    if(arm.userData.fire){cTarget=-1.25;
+      if(J.catapult.x<-1.05){arm.userData.fire=0;arm.userData.reload=1;rigImpulse(u,2.2,0,0.5);}}
+    else if(arm.userData.reload){cTarget=0.85;
+      if(J.catapult.x>0.78)arm.userData.reload=0;}
+    springJoint(J.catapult,cTarget,0,Math.sin(t*5+u.wobSeed)*0.03,dt,arm.userData.fire?2.6:0.7,1);
+  }
+
+  /* ---------- GOOGLY EYES: pupils jiggle inside the whites ---------- */
+  var secondaryEvery=(units.length>90&&(frameCount+u.id)%2===1);
+  if(u.rig&&!secondaryEvery){
+    var lookX=clamp(headYaw*0.09,-0.06,0.06),lookY=down?0.05:clamp(-u.leanX*0.05,-0.04,0.04);
+    u.rig.eyes.forEach(function(e,ei){
+      if(J.head){e.vx-=J.head.vz*dt*0.55;e.vy-=J.head.vx*dt*0.5;}
+      e.vx+=((lookX-e.ox)*260-e.vx*9)*dt;
+      e.vy+=((lookY-e.oy)*260-e.vy*9)*dt;
+      e.ox=clamp(e.ox+e.vx*dt,-0.075,0.075);
+      e.oy=clamp(e.oy+e.vy*dt,-0.075,0.075);
+      e.obj.position.set(e.bx+e.ox,e.by+e.oy,e.bz);
+    });
+    /* ---------- JIGGLE BITS: chest, sash, pads, cape, tail, rider, sail... ---------- */
+    var driveX=clamp(-(u.accelX||0)*0.012,-0.5,0.5),driveZ=clamp(-(u.accelZ||0)*0.012,-0.5,0.5);
+    u.rig.jig.forEach(function(e){
+      var tx=Math.sin(t*5.2+e.seed+u.phase*0.7)*e.amt*(0.35+amp)+driveZ*e.amt*2.2-u.leanX*e.amt*1.4;
+      var tz=Math.cos(t*4.6+e.seed)*e.amt*(0.35+amp)+driveX*e.amt*2.2+u.leanZ*e.amt*1.4;
+      if(down){tx+=0.5*e.amt*3;tz+=Math.sin(e.seed)*e.amt*2;}
+      e.rvx+=((tx-e.rx)*58-e.rvx*4.4)*dt;
+      e.rvz+=((tz-e.rz)*58-e.rvz*4.4)*dt;
+      e.rvy+=((Math.sin(t*3.8+e.seed)*e.amt*0.7-e.ry)*58-e.rvy*4.4)*dt;
+      e.rx+=e.rvx*dt;e.ry+=e.rvy*dt;e.rz+=e.rvz*dt;
+      var ty=Math.abs(Math.sin(u.phase+e.seed))*e.pos*amp+Math.sin(t*6.1+e.seed)*e.pos*0.4;
+      e.vy+=((ty-e.oy)*95-e.vy*6)*dt; e.oy+=e.vy*dt;
+      e.obj.rotation.set(e.brx+e.rx,e.bry+e.ry,e.brz+e.rz);
+      e.obj.position.set(e.bx,e.by+e.oy,e.bz);
+      if(e.squash){var sq=1+Math.sin(u.phase*2+e.seed)*e.squash*amp
+          +Math.sin(t*7.3+e.seed)*e.squash*0.4;
+        e.obj.scale.set(e.bsx*(2-sq)*0.5+e.bsx*0.5,e.bsy*sq,e.bsz);}
+    });
+  }
+
+  /* body bob rides on top of the lean spring */
+  if(def.body!=="veh")u.body.position.y+=Math.abs(Math.sin(u.phase))*0.13*amp*def.scale
+    +Math.sin(t*3.1+u.wobSeed)*0.02*idle;
 }
 function lerp(a,b,t){return a+(b-a)*clamp(t,0,1);}
 function angleDiff(a,b){var d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;}
@@ -1682,7 +2084,7 @@ function playerAttack(){
 function playerJump(){
   if(!possessed||!possessed.alive)return;
   var u=possessed;
-  if(u.y<=u.flyHover+0.15){u.vy=8.6;u.leanVX-=3.2;u.downT=0;snd("pop");}
+  if(u.y<=u.flyHover+0.15){u.vy=8.6;u.leanVX-=3.2;u.downT=0;snd("pop");rigImpulse(u,2.6,0,0.3);}
 }
 function possessRandom(){
   if(possessed){releasePossess();setHint("👀 Spectating. Tap any fighter to possess him.");return;}
@@ -2183,6 +2585,10 @@ function loop(){
         rings[r].mesh.material.opacity=Math.max(0,0.85-rings[r].t*2.2);
         if(rings[r].t>0.45||s>rings[r].maxR+2){scene.remove(rings[r].mesh);rings.splice(r,1);}}
       clouds.forEach(function(c){c.position.x+=dt*0.7;if(c.position.x>140)c.position.x=-140;});
+      var swayT=performance.now()*0.001;
+      for(var swi=0;swi<swayables.length;swi++){var swe=swayables[swi];
+        swe.obj.rotation.z=swe.bz+Math.sin(swayT*swe.freq+swe.phase)*swe.amt;
+        swe.obj.rotation.x=swe.bx+Math.cos(swayT*swe.freq*0.83+swe.phase)*swe.amt*0.7;}
       if(gameState==="battle"&&battleTime>1.2){
         var ba=aliveCount("blue"),ra=aliveCount("red");
         if(ba===0||ra===0)endBattle(ba>0?"blue":ra>0?"red":"draw");
@@ -2209,7 +2615,16 @@ window.BS={units:units,defs:UNIT_DEFS,start:startBattle,possessRandom:possessRan
     paintStepTo({x:x2,z:z2});var n=painting.placed+painting.erased;finishPaint();return n;},
   select:function(name,team){selectedUnit=name;if(team){placeTeam=team;syncTeamButtons();}refreshUnitCards();},
   loadPreset:loadPreset,state:function(){return gameState;},
-  alive:function(t){return aliveCount(t);}};
+  alive:function(t){return aliveCount(t);},
+  spawn:spawnUnit,clear:clearArmies,
+  wobble:function(){var u=null;
+    for(var i=0;i<units.length;i++)if(units[i].alive&&units[i].def.body==="human"){u=units[i];break;}
+    if(!u)return null;var J=u.rig.J;
+    function jr(j){return j?{x:+j.x.toFixed(3),z:+j.z.toFixed(3),vx:+j.vx.toFixed(2),vz:+j.vz.toFixed(2)}:null;}
+    return {name:u.def.name,leanX:+u.leanX.toFixed(3),leanZ:+u.leanZ.toFixed(3),
+      head:jr(J.head),hat:jr(J.hat),weapon:jr(J.weapon),armR:jr(J.armR),legL:jr(J.legL),
+      shield:jr(J.shield),eyes:u.rig.eyes.map(function(e){return[+e.ox.toFixed(3),+e.oy.toFixed(3)];}),
+      jiggle:u.rig.jig.length,swayables:swayables.length};}};
 loop();
 </script>
 </body>
