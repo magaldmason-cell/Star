@@ -198,7 +198,7 @@
   <button class="modeTab on" id="modeSoloBtn" role="tab" aria-selected="true">🎮 Campaign / Sandbox</button>
   <button class="modeTab" id="modeMultiBtn" role="tab" aria-selected="false">🌐 Multiplayer</button>
 </nav>
-<div id="verStamp">v18 · AI fighters use ⭐ specials on their own</div>
+<div id="verStamp">v19 · ⚡ ULTRA LOW graphics for 10,000-fighter battles</div>
 
 <div class="bar" id="topbar">
   <span class="chip" id="counts"><span class="blueTxt">🔵 0</span> vs <span class="redTxt">0 🔴</span></span>
@@ -211,6 +211,7 @@
   <button class="chip" id="soundBtn">🔊</button>
   <button class="chip" id="wobbleBtn">🌀 Wobble: Medium</button>
   <select class="chip" id="qualitySel" aria-label="Graphics quality">
+    <option value="ultra">⚡ ULTRA LOW (10k)</option>
     <option value="low">🌑 Low</option>
     <option value="auto" selected>⚖️ Auto</option>
     <option value="super">🔥 SUPER HIGH</option>
@@ -232,6 +233,8 @@
     <button class="chip" id="clearBtn">🗑 Clear</button>
     <button class="chip" id="randomBtn">🎲 Random armies</button>
     <button class="chip" id="hugeBtn">💥 60 vs 60</button>
+    <button class="chip" id="fillBtn">🧱 Fill side</button>
+    <button class="chip" id="massBtn">🌊 5000 vs 5000</button>
     <button class="chip" id="budgetBtn">♾ Sandbox</button>
     <button class="chip" id="infiniteBtn" aria-pressed="false">♾️ Infinite money</button>
     <button class="chip" id="panelToggle">▼ Roster</button>
@@ -534,10 +537,14 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
-/* graphics quality: low (huge armies) | auto (adaptive, default) |
-   super (SUPER HIGH: max resolution, soft shadows, richer light/materials,
-   full model detail + extra trim/capes, fatter effects) */
-var qualityMode="auto", particleMul=1;
+/* graphics quality: ultra (ULTRA LOW: instanced stick-fighter rendering,
+   half resolution, no shadows/particles/decor — built for ~10,000 units) |
+   low (big armies) | auto (adaptive, default) | super (SUPER HIGH: max
+   resolution, soft shadows, richer light/materials, full model detail +
+   extra trim/capes, fatter effects) */
+var qualityMode="auto", particleMul=1, lastQualityMode="auto";
+var ultraPixelRatio=0.5, frameNowMs=0;
+function isUltra(){return qualityMode==="ultra";}
 function setShadowMapSize(n){
   if(sun.shadow.mapSize.x===n)return;
   sun.shadow.mapSize.set(n,n);
@@ -546,23 +553,41 @@ function setShadowMapSize(n){
 function applyQuality(){
   var dpr=window.devicePixelRatio||1;
   var shadowWas=renderer.shadowMap.enabled;
-  if(qualityMode==="super"){
+  var wasUltra=lastQualityMode==="ultra";
+  if(qualityMode==="ultra"){
+    ultraPixelRatio=0.5;
+    renderer.setPixelRatio(ultraPixelRatio); /* lowest resolution: 1/4 the pixels */
+    sun.castShadow=false; renderer.shadowMap.enabled=false;
+    renderer.toneMappingExposure=1.0;
+    hemi.intensity=1.2; fill.intensity=0.35; sun.intensity=2.3;
+    scene.fog.near=110; scene.fog.far=300;
+    particleMul=0; points.visible=false; /* no particles at all */
+    detailOn=false;
+    if(!wasUltra){ /* health bars off by default in ultra (toggle still works) */
+      showBars=false;
+      var bb=document.getElementById("barsBtn");
+      if(bb)bb.classList.remove("on");
+    }
+    ultraEnter();
+  } else if(qualityMode==="super"){
     renderer.setPixelRatio(Math.min(dpr,2.5));
     renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     setShadowMapSize(2048); sun.castShadow=true;
     renderer.toneMappingExposure=1.16;
     hemi.intensity=1.28; fill.intensity=0.9; sun.intensity=3.05;
     scene.fog.near=135; scene.fog.far=350;
-    particleMul=1.7; points.material.size=0.52;
+    particleMul=1.7; points.material.size=0.52; points.visible=true;
     detailOn=true;
+    if(wasUltra)ultraExit();
   } else if(qualityMode==="low"){
     renderer.setPixelRatio(0.75);
     sun.castShadow=false; renderer.shadowMap.enabled=false;
     renderer.toneMappingExposure=1.02;
     hemi.intensity=0.95; fill.intensity=0.4; sun.intensity=2.4;
     scene.fog.near=70; scene.fog.far=195;
-    particleMul=0.35; points.material.size=0.34;
+    particleMul=0.35; points.material.size=0.34; points.visible=true;
     detailOn=false;
+    if(wasUltra)ultraExit();
   } else {
     renderer.setPixelRatio(Math.min(dpr,1.6));
     renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
@@ -570,10 +595,12 @@ function applyQuality(){
     renderer.toneMappingExposure=1.08;
     hemi.intensity=1.0; fill.intensity=0.55; sun.intensity=2.6;
     scene.fog.near=90; scene.fog.far=240;
-    particleMul=1; points.material.size=0.42;
+    particleMul=1; points.material.size=0.42; points.visible=true;
     qualityStep=0;
     detailOn=units.length<=85;
+    if(wasUltra)ultraExit();
   }
+  lastQualityMode=qualityMode;
   for(var k in matCache){ var m=matCache[k];
     if(m.userData.baseRough==null)m.userData.baseRough=m.roughness;
     m.roughness=qualityMode==="super"?Math.max(0.16,m.userData.baseRough*0.6):m.userData.baseRough;
@@ -722,10 +749,15 @@ function scatterDecor(map){
     cl.position.set((rng()-0.5)*220, 34+rng()*16, -40-rng()*80);
     decorGroup.add(sway(cl,0.01,0.35)); clouds.push(cl);
   }
-  groundMesh.material.map = groundTexture(map.ground);
-  groundMesh.material.needsUpdate = true;
+  if(qualityMode==="ultra"&&typeof ultraGroundMat!=="undefined"&&ultraGroundMat){
+    ultraGroundMat.color.set(map.ground); /* flat ground, no texture */
+  } else {
+    groundMesh.material.map = groundTexture(map.ground);
+    groundMesh.material.needsUpdate = true;
+  }
+  decorGroup.visible = qualityMode!=="ultra"; /* no decor in ultra */
   scene.background.set(map.sky); scene.fog.color.set(map.fog);
-  sun.intensity = map.decor==="graves" ? 1.5 : 2.6;
+  if(qualityMode!=="ultra")sun.intensity = map.decor==="graves" ? 1.5 : 2.6;
 }
 /* ================= UNIT MESHES ================= */
 var TEAM_COLOR = {blue:0x2f7bff, red:0xe63b3b};
@@ -1198,8 +1230,24 @@ var wobbleLevel=1, WOBBLE_MUL=[0.4,0.65,1];
 function wob(){return WOBBLE_MUL[wobbleLevel];}
 function syncWobbleBtn(){var b=$("wobbleBtn");
   if(b)b.textContent="🌀 Wobble: "+["Low","Medium","High"][wobbleLevel];}
-function aliveCount(team){var n=0;for(var i=0;i<units.length;i++)if(units[i].alive&&units[i].team===team)n++;return n;}
-function spent(team){var n=0;for(var i=0;i<units.length;i++)if(units[i].team===team&&!units[i].summoned)n+=units[i].def.cost;return n;}
+/* army bookkeeping cached by version: with 10,000 units, spent()/counts
+   must never be an O(n) scan inside a placement loop */
+var armyVersion=0, spentCache={blue:0,red:0,ver:-1}, countCache={blue:0,red:0,ver:-1};
+function aliveCount(team){
+  if(typeof massMode==="function"&&massMode()&&gameState==="battle"&&
+     typeof gridBuiltFrame!=="undefined"&&gridBuiltFrame>=frameCount-1)
+    return gridAlive[team];
+  var n=0;for(var i=0;i<units.length;i++)if(units[i].alive&&units[i].team===team)n++;return n;}
+function armyCounts(){
+  if(countCache.ver!==armyVersion){countCache.blue=0;countCache.red=0;
+    for(var i=0;i<units.length;i++)countCache[units[i].team]++;
+    countCache.ver=armyVersion;}
+  return countCache;}
+function spent(team){
+  if(spentCache.ver!==armyVersion){spentCache.blue=0;spentCache.red=0;
+    for(var i=0;i<units.length;i++)if(!units[i].summoned)spentCache[units[i].team]+=units[i].def.cost;
+    spentCache.ver=armyVersion;}
+  return spentCache[team];}
 /* ================= AUDIO ================= */
 var AC=null, lastSnd={};
 function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} }
@@ -1258,6 +1306,7 @@ var points=new THREE.Points(pGeo,new THREE.PointsMaterial({size:0.42,map:new THR
 points.frustumCulled=false; scene.add(points);
 var tmpColor=new THREE.Color();
 function spawnP(x,y,z,n,color,spread,up,life,grav){
+  if(particleMul<=0)return; /* ULTRA LOW: zero particles */
   n=Math.max(1,Math.round(n*particleMul)); /* quality scales effect density */
   tmpColor.set(color);
   for(var i=0;i<n;i++){ var k=pHead; pHead=(pHead+1)%PMAX;
@@ -1277,12 +1326,14 @@ function updateParticles(dt){
   pGeo.attributes.position.needsUpdate=true; pGeo.attributes.color.needsUpdate=true;
 }
 function spawnRing(x,z,color,maxR){
+  if(qualityMode==="ultra"&&rings.length>20)return; /* fx cap in ultra */
   var m=new THREE.Mesh(new THREE.RingGeometry(0.8,1,36),
     new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
   m.rotation.x=-Math.PI/2; m.position.set(x,0.15,z); scene.add(m);
   rings.push({mesh:m,t:0,maxR:maxR||4});
 }
 function spawnBeam(a,b,color,thick){
+  if(qualityMode==="ultra"&&beams.length>24)return; /* fx cap in ultra */
   var dir=new THREE.Vector3().subVectors(b,a), len=dir.length();
   var m=new THREE.Mesh(new THREE.CylinderGeometry(thick||0.09,thick||0.09,1,6),
     new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.95}));
@@ -1421,11 +1472,15 @@ function rigImpulse(u,power,side,height){
 var unitSeq=0;
 function spawnUnit(defName,team,x,z,summoned){
   var def=UNIT_DEFS[defName]; if(!def)return null;
-  var built=buildUnitMesh(def,team);
+  /* ULTRA LOW: no mesh, no rig — a bare position holder rendered by the
+     single instanced mesh. This is what makes spawning 10,000 instant. */
+  var lightweight=qualityMode==="ultra";
+  var built=lightweight?lightweightBuilt():buildUnitMesh(def,team);
   built.root.position.set(x,0,z);
   var yaw=team==="blue"?Math.PI/2:-Math.PI/2;
   built.root.rotation.y=yaw;
-  scene.add(built.root);
+  built.root.userData.isUnitRoot=true;
+  if(!lightweight)scene.add(built.root);
   var u={ id:unitSeq++, def:def, team:team, root:built.root, body:built.body, parts:built.parts,
     barBg:built.barBg, barFg:built.barFg, ring:built.ring,
     home:{x:x,z:z,yaw:yaw}, hp:def.hp, maxhp:def.hp, alive:true, summoned:!!summoned,
@@ -1442,6 +1497,11 @@ function spawnUnit(defName,team,x,z,summoned){
     giantT:0, giantMul:1, comboStep:0, heavySwing:false, takeoffAssist:false,
     wobSeed:Math.random()*100 };
   u.flyCruise=u.flyHover;
+  u.lightweight=lightweight; u.meshReady=!lightweight; u.inArmy=true;
+  u.flyFlag=hasFlag(def,"F"); u.chargeFlag=hasFlag(def,"C");
+  u.spinFlag=hasFlag(def,"W"); u.explodeFlag=hasFlag(def,"E");
+  u.summonFlag=hasFlag(def,"U");
+  u.ultraMoveX=0; u.ultraMoveZ=0; u.ultraAnchor=null; u._ultraGlow=0;
   u.netId=null; u.specialCd=0; u.pendingSlam=null;
   /* AI special brain: staggered first use so a whole army doesn't alpha-
      strike on frame one; the possessed player ignores this timer and can
@@ -1452,28 +1512,57 @@ function spawnUnit(defName,team,x,z,summoned){
   u.aiSpecialCount=0; u.lastAiSpecial=null;
   if(typeof NET!=="undefined"&&NET&&NET.mode==="host"&&summoned&&gameState==="battle")
     u.netId=NET.nextNetId++;
-  initRig(u);
-  built.root.traverse(function(o){o.userData.unit=u;
-    if(o.isMesh&&Math.max(o.scale.x,o.scale.y,o.scale.z)<0.38)o.castShadow=false;});
-  if(built.parts.detail)built.parts.detail.forEach(function(m){m.visible=detailOn;});
-  if(built.parts.superDetail)built.parts.superDetail.forEach(function(m){m.visible=qualityMode==="super";});
+  if(lightweight){ u.rig=null; u.wheelWob=[]; }
+  else{
+    initRig(u);
+    built.root.traverse(function(o){o.userData.unit=u;
+      if(o.isMesh&&Math.max(o.scale.x,o.scale.y,o.scale.z)<0.38)o.castShadow=false;});
+    if(built.parts.detail)built.parts.detail.forEach(function(m){m.visible=detailOn;});
+    if(built.parts.superDetail)built.parts.superDetail.forEach(function(m){m.visible=qualityMode==="super";});
+  }
   units.push(u);
+  armyVersion++; ultraColorDirty=true;
+  if(lightweight)ensureUltraCapacity(units.length);
   return u;
 }
 function removeUnit(u){
+  u.inArmy=false; u.removed=true;
   scene.remove(u.root);
   var i=units.indexOf(u); if(i>=0)units.splice(i,1);
+  armyVersion++; ultraColorDirty=true;
   if(possessed===u)releasePossess();
 }
-function clearArmies(){ while(units.length)removeUnit(units[0]); clearProjectiles(); }
+/* bulk removal: splicing 10,000 units one at a time (and scene.remove's
+   linear child search per root) is O(n²) — partition in one pass instead */
+function removeUnitsWhere(pred){
+  var keep=[],removedAny=false;
+  for(var i=0;i<units.length;i++){var u=units[i];
+    if(pred(u)){u.inArmy=false;u.removed=true;removedAny=true;
+      if(possessed===u)releasePossess();}
+    else keep.push(u);}
+  if(!removedAny)return 0;
+  var n=units.length-keep.length;
+  units.length=0;
+  for(var k=0;k<keep.length;k++)units.push(keep[k]);
+  /* drop unit roots from the scene in one backwards pass */
+  var keepRoots={};
+  for(var j=0;j<keep.length;j++)if(keep[j].meshReady)keepRoots[keep[j].root.uuid]=1;
+  for(var c=scene.children.length-1;c>=0;c--){var ch=scene.children[c];
+    if(ch.userData&&ch.userData.isUnitRoot&&!keepRoots[ch.uuid]){
+      scene.children.splice(c,1); ch.parent=null;}}
+  armyVersion++; ultraColorDirty=true;
+  return n;
+}
+function clearArmies(){ removeUnitsWhere(function(){return true;}); clearProjectiles(); }
 function clearProjectiles(){
-  projectiles.forEach(function(p){scene.remove(p.mesh);}); projectiles=[];
+  projectiles.forEach(function(p){releaseProjMesh(p);}); projectiles=[];
   beams.forEach(function(b){scene.remove(b.mesh);}); beams=[];
   rings.forEach(function(r){scene.remove(r.mesh);}); rings=[];
   if(typeof netClearReplicaProjectiles==="function")netClearReplicaProjectiles();
 }
 function resetUnitToHome(u){
-  u.hp=u.maxhp; u.alive=true; u.removed=false; u.root.visible=true;
+  u.hp=u.maxhp; u.alive=true; u.removed=false;
+  u.root.visible=qualityMode!=="ultra"||u===possessed;
   u.root.position.set(u.home.x,0,u.home.z); u.y=0; u.vy=0; u.vx=0; u.vz=0;
   u.yaw=u.home.yaw; u.root.rotation.set(0,u.yaw,0); u.body.rotation.set(0,0,0);
   u.downT=0; u.downBlend=0; u.deadT=0; u.tumble=0; u.spinVel=0; u.target=null;
@@ -1594,17 +1683,20 @@ function explode(x,y,z,radius,dmg,team,src,color){
   spawnP(x,y,z,22,0x555f6b,3.5,5,1.15,2.5);
   spawnRing(x,z,color||0xff8c2e,radius*1.5);
   snd("boom"); shake=Math.min(1.1,shake+0.4);
-  for(var i=0;i<units.length;i++){ var u=units[i]; if(!u.alive||u.team===team)continue;
+  function blast(u){
+    if(!u.alive||u.team===team)return;
     var p=unitPos(u), dx=p.x-x, dz=p.z-z, d=Math.sqrt(dx*dx+dz*dz);
     /* a ground blast doesn't reach a flyer cruising overhead, and a
        mid-air blast doesn't flatten the army underneath it */
-    if(Math.abs(u.y-(y-0.7))>3.4)continue;
+    if(Math.abs(u.y-(y-0.7))>3.4)return;
     if(d<radius+u.def.scale*0.6){
       var fall=1-d/(radius+1.5);
       dealDamage(src,u,dmg*Math.max(0.3,fall),d>0.1?dx/d:1,d>0.1?dz/d:0,9*fall+3,{noDodge:true,hitH:0.45,hitSide:rand(-1,1)});
       if(u.alive)u.vy+=5.5*fall;
     }
   }
+  if(typeof massMode==="function"&&massMode())gridEach(x,z,radius+2,blast);
+  else for(var i=0;i<units.length;i++)blast(units[i]);
 }
 /* ================= PROJECTILES & ATTACKS ================= */
 function projMesh(type,accent){
@@ -1624,6 +1716,31 @@ function projMesh(type,accent){
     m.castShadow=false; g.add(m); }
   g.traverse(function(o){o.castShadow=false;});
   return g;
+}
+/* projectile mesh pool: building a fresh 3-mesh group per shot is wasteful
+   at any scale, and past ~650 live projectiles the extras fly invisible
+   (the sim still runs — only the visual is capped, for mass battles) */
+var projPool={}, projDummyPool=[];
+var PROJ_VISUAL_CAP=650;
+function getProjMesh(type,accent){
+  if(projectiles.length>=PROJ_VISUAL_CAP){
+    var dummy=projDummyPool.pop()||new THREE.Group();
+    dummy.visible=false; dummy.scale.setScalar(1);
+    return{mesh:dummy,dummy:true,key:null};
+  }
+  var key=(type==="paint"||type==="magic"||type==="firework")?type+"_"+accent:type;
+  var pool=projPool[key]||(projPool[key]=[]);
+  var mesh=pool.pop()||projMesh(type,accent);
+  mesh.visible=true; mesh.scale.setScalar(1); mesh.rotation.set(0,0,0);
+  scene.add(mesh);
+  return{mesh:mesh,dummy:false,key:key};
+}
+function releaseProjMesh(pr){
+  if(!pr||!pr.mesh)return;
+  if(pr.meshDummy){ if(projDummyPool.length<900)projDummyPool.push(pr.mesh); return; }
+  scene.remove(pr.mesh);
+  var pool=projPool[pr.meshKey]||(projPool[pr.meshKey]=[]);
+  if(pool.length<800)pool.push(pr.mesh);
 }
 function fireProjectile(u,target,spreadMul,dmgMul,aimDir,opts){
   var def=u.def, p=unitPos(u);
@@ -1662,10 +1779,10 @@ function fireProjectile(u,target,spreadMul,dmgMul,aimDir,opts){
   var spread=(spreadMul||0.4)*(aimDir&&aimDir.point?0.72:1);
   if(target&&isAirborne(target))spread*=0.5;
   vel.x+=rand(-1,1)*spread; vel.z+=rand(-1,1)*spread; vel.y+=rand(-0.4,0.4)*spread;
-  var mesh=projMesh(def.proj,def.fcolor);
-  mesh.position.copy(from); scene.add(mesh);
+  var got=getProjMesh(def.proj,def.fcolor), mesh=got.mesh;
+  mesh.position.copy(from);
   if(opts&&opts.heavy)mesh.scale.setScalar(1.55);
-  projectiles.push({mesh:mesh,vel:vel,team:u.team,src:u,dmg:def.dmg*(dmgMul||1),
+  projectiles.push({mesh:mesh,meshDummy:got.dummy,meshKey:got.key,vel:vel,team:u.team,src:u,dmg:def.dmg*(dmgMul||1),
     heavy:!!(opts&&opts.heavy),knockMul:(opts&&opts.knockMul)||1,
     type:def.proj,life:4.5,grav:lob?19:(def.proj==="arrow"||def.proj==="spear")?9:0,
     aoe:hasFlag(def,"A")?(def.proj==="cannonball"||def.proj==="rock"&&def.cost>=900?4.6:3.2):0,
@@ -1679,16 +1796,18 @@ function fireProjectile(u,target,spreadMul,dmgMul,aimDir,opts){
 function updateProjectiles(dt){
   for(var i=projectiles.length-1;i>=0;i--){ var pr=projectiles[i];
     pr.life-=dt; pr.vel.y-=pr.grav*dt;
-    pr.prev=pr.mesh.position.clone();
+    if(!pr.prev)pr.prev=new THREE.Vector3();
+    pr.prev.copy(pr.mesh.position);
     pr.mesh.position.addScaledVector(pr.vel,dt);
     var mp=pr.mesh.position;
     if(pr.type==="firework"||pr.type==="magic")spawnP(mp.x,mp.y,mp.z,1,pr.type==="magic"?0xb48cff:0xffa02e,0.4,0.4,0.4,0);
     if(pr.src===possessed||pr.heavy) /* your shots streak */
       spawnP(mp.x,mp.y,mp.z,pr.heavy?3:1,pr.heavy?0xffd166:0xbfe8ff,0.25,0.25,0.32,0);
-    if(pr.vel.lengthSq()>1)pr.mesh.lookAt(mp.x+pr.vel.x,mp.y+pr.vel.y,mp.z+pr.vel.z);
+    if(!pr.meshDummy&&pr.vel.lengthSq()>1)pr.mesh.lookAt(mp.x+pr.vel.x,mp.y+pr.vel.y,mp.z+pr.vel.z);
     /* projectiles wobble too: arrows fishtail, rocks/bombs tumble end over end */
     var pnow=performance.now()*0.001;
-    if(pr.type==="arrow"||pr.type==="bolt"||pr.type==="spear"){
+    if(pr.meshDummy){ /* invisible overflow projectile: sim only */ }
+    else if(pr.type==="arrow"||pr.type==="bolt"||pr.type==="spear"){
       pr.mesh.rotateX(Math.sin(pnow*26+pr.seed)*0.13);
       pr.mesh.rotateZ(Math.cos(pnow*21+pr.seed)*0.1);
     } else if(pr.type==="rock"||pr.type==="bomb"||pr.type==="hay"||pr.type==="cannonball"||pr.type==="paint"){
@@ -1697,7 +1816,10 @@ function updateProjectiles(dt){
       var ps=1+Math.sin(pnow*18+pr.seed)*0.22; pr.mesh.scale.set(ps,ps,ps);
     }
     var dead=pr.life<=0;
-    if(!dead)for(var j=0;j<units.length;j++){ var u=units[j];
+    /* mass battles: only test fighters in nearby grid cells, not all 10,000 */
+    var cand=(!dead&&typeof massMode==="function"&&massMode())?
+      gridCandidates(mp.x,mp.z,2.6):units;
+    if(!dead)for(var j=0;j<cand.length;j++){ var u=cand[j];
       if(!u.alive||u.team===pr.team||pr.hitIds[u.id])continue;
       var p=unitPos(u), rr=0.75*u.def.scale+0.85;
       /* swept segment-vs-body test: fast bullets/bolts can't tunnel through
@@ -1737,7 +1859,7 @@ function updateProjectiles(dt){
       else spawnP(mp.x,0.3,mp.z,6,0xcbb28a,1.8,2.4,0.5,6);
       dead=true;
     }
-    if(dead){scene.remove(pr.mesh);projectiles.splice(i,1);}
+    if(dead){releaseProjMesh(pr);projectiles.splice(i,1);}
   }
 }
 function doAttack(u,target,aimDir,opts){
@@ -1897,7 +2019,7 @@ function doAttack(u,target,aimDir,opts){
   }
 }
 function summonMinion(u){
-  if(units.length>230)return;
+  if(units.length>(typeof massMode==="function"&&massMode()?14000:230))return;
   var name=u.def.name==="Bone Mage"?"Skeleton Warrior":
            u.def.name==="Monkey King"?"Halfling":
            u.def.name==="Chicken Man"?"Halfling":"Skeleton Warrior";
@@ -2002,9 +2124,9 @@ function fireCustomProj(u,type,dirX,dirZ,speed,dmg,opts){
     vel.x+=rand(-1,1)*opts.spread; vel.z+=rand(-1,1)*opts.spread;
     vel.y+=rand(-0.4,0.4)*opts.spread;
   }
-  var mesh=projMesh(type,u.def.fcolor);
-  mesh.position.copy(from); scene.add(mesh);
-  projectiles.push({mesh:mesh,vel:vel,team:u.team,src:u,dmg:dmg,type:type,
+  var got=getProjMesh(type,u.def.fcolor), mesh=got.mesh;
+  mesh.position.copy(from);
+  projectiles.push({mesh:mesh,meshDummy:got.dummy,meshKey:got.key,vel:vel,team:u.team,src:u,dmg:dmg,type:type,
     life:opts.life||4,grav:opts.grav||0,aoe:opts.aoe||0,pierce:!!opts.pierce,
     hitIds:{},spin:rand(-7,7),seed:rand(0,20),tumble:0,
     freeze:opts.freeze||0,knock:opts.knock||0});
@@ -2511,7 +2633,19 @@ function acquireTarget(u){
 function updateUnit(u,dt){
   var def=u.def,p=unitPos(u);
   if(typeof NET!=="undefined"&&NET&&NET.mode==="guest"&&(gameState==="battle"||gameState==="ended")){
+    if(massMode()&&u!==possessed){netReplicaUltra(u,dt);return;}
     netReplicaUpdate(u,dt); return;
+  }
+  /* MASS SIM: past ~600 fighters (or always in ULTRA LOW) the AI runs the
+     grid/staggered fast path. The possessed fighter — and a guest's
+     possessed fighter on the host — always gets the full rig. */
+  if(massMode()&&u!==possessed&&
+     !(typeof NET!=="undefined"&&NET&&NET.mode==="host"&&NET.guestInput&&
+       u.netId!=null&&u.netId===NET.guestInput.id&&
+       performance.now()-NET.guestInput.at<1200)){
+    /* placement idle updates at half rate — nobody can tell, half the CPU */
+    if(gameState==="placement"&&((frameCount+u.id)&1))return;
+    updateUnitUltra(u,dt); return;
   }
   u.cooldown-=dt; u.attackT=Math.max(0,u.attackT-dt*3.2); u.hitT=Math.max(0,u.hitT-dt);
   u.buffT=Math.max(0,u.buffT-dt); u.slowT=Math.max(0,u.slowT-dt);
@@ -2573,6 +2707,9 @@ function updateUnit(u,dt){
               u.netId!=null&&u.netId===NET.guestInput.id&&
               performance.now()-NET.guestInput.at<1200){
       /* guest player is possessing this fighter — drive him from their inputs */
+      if(u.lightweight)materializeUnit(u);
+      if(qualityMode==="ultra")u.root.visible=true;
+      u._guestDriven=true; ultraColorDirty=true;
       cancelAiSpecial(u,0.4);
       var gi=NET.guestInput;
       playerControlled=true; sprinting=!!gi.sprint&&!gi.block;
@@ -3108,6 +3245,823 @@ function animateUnit(u,dt,mx,mz){
 function lerp(a,b,t){return a+(b-a)*clamp(t,0,1);}
 function angleDiff(a,b){var d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;}
 function lerpAngle(a,b,t){return a+angleDiff(b,a)*clamp(t,0,1);}
+/* ================= ULTRA LOW / MASS BATTLES =================
+   ULTRA LOW renders every fighter as ONE merged low-poly toy soldier
+   (legs/torso/arms/head/cap/weapon-stick, vertex-colored) drawn through a
+   single InstancedMesh — 10,000 fighters = 1 draw call. Units spawned in
+   ultra have no mesh/rig at all, just a position. The sim fast path
+   (massMode: ultra, or >600 fighters in any quality) uses a spatial grid
+   for targeting/separation/projectiles, staggered AI decisions, capped
+   AI-special casts, and simplified movement — no O(n²) scans anywhere.
+   The possessed fighter is always materialized with his full wobbly rig. */
+function massMode(){return qualityMode==="ultra"||units.length>600;}
+function stubObj(){return{visible:false,
+  position:{x:0,y:0,z:0,set:function(x,y,z){this.x=x;this.y=y;this.z=z;}},
+  scale:{x:1,y:1,z:1,set:function(x,y,z){this.x=x;this.y=y;this.z=z;},
+    setScalar:function(s){this.x=this.y=this.z=s;}},
+  material:{opacity:0,color:{set:function(){}}}};}
+function lightweightBuilt(){
+  var root=new THREE.Group(),body=new THREE.Group(); root.add(body);
+  return{root:root,body:body,parts:{jiggle:[],superDetail:[]},
+    barBg:stubObj(),barFg:stubObj(),ring:stubObj()};
+}
+/* --- instanced toy-soldier geometry: 6 boxes merged, vertex colors --- */
+var ultraGeo=null,ultraMat=null,ultraMesh=null,ultraCap=0,ultraColorDirty=true;
+var ultraBarMesh=null,lastUltraCount=-1,materializeQueue=[];
+var groundStdMat=null,ultraGroundMat=null,ultraSpecialBudget=6;
+function buildUltraGeometry(){
+  var pos=[],nor=[],col=[],idx=[];
+  var FACES=[
+    {n:[0,0,1], c:[[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]]},
+    {n:[0,0,-1],c:[[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]]},
+    {n:[1,0,0], c:[[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]]},
+    {n:[-1,0,0],c:[[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]]},
+    {n:[0,1,0], c:[[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]]},
+    {n:[0,-1,0],c:[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]]}];
+  /* baked face shading: the material is unlit (cheapest possible shader),
+     so depth comes from per-face vertex-color brightness */
+  var SHADE=[1.0,0.60,0.80,0.68,1.12,0.45];
+  function box(cx,cy,cz,sx,sy,sz,r,g,b,rotX){
+    var base=pos.length/3,cs=Math.cos(rotX||0),sn=Math.sin(rotX||0);
+    for(var f=0;f<6;f++){var face=FACES[f],sh=SHADE[f];
+      var nx=face.n[0],ny=face.n[1]*cs-face.n[2]*sn,nz=face.n[1]*sn+face.n[2]*cs;
+      for(var v=0;v<4;v++){var c=face.c[v];
+        var lx=c[0]*sx,ly=c[1]*sy,lz=c[2]*sz;
+        pos.push(cx+lx,cy+ly*cs-lz*sn,cz+ly*sn+lz*cs);
+        nor.push(nx,ny,nz); col.push(r*sh,g*sh,b*sh);}
+      var o=base+f*4; idx.push(o,o+1,o+2,o,o+2,o+3);}
+  }
+  box(0,0.42,0, 0.66,0.84,0.44, 0.32,0.32,0.40);          /* legs */
+  box(0,1.35,0, 1.28,1.08,0.58, 1,1,1);                   /* torso+arms: team color */
+  box(0,2.24,0, 0.62,0.68,0.62, 1.45,1.34,1.18);          /* head */
+  box(0.70,1.80,0.28, 0.10,1.75,0.10, 0.24,0.24,0.28,-0.55); /* weapon stick */
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
+  geo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  geo.setIndex(idx);
+  return geo;
+}
+function ensureUltraCapacity(n){
+  if(ultraMesh&&ultraCap>=n)return;
+  var cap=1024; while(cap<n)cap*=2;
+  if(!ultraGeo)ultraGeo=buildUltraGeometry();
+  if(!ultraMat)ultraMat=new THREE.MeshBasicMaterial(
+    {vertexColors:true,fog:false,toneMapped:false});
+  if(ultraMesh){scene.remove(ultraMesh); if(ultraMesh.dispose)ultraMesh.dispose();}
+  if(ultraBarMesh){scene.remove(ultraBarMesh); if(ultraBarMesh.dispose)ultraBarMesh.dispose();}
+  ultraCap=cap;
+  ultraMesh=new THREE.InstancedMesh(ultraGeo,ultraMat,cap);
+  ultraMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  ultraMesh.frustumCulled=false; ultraMesh.count=0;
+  ultraMesh.setColorAt(0,new THREE.Color(1,1,1)); /* allocate instanceColor */
+  scene.add(ultraMesh);
+  var barGeo=new THREE.PlaneGeometry(1,1);
+  ultraBarMesh=new THREE.InstancedMesh(barGeo,
+    new THREE.MeshBasicMaterial({side:THREE.DoubleSide,depthTest:false,
+      transparent:true,opacity:0.92,toneMapped:false}),cap);
+  ultraBarMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  ultraBarMesh.frustumCulled=false; ultraBarMesh.count=0;
+  ultraBarMesh.renderOrder=20; ultraBarMesh.visible=false;
+  ultraBarMesh.setColorAt(0,new THREE.Color(1,1,1));
+  scene.add(ultraBarMesh);
+  ultraColorDirty=true; lastUltraCount=-1;
+}
+function ultraColorFor(u){
+  var def=u.def;
+  if(!def._uc)def._uc={};
+  if(!def._uc[u.team]){
+    var c=new THREE.Color(TEAM_COLOR[u.team]);
+    c.lerp(new THREE.Color(def.fcolor),0.30);
+    def._uc[u.team]=[c.r*1.05,c.g*1.05,c.b*1.05];
+  }
+  return def._uc[u.team];
+}
+var _camDir=new THREE.Vector3();
+function updateUltraInstances(){
+  var ultra=isUltra();
+  var need=ultra||materializeQueue.length>0;
+  if(!need){
+    if(ultraMesh)ultraMesh.visible=false;
+    if(ultraBarMesh)ultraBarMesh.visible=false;
+    return;
+  }
+  ensureUltraCapacity(Math.max(1,units.length));
+  var arr=ultraMesh.instanceMatrix.array;
+  var colArr=ultraMesh.instanceColor.array;
+  var barsOn=showBars&&gameState!=="placement";
+  var barArr=ultraBarMesh.instanceMatrix.array;
+  var barCol=ultraBarMesh.instanceColor.array;
+  camera.getWorldDirection(_camDir);
+  var barYaw=Math.atan2(-_camDir.x,-_camDir.z);
+  var bCos=Math.cos(barYaw),bSin=Math.sin(barYaw);
+  var slice=units.length>3500&&!ultraColorDirty;
+  var parity=frameCount&1;
+  var colorUpload=ultraColorDirty;
+  var tNow=frameNowMs*0.001;
+  var idx=0;
+  for(var i=0;i<units.length;i++){var u=units[i];
+    var include=ultra?(u!==possessed&&!u._guestDriven)
+      :(u.lightweight&&!u.meshReady);
+    if(!include)continue;
+    /* instance color: team+faction tint; special wind-up glows bright */
+    if(ultraColorDirty||(u.aiSpecialWindT||0)>0||u._ultraGlow){
+      var cc=ultraColorFor(u),mul=1;
+      if((u.aiSpecialWindT||0)>0){mul=2.1;u._ultraGlow=1;}
+      else u._ultraGlow=0;
+      colArr[idx*3]=cc[0]*mul;colArr[idx*3+1]=cc[1]*mul;colArr[idx*3+2]=cc[2]*mul;
+      colorUpload=true;
+    }
+    if(!slice||(idx&1)===parity){
+      var def=u.def,p=u.root.position;
+      var deadScale=(!u.alive&&u.deadT>2.3)||u.removed;
+      var s=deadScale?0:def.scale*(u.giantMul||1)*(1+(u.hitT>0?u.hitT*0.5:0));
+      var wMul=def.body==="veh"?1.45:def.body==="dragon"?1.5:def.body==="beast"?1.25:1;
+      var dMul=def.body==="veh"?1.85:def.body==="dragon"?1.9:def.body==="beast"?1.65:1;
+      var hMul=def.body==="veh"?0.82:def.body==="dragon"?1.05:def.body==="beast"?0.95:1;
+      var sx=s*wMul,sy=s*hMul,sz=s*dMul;
+      var atkCurve=u.attackT>0?Math.sin((1-u.attackT)*Math.PI):0;
+      var pitch=u.leanX*0.55+atkCurve*0.38-u.downBlend*1.42;
+      var roll=u.leanZ*0.55+u.downBlend*0.28*Math.sin(u.wobSeed);
+      var cy=Math.cos(u.yaw),syw=Math.sin(u.yaw);
+      var cp=Math.cos(pitch),sp=Math.sin(pitch);
+      var cr=Math.cos(roll),sr=Math.sin(roll);
+      var bob=u.alive?(Math.abs(Math.sin(u.phase))*0.13*u.moveAmt+
+        Math.sin(tNow*2.1+u.wobSeed)*0.02)*def.scale:0;
+      var sink=(!u.alive&&u.deadT>1.3)?-(u.deadT-1.3)*1.1:0;
+      var o=idx*16;
+      arr[o]=(cy*cr+syw*sp*sr)*sx;   arr[o+1]=(cp*sr)*sx;
+      arr[o+2]=(-syw*cr+cy*sp*sr)*sx;arr[o+3]=0;
+      arr[o+4]=(-cy*sr+syw*sp*cr)*sy;arr[o+5]=(cp*cr)*sy;
+      arr[o+6]=(syw*sr+cy*sp*cr)*sy; arr[o+7]=0;
+      arr[o+8]=(syw*cp)*sz;          arr[o+9]=(-sp)*sz;
+      arr[o+10]=(cy*cp)*sz;          arr[o+11]=0;
+      arr[o+12]=p.x; arr[o+13]=p.y+bob+u.downBlend*0.3*def.scale+sink;
+      arr[o+14]=p.z; arr[o+15]=1;
+      if(barsOn){
+        var frac=u.alive?clamp(u.hp/u.maxhp,0,1):0;
+        var bw=1.2*def.scale*Math.max(0.001,frac),bh=0.17*def.scale;
+        barArr[o]=bCos*bw;barArr[o+1]=0;barArr[o+2]=-bSin*bw;barArr[o+3]=0;
+        barArr[o+4]=0;barArr[o+5]=bh;barArr[o+6]=0;barArr[o+7]=0;
+        barArr[o+8]=bSin;barArr[o+9]=0;barArr[o+10]=bCos;barArr[o+11]=0;
+        barArr[o+12]=p.x;barArr[o+13]=p.y+3.05*def.scale+bob;
+        barArr[o+14]=p.z;barArr[o+15]=1;
+        if(frac>0.55){barCol[idx*3]=0.15;barCol[idx*3+1]=0.85;barCol[idx*3+2]=0.25;}
+        else if(frac>0.28){barCol[idx*3]=1;barCol[idx*3+1]=0.75;barCol[idx*3+2]=0.15;}
+        else{barCol[idx*3]=1;barCol[idx*3+1]=0.25;barCol[idx*3+2]=0.2;}
+      }
+    }
+    idx++;
+  }
+  ultraMesh.count=idx; ultraMesh.visible=idx>0;
+  ultraMesh.instanceMatrix.needsUpdate=true;
+  if(colorUpload)ultraMesh.instanceColor.needsUpdate=true;
+  ultraColorDirty=false;
+  ultraBarMesh.count=barsOn?idx:0;
+  ultraBarMesh.visible=barsOn&&idx>0;
+  if(barsOn){ultraBarMesh.instanceMatrix.needsUpdate=true;
+    ultraBarMesh.instanceColor.needsUpdate=true;}
+  lastUltraCount=idx;
+}
+/* --- enter/exit ultra, materialize real meshes on the way out --- */
+function ultraEnter(){
+  materializeQueue.length=0;
+  decorGroup.visible=false;
+  if(!groundStdMat)groundStdMat=groundMesh.material;
+  if(!ultraGroundMat)ultraGroundMat=new THREE.MeshBasicMaterial({
+    color:MAPS[currentMap].ground,toneMapped:false});
+  ultraGroundMat.color.set(MAPS[currentMap].ground);
+  groundMesh.material=ultraGroundMat; groundMesh.receiveShadow=false;
+  if(possessed&&possessed.lightweight)materializeUnit(possessed);
+  for(var i=0;i<units.length;i++)
+    if(units[i].meshReady)units[i].root.visible=units[i]===possessed;
+  ensureUltraCapacity(Math.max(1,units.length));
+  ultraColorDirty=true;
+}
+function ultraExit(){
+  /* decor/bars stay off for huge armies even in Low — thousands of full
+     rigs are already plenty of draw calls on their own */
+  decorGroup.visible=units.length<=1200;
+  if(units.length>800&&showBars){
+    showBars=false;
+    var bb=document.getElementById("barsBtn");
+    if(bb)bb.classList.remove("on");
+  }
+  if(groundStdMat){groundMesh.material=groundStdMat;
+    groundMesh.material.map=groundTexture(MAPS[currentMap].ground);
+    groundMesh.material.needsUpdate=true;}
+  groundMesh.receiveShadow=true;
+  materializeQueue.length=0;
+  for(var i=0;i<units.length;i++){var u=units[i];
+    if(u.meshReady)u.root.visible=true;
+    else materializeQueue.push(u);}
+  /* small armies convert instantly; huge ones stream in gradually over
+     frames while the instanced layer keeps drawing the rest, so the
+     switch never freezes and you can bail back to ULTRA LOW anytime */
+  var immediate=Math.min(units.length>800?48:250,materializeQueue.length);
+  for(var k=0;k<immediate;k++){
+    var mu=materializeQueue.pop();
+    if(mu&&mu.inArmy)materializeUnit(mu);
+  }
+  ultraColorDirty=true;
+  if(units.length>800)
+    setHint("🐌 Converting "+units.length+" stick fighters back to full bodies — "+
+      "this gets heavy at this size. ⚡ ULTRA LOW is the smooth one for armies this big!");
+}
+function materializeUnit(u){
+  if(u.meshReady)return u;
+  var p=u.root.position;
+  var built=buildUnitMesh(u.def,u.team);
+  built.root.position.copy(p);
+  built.root.rotation.y=u.yaw;
+  built.root.userData.isUnitRoot=true;
+  u.root=built.root; u.body=built.body; u.parts=built.parts;
+  u.barBg=built.barBg; u.barFg=built.barFg; u.ring=built.ring;
+  u.meshReady=true; u.lightweight=false;
+  scene.add(u.root);
+  initRig(u);
+  u.root.traverse(function(o){o.userData.unit=u;
+    if(o.isMesh&&Math.max(o.scale.x,o.scale.y,o.scale.z)<0.38)o.castShadow=false;});
+  if(built.parts.detail)built.parts.detail.forEach(function(m){m.visible=detailOn;});
+  if(built.parts.superDetail)built.parts.superDetail.forEach(
+    function(m){m.visible=qualityMode==="super";});
+  u.root.visible=qualityMode!=="ultra"||u===possessed;
+  ultraColorDirty=true;
+  return u;
+}
+function processMaterializeQueue(){
+  if(qualityMode==="ultra"||!materializeQueue.length)return;
+  var n=units.length>3000?6:units.length>1200?10:32;
+  while(n-->0&&materializeQueue.length){
+    var u=materializeQueue.pop();
+    if(u&&u.inArmy&&!u.meshReady)materializeUnit(u);
+  }
+}
+function setQualityUltra(){
+  if(qualityMode==="ultra")return;
+  qualityMode="ultra";
+  var sel=document.getElementById("qualitySel");
+  if(sel)sel.value="ultra";
+  applyQuality();
+}
+/* --- spatial grid: targeting, separation, projectiles, explosions --- */
+var GRID_CELL=1.7,GRID_X0=-70,GRID_Z0=-50,GRID_COLS=83,GRID_ROWS=59;
+var gridCells=[],gridScratch=[],gridBuiltFrame=-99;
+var gridAlive={blue:0,red:0};
+var teamCentroid={blue:{x:-20,z:0,n:0},red:{x:20,z:0,n:0}};
+for(var _gi=0;_gi<GRID_COLS*GRID_ROWS;_gi++)gridCells.push([]);
+function gridCellX(x){var c=((x-GRID_X0)/GRID_CELL)|0;
+  return c<0?0:c>=GRID_COLS?GRID_COLS-1:c;}
+function gridCellZ(z){var c=((z-GRID_Z0)/GRID_CELL)|0;
+  return c<0?0:c>=GRID_ROWS?GRID_ROWS-1:c;}
+function rebuildGrid(){
+  for(var i=0;i<gridCells.length;i++)gridCells[i].length=0;
+  gridAlive.blue=0;gridAlive.red=0;
+  teamCentroid.blue.x=0;teamCentroid.blue.z=0;teamCentroid.blue.n=0;
+  teamCentroid.red.x=0;teamCentroid.red.z=0;teamCentroid.red.n=0;
+  for(var k=0;k<units.length;k++){var u=units[k];
+    if(!u.alive)continue;
+    var p=u.root.position;
+    gridCells[gridCellZ(p.z)*GRID_COLS+gridCellX(p.x)].push(u);
+    gridAlive[u.team]++;
+    var tc=teamCentroid[u.team]; tc.x+=p.x;tc.z+=p.z;tc.n++;
+  }
+  var b=teamCentroid.blue,r=teamCentroid.red;
+  if(b.n){b.x/=b.n;b.z/=b.n;}else{b.x=-20;b.z=0;}
+  if(r.n){r.x/=r.n;r.z/=r.n;}else{r.x=20;r.z=0;}
+  gridBuiltFrame=frameCount;
+}
+function gridEach(x,z,r,cb){
+  var x0=gridCellX(x-r),x1=gridCellX(x+r),z0=gridCellZ(z-r),z1=gridCellZ(z+r);
+  for(var cz=z0;cz<=z1;cz++)for(var cx=x0;cx<=x1;cx++){
+    var cell=gridCells[cz*GRID_COLS+cx];
+    for(var i=0;i<cell.length;i++)if(cb(cell[i])===true)return;
+  }
+}
+function gridCandidates(x,z,r){
+  gridScratch.length=0;
+  gridEach(x,z,r,function(u){gridScratch.push(u);});
+  return gridScratch;
+}
+/* expanding-ring grid search: in a dense clash the nearest enemy is a
+   cell or two away, so we stop after a few rings instead of scanning
+   the whole radius (the margin covers veh/airborne score adjustments) */
+function findTargetUltra(u,radius){
+  var p=u.root.position,best=null,bd=1e18,bestRaw=1e18;
+  var canShootAir=u.def.kind==="proj"||u.def.kind==="zap";
+  var ccx=gridCellX(p.x),ccz=gridCellZ(p.z);
+  var maxRing=Math.ceil(radius/GRID_CELL);
+  for(var ring=0;ring<=maxRing;ring++){
+    for(var cz=ccz-ring;cz<=ccz+ring;cz++){
+      if(cz<0||cz>=GRID_ROWS)continue;
+      for(var cx=ccx-ring;cx<=ccx+ring;cx++){
+        if(cx<0||cx>=GRID_COLS)continue;
+        if(ring>0&&Math.abs(cx-ccx)!==ring&&Math.abs(cz-ccz)!==ring)continue;
+        var cell=gridCells[cz*GRID_COLS+cx];
+        for(var i=0;i<cell.length;i++){var e=cell[i];
+          if(e.team===u.team||!e.alive)continue;
+          var ep=e.root.position,dx=ep.x-p.x,dz=ep.z-p.z;
+          var raw=Math.sqrt(dx*dx+dz*dz);
+          if(raw>radius+10)continue;
+          var d=raw+(e.def.body==="veh"?6:0);
+          if(e.y>1.3){ /* airborne: shooters prioritize, melee deprioritize */
+            if(canShootAir)d-=9; else if(!u.flyFlag)d+=16;
+          }
+          if(d<bd){bd=d;best=e;bestRaw=raw;}
+        }
+      }
+    }
+    if(best&&ring*GRID_CELL>bestRaw+10)break;
+  }
+  u._nearD=best?bestRaw:1e9;
+  return best;
+}
+function findAnchorUltra(u,radius){
+  var p=u.root.position,best=null,bd=1e18,bestRaw=1e18,heal=u.def.kind==="heal";
+  var ccx=gridCellX(p.x),ccz=gridCellZ(p.z);
+  var maxRing=Math.ceil(radius/GRID_CELL);
+  for(var ring=0;ring<=maxRing;ring++){
+    for(var cz=ccz-ring;cz<=ccz+ring;cz++){
+      if(cz<0||cz>=GRID_ROWS)continue;
+      for(var cx=ccx-ring;cx<=ccx+ring;cx++){
+        if(cx<0||cx>=GRID_COLS)continue;
+        if(ring>0&&Math.abs(cx-ccx)!==ring&&Math.abs(cz-ccz)!==ring)continue;
+        var cell=gridCells[cz*GRID_COLS+cx];
+        for(var i=0;i<cell.length;i++){var e=cell[i];
+          if(e.team!==u.team||e===u||!e.alive)continue;
+          var ep=e.root.position,dx=ep.x-p.x,dz=ep.z-p.z;
+          var raw=Math.sqrt(dx*dx+dz*dz);
+          if(raw>radius)continue;
+          var score=raw+(heal?(e.hp/e.maxhp)*14:0);
+          if(score<bd){bd=score;best=e;bestRaw=raw;}
+        }
+      }
+    }
+    if(best&&ring*GRID_CELL>bestRaw+15)break;
+  }
+  return best;
+}
+/* simplified attack: same damage/cooldown numbers as doAttack, but every
+   area effect queries the grid instead of scanning the whole army */
+function ultraAttack(u,target){
+  var def=u.def,p=u.root.position;
+  u.cooldown=def.rate*rand(0.88,1.15)/(u.buffT>0?1.3:1);
+  u.attackT=1; u.comboStep=0; u.heavySwing=false;
+  if(u.flyFlag&&(def.kind==="melee"||def.kind==="breath"||def.kind==="shout"))
+    u.diveT=Math.max(u.diveT||0,1.15);
+  u.leanVX-=clamp(def.dmg/60,0.35,2.2)*rand(1.2,2.0);
+  if(def.body==="veh"&&u.parts.catapultArm)u.parts.catapultArm.userData.fire=1;
+  var dirx=Math.sin(u.yaw),dirz=Math.cos(u.yaw);
+  if(target&&target.alive){var tp=target.root.position;
+    var dd=Math.sqrt((tp.x-p.x)*(tp.x-p.x)+(tp.z-p.z)*(tp.z-p.z))||1;
+    dirx=(tp.x-p.x)/dd;dirz=(tp.z-p.z)/dd;}
+  if(def.kind==="melee"){
+    snd("swing");
+    if(u.spinFlag){
+      spawnRing(p.x,p.z,0xffffff,def.range+1.4);
+      gridEach(p.x,p.z,def.range+2,function(e){
+        if(e.team===u.team||!e.alive||!canMeleeReach(u,e))return;
+        var ep=e.root.position,dx=ep.x-p.x,dz=ep.z-p.z;
+        var d=Math.sqrt(dx*dx+dz*dz);
+        if(d<def.range+0.9*e.def.scale)
+          dealDamage(u,e,def.dmg,d>0.1?dx/d:1,d>0.1?dz/d:0,def.knock*1.8);
+      });
+      u.spinVel+=9;
+    } else if(target&&target.alive&&canMeleeReach(u,target)){
+      var tp2=target.root.position;
+      var d2=Math.sqrt((tp2.x-p.x)*(tp2.x-p.x)+(tp2.z-p.z)*(tp2.z-p.z));
+      if(d2<=def.range+0.85*target.def.scale)
+        dealDamage(u,target,def.dmg,dirx,dirz,def.knock*1.7); /* mass: less shove, front stays engaged */
+    }
+    if(u.explodeFlag)killUnit(u,u);
+    if(u.chargeFlag&&Math.random()<0.5){u.vx+=dirx*3.5;u.vz+=dirz*3.5;}
+  }
+  else if(def.kind==="proj"){
+    if(hasFlag(def,"M")){
+      var n=def.name==="Hwacha"?9:def.name==="Blunderbuss"?6:5;
+      for(var s=0;s<n;s++)
+        fireProjectile(u,target,def.name==="Blunderbuss"?2.6:1.7,
+          def.name==="Hwacha"?1:0.55,null,{});
+    } else fireProjectile(u,target,0.45,1,null,{});
+    u.vx-=dirx*clamp(def.dmg/45,0.3,1.6);
+    u.vz-=dirz*clamp(def.dmg/45,0.3,1.6);
+  }
+  else if(def.kind==="heal"){
+    var bestAlly=null,worst=0.999;
+    gridEach(p.x,p.z,def.range+4,function(al){
+      if(al.team!==u.team||al===u||!al.alive)return;
+      var ap=al.root.position,dx=ap.x-p.x,dz=ap.z-p.z;
+      if(dx*dx+dz*dz<(def.range+4)*(def.range+4)){
+        var frac=al.hp/al.maxhp;
+        if(frac<worst){worst=frac;bestAlly=al;}}
+    });
+    if(bestAlly){bestAlly.hp=Math.min(bestAlly.maxhp,bestAlly.hp+def.dmg);
+      spawnBeam(chestPos(u),chestPos(bestAlly),0x5be37d,0.07); snd("heal");}
+    else if(target)fireProjectile(u,target,0.5,0.7,null,{});
+  }
+  else if(def.kind==="buff"){
+    gridEach(p.x,p.z,9,function(al){
+      if(al.team===u.team&&al.alive){
+        var ap=al.root.position,dx=ap.x-p.x,dz=ap.z-p.z;
+        if(dx*dx+dz*dz<81)al.buffT=3;}
+    });
+    snd("heal");
+  }
+  else if(def.kind==="shout"){
+    snd("shout"); spawnRing(p.x,p.z,0xbfe8ff,def.range+2);
+    gridEach(p.x,p.z,def.range+2,function(e){
+      if(e.team===u.team||!e.alive)return;
+      var ep=e.root.position,dx=ep.x-p.x,dz=ep.z-p.z;
+      var d=Math.sqrt(dx*dx+dz*dz);
+      if(d<def.range+0.8*e.def.scale&&d>0.01){
+        var fx=dx/d,fz=dz/d;
+        if((fx*dirx+fz*dirz)>-0.2||d<4){
+          dealDamage(u,e,def.dmg,fx,fz,11);
+          if(e.alive)e.vy+=3.5;}}
+    });
+    u.vx-=dirx*2.2;u.vz-=dirz*2.2;
+  }
+  else if(def.kind==="breath"){
+    gridEach(p.x,p.z,def.range+1,function(e){
+      if(e.team===u.team||!e.alive)return;
+      var ep=e.root.position,dx=ep.x-p.x,dz=ep.z-p.z;
+      var d=Math.sqrt(dx*dx+dz*dz);
+      if(d<def.range&&d>0.01&&((dx*dirx+dz*dirz)/d)>0.45)
+        dealDamage(u,e,def.dmg*0.35,dx/d,dz/d,1.2,{noDodge:true});
+    });
+    if(Math.random()<0.4)snd("boom");
+  }
+  else if(def.kind==="zap"){
+    snd("zap");
+    var hit=target;
+    if(hit&&hit.alive){
+      var from=chestPos(u);from.y+=1.2;
+      spawnBeam(from,chestPos(hit),0x9fd8ff,0.13);
+      var hp2=hit.root.position;
+      var hd=Math.sqrt((hp2.x-p.x)*(hp2.x-p.x)+(hp2.z-p.z)*(hp2.z-p.z))||1;
+      dealDamage(u,hit,def.dmg,(hp2.x-p.x)/hd,(hp2.z-p.z)/hd,5,{noDodge:true});
+      var chained=0;
+      gridEach(hp2.x,hp2.z,6,function(e){
+        if(chained>=3||e.team===u.team||e===hit||!e.alive)return;
+        var ep=e.root.position,dx=ep.x-hp2.x,dz=ep.z-hp2.z;
+        if(dx*dx+dz*dz<36){chained++;
+          spawnBeam(chestPos(hit),chestPos(e),0x9fd8ff,0.08);
+          dealDamage(u,e,def.dmg*0.55,rand(-1,1),rand(-1,1),4,{noDodge:true});}
+      });
+    }
+  }
+}
+/* sync the cheap visual state (root/body/bars/ring) for materialized
+   units in mass mode; lightweight units only need yaw for materialize */
+function syncUltraVisual(u){
+  u.root.rotation.y=u.yaw;
+  u.body.rotation.x=u.leanX-u.downBlend*(u.def.body==="veh"?0.35:1.42);
+  u.body.rotation.z=u.leanZ+u.downBlend*0.25*Math.sin(u.wobSeed);
+  if(!u.meshReady)return;
+  u.body.position.y=u.downBlend*0.25*u.def.scale;
+  var pop=1+(u.hitT>0?u.hitT*0.55:0);
+  u.root.scale.setScalar(u.def.scale*pop*(u.giantMul||1));
+  u.ring.visible=u===possessed;
+  var show=showBars&&u.alive&&gameState!=="placement"&&qualityMode!=="ultra";
+  u.barBg.visible=show;u.barFg.visible=show;
+  if(show&&(frameCount+u.id)%4===0){
+    var frac=clamp(u.hp/u.maxhp,0,1);
+    var barY0=u.def.name==="Balloon Archer"?6.7:u.def.body==="human"?3.4:3.6;
+    u.barBg.position.y=barY0;u.barFg.position.y=barY0;
+    u.barFg.scale.x=0.99*Math.max(0.02,frac);
+    u.barFg.material.color.set(frac>0.55?0x37c94e:frac>0.28?0xffc93c:0xff5040);
+  }
+}
+function netReplicaUltra(u,dt){
+  var p=u.root.position;
+  u.cooldown=Math.max(0,u.cooldown-dt);
+  u.specialCd=Math.max(0,(u.specialCd||0)-dt);
+  u.attackT=Math.max(0,u.attackT-dt*3.2);
+  u.hitT=Math.max(0,u.hitT-dt);
+  if(u.netTarget){
+    var k=1-Math.exp(-dt*13);
+    p.x=lerp(p.x,u.netTarget.x,k); p.z=lerp(p.z,u.netTarget.z,k);
+    p.y=lerp(p.y,u.netTarget.y,1-Math.exp(-dt*16)); u.y=p.y;
+    u.yaw=lerpAngle(u.yaw,u.netTarget.yaw,1-Math.exp(-dt*11));
+    if(Math.hypot(u.netTarget.x-p.x,u.netTarget.z-p.z)>14){
+      p.x=u.netTarget.x;p.z=u.netTarget.z;p.y=u.netTarget.y;u.yaw=u.netTarget.yaw;}
+  }
+  u.moveAmt=lerp(u.moveAmt,u.netMove||0,dt*8);
+  u.phase+=dt*(2.2+u.moveAmt*5);
+  if(!u.alive)u.deadT+=dt;
+  if(typeof u.netDown==="number"){
+    u.downBlend=lerp(u.downBlend,u.netDown,dt*10);
+    u.leanX=lerp(u.leanX,u.netLeanX||0,dt*10);
+    u.leanZ=lerp(u.leanZ,u.netLeanZ||0,dt*10);
+  }
+  syncUltraVisual(u);
+}
+/* the mass-sim unit update: staggered decisions, grid separation,
+   simplified vertical/lean, corpses sink fast. Same speeds/damage. */
+function updateUnitUltra(u,dt){
+  var def=u.def,p=u.root.position;
+  if(u._guestDriven){u._guestDriven=false;
+    if(qualityMode==="ultra")u.root.visible=false;
+    ultraColorDirty=true;}
+  u.cooldown-=dt;
+  u.attackT=Math.max(0,u.attackT-dt*3.2);
+  u.hitT=Math.max(0,u.hitT-dt);
+  u.buffT=Math.max(0,u.buffT-dt);
+  u.slowT=Math.max(0,u.slowT-dt);
+  u.freezeT=Math.max(0,u.freezeT-dt);
+  u.specialCd=Math.max(0,(u.specialCd||0)-dt);
+  u.diveT=Math.max(0,(u.diveT||0)-dt);
+  u.knockDownT=Math.max(0,(u.knockDownT||0)-dt);
+  u.stumbleT=Math.max(0,u.stumbleT-dt);
+  u.chargeT=Math.max(0,u.chargeT-dt);
+  if(u.giantT>0){u.giantT-=dt; if(u.giantT<=0)u.giantMul=1;}
+  if(u.burnT>0){u.burnT-=dt;
+    if(u.alive){u.hp-=9*dt; if(u.hp<=0)killUnit(u,null);}}
+  if(u.poisonT>0){u.poisonT-=dt;
+    if(u.alive){u.hp-=7*dt; if(u.hp<=0)killUnit(u,null);}}
+  if(!u.alive){
+    u.deadT+=dt;
+    u.downBlend=Math.min(1,u.downBlend+dt*4.5);
+    u.leanX+=(0-u.leanX)*Math.min(1,dt*4);
+    u.leanZ+=(0-u.leanZ)*Math.min(1,dt*4);
+    if(u.deadT>1.4){p.y=u.y-(u.deadT-1.4)*1.1;
+      if(u.deadT>2.6){u.removed=true;u.root.visible=false;}}
+    syncUltraVisual(u);
+    return;
+  }
+  var moveX=0,moveZ=0,wantMove=0;
+  var frozen=u.freezeT>0;
+  if((u.aiSpecialWindT||0)>0&&(frozen||u.downT>0))cancelAiSpecial(u,0.8);
+  if(gameState==="battle"&&!paused){
+    if(u.pendingSlam){u.pendingSlam.t-=dt;
+      if(u.pendingSlam.t<=0){var ps=u.pendingSlam;u.pendingSlam=null;
+        var psx=typeof ps.x==="number"?ps.x:p.x;
+        var psz=typeof ps.z==="number"?ps.z:p.z;
+        explode(psx,0.8,psz,ps.radius,ps.dmg,u.team,u,ps.color||0xffd166);
+        spawnRing(psx,psz,ps.color||0xffd166,ps.radius*1.6);
+        shake=Math.min(1,shake+0.35);}}
+    if(u.summonFlag){u.summonT-=dt;
+      if(u.summonT<=0){u.summonT=rand(6,9);summonMinion(u);}}
+    if((u.aiSpecialWindT||0)>0){
+      updateAiSpecialWindup(u,dt); /* charging: hold position, face focus */
+    } else if(!frozen&&u.downT<=0){
+      /* --- staggered decision tick: target/anchor/steering --- */
+      u.retargetT-=dt;
+      if(u.retargetT<=0||!u.target||!u.target.alive){
+        u.retargetT=rand(0.3,0.6);
+        var searchR=(def.kind==="proj"||def.kind==="zap")?def.range+9:16;
+        u.target=findTargetUltra(u,searchR);
+        if(def.kind==="heal"||def.kind==="buff")
+          u.ultraAnchor=findAnchorUltra(u,26);
+        if(!u.target){
+          var ec=teamCentroid[u.team==="blue"?"red":"blue"];
+          var cdx=ec.x-p.x,cdz=ec.z-p.z,cd=Math.sqrt(cdx*cdx+cdz*cdz)||1;
+          u.ultraMoveX=cdx/cd;u.ultraMoveZ=cdz/cd;
+        }
+        if(u.chargeFlag&&u.target){
+          var tp0=u.target.root.position;
+          var d0=Math.sqrt((tp0.x-p.x)*(tp0.x-p.x)+(tp0.z-p.z)*(tp0.z-p.z));
+          if(d0>7&&d0<20)u.chargeT=0.6;
+        }
+      }
+      var t=u.target;
+      var reach=def.range+0.8*(t?t.def.scale:1);
+      if(def.kind==="heal"||def.kind==="buff"){
+        var anchor=u.ultraAnchor;
+        if(anchor&&anchor.alive){
+          var ap=anchor.root.position,adx=ap.x-p.x,adz=ap.z-p.z;
+          var ad=Math.sqrt(adx*adx+adz*adz)||1;
+          if(ad>5){moveX=adx/ad;moveZ=adz/ad;wantMove=1;}
+          u.yaw=lerpAngle(u.yaw,Math.atan2(adx,adz),dt*4);
+        } else if(t){moveX=u.ultraMoveX;moveZ=u.ultraMoveZ;wantMove=0.7;}
+        if(u.cooldown<=0&&(def.kind==="buff"||(t&&t.alive)||
+           (anchor&&anchor.hp<anchor.maxhp*0.98)))
+          ultraAttack(u,t);
+      } else if(t&&t.alive){
+        var tp=t.root.position,dx=tp.x-p.x,dz=tp.z-p.z;
+        var d=Math.sqrt(dx*dx+dz*dz)||0.001;
+        u.yaw=lerpAngle(u.yaw,Math.atan2(dx,dz),
+          dt*(def.body==="veh"?1.5:4.2));
+        if(u.flyFlag&&(def.kind==="melee"||def.kind==="breath"||
+           def.kind==="shout")&&d<reach+3.2)
+          u.diveT=Math.max(u.diveT,0.9);
+        var keepDist=(def.kind==="proj"||def.kind==="zap")?
+          Math.min(def.range*0.72,13):0;
+        if(d>reach){
+          moveX=dx/d;moveZ=dz/d;wantMove=1;
+          /* target got shoved away but somebody else is in swing range:
+             hit him instead of whiffing at air in the mob */
+          if(def.kind==="melee"&&u.cooldown<=0){
+            var near=findTargetUltra(u,reach);
+            if(near&&canMeleeReach(u,near)){u.target=near;ultraAttack(u,near);}
+          }
+        } else if(keepDist&&d<keepDist*0.45){
+          moveX=-dx/d;moveZ=-dz/d;wantMove=0.8;
+          if(u.cooldown<=0)ultraAttack(u,t);
+        } else {
+          if(def.kind==="melee"&&d>reach*0.65){
+            moveX=dx/d;moveZ=dz/d;wantMove=0.85;
+          }
+          if(u.cooldown<=0&&
+             (def.kind!=="melee"||canMeleeReach(u,t)))
+            ultraAttack(u,t);
+        }
+      } else {
+        /* no enemy nearby: march on the enemy army's center of mass */
+        moveX=u.ultraMoveX;moveZ=u.ultraMoveZ;wantMove=1;
+        if(wantMove>0)
+          u.yaw=lerpAngle(u.yaw,Math.atan2(moveX,moveZ),dt*3.2);
+      }
+      /* --- AI specials, budget-capped so 10k fighters don't all cast
+             (and scan) at once; wind-up glow tint shows in ultra --- */
+      if(u.specialCd<=0&&battleTime>0.65&&!u.pendingSlam){
+        u.aiSpecialT-=dt;
+        if(u.aiSpecialT<=0){
+          if(ultraSpecialBudget>=1){
+            var sp=specialFor(def);
+            var gate=sp.kind==="slam"||sp.kind==="heavy"||sp.kind==="spin"?5.5:
+              sp.kind==="breath"?11.5:sp.kind==="barrage"?34:
+              sp.kind==="lightning"||sp.kind==="eyebeams"||sp.kind==="volley"||
+              sp.kind==="aimed"||sp.kind==="freeze"?23:
+              sp.kind==="healpulse"||sp.kind==="buffpulse"||sp.kind==="summon"?26:13;
+            var focus=t;
+            if(sp.kind==="healpulse"||sp.kind==="buffpulse")
+              focus=u.ultraAnchor||t;
+            var nearD=t?Math.sqrt((t.root.position.x-p.x)*(t.root.position.x-p.x)+
+              (t.root.position.z-p.z)*(t.root.position.z-p.z)):1e9;
+            var canCast=sp.kind==="healpulse"?
+                !!(u.ultraAnchor&&u.ultraAnchor.hp<u.ultraAnchor.maxhp*0.85):
+              sp.kind==="buffpulse"?!!u.ultraAnchor:
+              sp.kind==="summon"?units.length<14000&&nearD<28:
+              sp.kind==="barrage"?nearD>=6&&nearD<=gate:
+              nearD<=gate;
+            if(canCast&&startAiSpecialWindup(u,sp,focus)){
+              ultraSpecialBudget-=1;
+              u.aiSpecialT=rand(0.6,1.6);
+            } else u.aiSpecialT=rand(0.5,1.2);
+          } else u.aiSpecialT=rand(0.4,1.0);
+        }
+      }
+    }
+  }
+  /* --- separation via grid neighbors (half the army per frame) --- */
+  if(gameState==="battle"&&((frameCount+u.id)&1)===0){
+    var cx=gridCellX(p.x),cz=gridCellZ(p.z),checked=0;
+    for(var gz=cz-1;gz<=cz+1&&checked<20;gz++){
+      if(gz<0||gz>=GRID_ROWS)continue;
+      for(var gx=cx-1;gx<=cx+1&&checked<20;gx++){
+        if(gx<0||gx>=GRID_COLS)continue;
+        var cell=gridCells[gz*GRID_COLS+gx];
+        for(var ci=0;ci<cell.length&&checked<20;ci++){
+          var o=cell[ci]; if(o===u)continue; checked++;
+          if(Math.abs(u.y-o.y)>2.3)continue;
+          var op=o.root.position,ox=p.x-op.x,oz=p.z-op.z;
+          var od2=ox*ox+oz*oz;
+          var minD=0.62*def.scale+0.62*o.def.scale; /* dense mob packing */
+          if(od2<minD*minD&&od2>0.0001){
+            var od=Math.sqrt(od2),push=(minD-od)/minD;
+            u.vx+=ox/od*push*dt*26; u.vz+=oz/od*push*dt*26;
+          }
+        }
+      }
+    }
+  }
+  /* obstacles only when decor is visible and counts are sane */
+  if(qualityMode!=="ultra"&&units.length<=1500&&u.y<2.6){
+    for(var ob=0;ob<obstacles.length;ob++){
+      var o2=obstacles[ob];
+      var ox2=p.x-o2.x,oz2=p.z-o2.z;
+      var od3=Math.sqrt(ox2*ox2+oz2*oz2);
+      var md=o2.r+0.7*def.scale;
+      if(od3<md&&od3>0.01){p.x=o2.x+ox2/od3*md;p.z=o2.z+oz2/od3*md;}
+    }
+  }
+  /* --- movement --- */
+  var speed=def.speed*(u.buffT>0?1.25:1)*(u.slowT>0?0.45:1)*(frozen?0:1)*
+    (u.stumbleT>0?0.35:1)*(u.chargeT>0?1.85:1);
+  if(u.downT>0){u.downT-=dt;wantMove=0;
+    if(u.downT<=0&&u.alive){u.stumbleT=Math.max(u.stumbleT,0.4);
+      u.leanVX-=rand(2,3.5)*wob();}}
+  var mx=moveX*speed*wantMove,mz=moveZ*speed*wantMove;
+  u.moveAmt=lerp(u.moveAmt,wantMove,dt*6);
+  u.velX=mx+u.vx; u.velZ=mz+u.vz;
+  if(u.spinYawVel){u.yaw+=u.spinYawVel*dt;
+    u.spinYawVel*=Math.exp(-dt*2.6);
+    if(Math.abs(u.spinYawVel)<0.02)u.spinYawVel=0;}
+  p.x+=(mx+u.vx)*dt; p.z+=(mz+u.vz)*dt;
+  var damp=Math.exp(-dt*(u.y>0.1?0.7:3.4));
+  u.vx*=damp; u.vz*=damp;
+  p.x=clamp(p.x,-ARENA.x-14,ARENA.x+14);
+  p.z=clamp(p.z,-ARENA.z-10,ARENA.z+10);
+  /* --- vertical: flyers cruise/dive, ground units fall --- */
+  if(u.flyCruise>0){
+    var wantHover=u.flyCruise;
+    if(u.diveT>0&&gameState==="battle")
+      wantHover=def.body==="dragon"?1.0:0.55;
+    if(u.knockDownT>0)wantHover=Math.min(wantHover,1.15);
+    var hRate=wantHover<u.flyHover?3.4:1.5;
+    u.flyHover+=(wantHover-u.flyHover)*Math.min(1,dt*hRate);
+    var groundY=u.flyHover+Math.sin(frameNowMs*0.003+u.wobSeed)*0.35;
+    u.y+=clamp(groundY-u.y,-dt*7.5,dt*5.5)+u.vy*dt;
+    u.vy*=Math.exp(-dt*3);
+    if(u.y<0.3)u.y=0.3;
+  } else if(u.y>0||u.vy>0){
+    u.vy-=24*dt; u.y+=u.vy*dt;
+    if(u.y<=0){
+      var impact=-u.vy; u.y=0; u.vy=0;
+      if(impact>8&&def.body==="human"&&gameState==="battle"){
+        u.downT=Math.max(u.downT,rand(0.7,1.3));u.leanVX+=4*wob();}
+      else if(impact>5)u.stumbleT=Math.max(u.stumbleT,0.5*wob());
+      u.tumble=0;u.spinVel*=0.25;
+    }
+  } else u.y=0;
+  p.y=u.y;
+  /* --- lean/down/phase: cheap wobble, no joint springs --- */
+  var tNow=frameNowMs*0.001;
+  var targetLeanX=gameState==="battle"?
+    u.moveAmt*0.32+Math.sin(tNow*3.1+u.wobSeed)*0.06*wob()*u.moveAmt+
+    (u.stumbleT>0?Math.sin(tNow*11+u.wobSeed)*0.3*wob():0):
+    Math.sin(tNow*1.7+u.wobSeed)*0.045;
+  var targetLeanZ=gameState==="battle"?
+    Math.sin(tNow*2.3+u.wobSeed*2)*0.12*(0.4+u.moveAmt):
+    Math.sin(tNow*1.35+u.wobSeed*2)*0.06;
+  u.leanVX+=((targetLeanX-u.leanX)*16-u.leanVX*4.2)*dt;
+  u.leanVZ+=((targetLeanZ-u.leanZ)*16-u.leanVZ*4.2)*dt;
+  u.leanX=clamp(u.leanX+u.leanVX*dt,-1.3,1.3);
+  u.leanZ=clamp(u.leanZ+u.leanVZ*dt,-1.3,1.3);
+  var downTarget=u.downT>0?1:0;
+  u.downBlend+=(downTarget-u.downBlend)*Math.min(1,dt*(downTarget?6:3.5));
+  u.phase+=dt*(2.2+Math.sqrt(mx*mx+mz*mz)*1.55);
+  syncUltraVisual(u);
+}
+/* --- mass placement tools --- */
+function fillSide(){
+  if(gameState!=="placement"){
+    setHint("🧱 Fill side works while placing — hit ✏️ Edit armies first.");return;}
+  var netMode=typeof NET!=="undefined"&&NET&&NET.mode;
+  if(netMode&&NET.readyMe){
+    setHint("✅ You're READY — tap READY again to un-ready first.");return;}
+  var team=netMode?NET.myTeam:placeTeam;
+  placeTeam=team; syncTeamButtons();
+  var def=UNIT_DEFS[selectedUnit];
+  var spacing=clamp(1.12*def.scale,1.0,3.4);
+  var cols=Math.max(1,Math.floor(42/spacing));
+  var rows=Math.max(1,Math.floor(57/spacing));
+  var gridCount=cols*rows;
+  var affordable=unlimited()?gridCount:Math.floor(budget/def.cost);
+  var count=Math.min(gridCount,affordable);
+  if(netMode)count=Math.min(count,300); /* snapshot sanity online */
+  if(count<=0){
+    setHint("💸 Can't afford even one "+def.name+" ("+def.cost+") — raise the budget or turn on ♾️ Infinite money.");
+    return;}
+  var willUltra=count>250&&qualityMode!=="ultra"&&!netMode;
+  removeUnitsWhere(function(u){return u.team===team;});
+  if(willUltra)setQualityUltra();
+  var sign=team==="blue"?-1:1,placed=0;
+  for(var row=0;row<rows&&placed<count;row++){
+    for(var col=0;col<cols&&placed<count;col++){
+      var x=sign*(2.6+col*spacing);
+      var z=(row-(rows-1)/2)*spacing;
+      var nu=spawnUnit(selectedUnit,team,x,z);
+      if(nu){nu.y=rand(0,0.5);placed++;}
+    }
+  }
+  refreshCounts(); refreshUnitCards();
+  if(netMode)netPlacementChanged();
+  snd("cheer");
+  setHint("🧱 Filled the "+(team==="blue"?"🔵 blue":"🔴 red")+" side with "+
+    placed+"× "+def.name+(willUltra?" — switched to ⚡ ULTRA LOW to run them":"")+
+    (affordable<gridCount?" (budget ran out — ♾️ Infinite money fills the whole side)":"")+
+    (netMode&&count>=300?" (online fill caps at 300 — paint more if you want)":"")+
+    ". Fill the other side or START BATTLE!");
+}
+function massBattle(){
+  if(typeof NET!=="undefined"&&NET&&NET.mode){
+    setHint("🌊 5000 vs 5000 is single-player — online armies use the room budget.");return;}
+  audio();
+  releasePossess();
+  clearArmies();
+  toPlacement();
+  sandbox=true; updateBudgetBtn();
+  setQualityUltra();
+  var def=UNIT_DEFS[selectedUnit];
+  var s=clamp(0.8*def.scale,0.78,0.98);
+  var perSide=5000,cols=71;
+  ["blue","red"].forEach(function(team){
+    var sign=team==="blue"?-1:1;
+    for(var i=0;i<perSide;i++){
+      var col=i%cols,row=Math.floor(i/cols);
+      var nu=spawnUnit(selectedUnit,team,
+        sign*(2.4+col*s),(row-35)*s);
+      if(nu)nu.y=rand(0,0.4);
+    }
+  });
+  camYaw=0;camPitch=0.74;camDist=84;camTarget.set(0,1,0);
+  refreshCounts(); refreshUnitCards();
+  snd("cheer");
+  setHint("🌊 5000 vs 5000 "+def.name+"s = 10,000 fighters in ⚡ ULTRA LOW! "+
+    "FPS shows up top. If your phone chokes, that's the 10k life 😅 — START BATTLE!");
+}
 /* ================= ARMIES & BATTLE FLOW ================= */
 var selectedUnit="Knight", selectedFaction="Medieval", placeTeam="blue", placeQty=1, eraseMode=false;
 function setHint(t){$("hint").textContent=t;requestAnimationFrame(positionHint);}
@@ -3183,7 +4137,9 @@ function startBattle(force){
     u.aiSpecialT=rand(0.55,2.4)+Math.min(2.2,units.length*0.018);
     u.aiSpecialCheckT=rand(0.05,0.5); u.aiSpecialReadyT=0;
     u.aiSpecialWindT=0; u.aiSpecialAim=null; u.aiSpecialKind=null;
+    u.retargetT=Math.random()*0.35; /* stagger first decisions in mass battles */
   });
+  ultraSpecialBudget=6;
   gameState="battle"; battleTime=0; paused=false; $("pauseBtn").textContent="⏸ Pause";
   godCd={}; godArmed=null; godPending=[]; koScore=0; koStreak=0; updateGodBar();
   $("panel").classList.add("hidden"); $("battleHud").classList.add("show");
@@ -3216,7 +4172,7 @@ function endBattle(winner){
 }
 function resetFight(){
   clearProjectiles(); releasePossess();
-  for(var i=units.length-1;i>=0;i--){ if(units[i].summoned)removeUnit(units[i]); }
+  removeUnitsWhere(function(u){return u.summoned;});
   units.forEach(resetUnitToHome);
 }
 function toPlacement(){
@@ -3232,22 +4188,37 @@ function toPlacement(){
 function setMap(idx){
   currentMap=idx; scatterDecor(MAPS[idx]);
 }
+var _lastCountsHtml="",_fpsShown=0,_fpsShownAt=0;
 function refreshCounts(){
-  var b=gameState==="placement"?units.filter(function(u){return u.team==="blue";}).length:aliveCount("blue");
-  var r=gameState==="placement"?units.filter(function(u){return u.team==="red";}).length:aliveCount("red");
-  $("counts").innerHTML='<span class="blueTxt">🔵 '+b+'</span> vs <span class="redTxt">'+r+' 🔴</span>';
+  var ac=armyCounts();
+  var b=gameState==="placement"?ac.blue:aliveCount("blue");
+  var r=gameState==="placement"?ac.red:aliveCount("red");
+  if(typeof fpsEMA!=="undefined"&&frameNowMs-_fpsShownAt>1000){
+    _fpsShown=Math.round(fpsEMA);_fpsShownAt=frameNowMs;}
+  var fpsTag=(typeof massMode==="function"&&massMode())?
+    ' <span style="opacity:.75;font-size:.82em">· '+_fpsShown+' fps</span>':"";
+  var countsHtml='<span class="blueTxt">🔵 '+b+'</span> vs <span class="redTxt">'+r+' 🔴</span>'+fpsTag;
+  if(countsHtml!==_lastCountsHtml){
+    _lastCountsHtml=countsHtml;
+    $("counts").innerHTML=countsHtml;
+  }
   var cap=unlimited()?"♾️":budget;
-  var wantDetail=qualityMode==="super"?true:qualityMode==="low"?false:units.length<=85;
+  var wantDetail=qualityMode==="super"?true:
+    (qualityMode==="low"||qualityMode==="ultra")?false:units.length<=85;
   if(wantDetail!==detailOn){detailOn=wantDetail;
     units.forEach(function(u){if(u.parts.detail)u.parts.detail.forEach(function(m){m.visible=detailOn;});});}
   $("blueSpent").textContent="("+spent("blue")+"/"+cap+")";
   $("redSpent").textContent="("+spent("red")+"/"+cap+")";
   if(typeof NET!=="undefined"&&NET&&NET.mode&&gameState==="placement"&&!NET.reveal){
     var enemy=NET.myTeam==="blue"?"red":"blue";
-    var mine=units.filter(function(u){return u.team===NET.myTeam;}).length;
-    $("counts").innerHTML=NET.myTeam==="blue"?
+    var mine=armyCounts()[NET.myTeam];
+    var secretHtml=NET.myTeam==="blue"?
       '<span class="blueTxt">🔵 '+mine+'</span> vs <span class="redTxt">? 🔴</span>':
       '<span class="blueTxt">🔵 ?</span> vs <span class="redTxt">'+mine+' 🔴</span>';
+    if(secretHtml!==_lastCountsHtml){
+      _lastCountsHtml=secretHtml;
+      $("counts").innerHTML=secretHtml;
+    }
     $(enemy+"Spent").textContent="(secret 🤫)";
   }
 }
@@ -3352,13 +4323,24 @@ function updateCamera(dt){
     return;
   }
   if(camMode==="follow"&&gameState!=="placement"){
-    var cx=0,cz=0,n=0,minx=1e9,maxx=-1e9;
-    units.forEach(function(u){if(u.alive){var p=unitPos(u);cx+=p.x;cz+=p.z;n++;
-      minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x);}});
-    if(n>0){camTarget.x=lerp(camTarget.x,cx/n,dt*2.2);camTarget.z=lerp(camTarget.z,cz/n,dt*2.2);
-      camTarget.y=1.4;
-      var wantDist=clamp(24+(maxx-minx)*0.85,30,86);
-      camDist=lerp(camDist,wantDist,dt*1.6);}
+    if(massMode()){
+      var bc=teamCentroid.blue,rc=teamCentroid.red,tn=bc.n+rc.n;
+      if(tn>0){
+        camTarget.x=lerp(camTarget.x,(bc.x*bc.n+rc.x*rc.n)/tn,dt*2.2);
+        camTarget.z=lerp(camTarget.z,(bc.z*bc.n+rc.z*rc.n)/tn,dt*2.2);
+        camTarget.y=1.4;
+        var spread=Math.abs(rc.x-bc.x);
+        camDist=lerp(camDist,clamp(34+spread*0.9,36,96),dt*1.6);
+      }
+    } else {
+      var cx=0,cz=0,n=0,minx=1e9,maxx=-1e9;
+      units.forEach(function(u){if(u.alive){var p=unitPos(u);cx+=p.x;cz+=p.z;n++;
+        minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x);}});
+      if(n>0){camTarget.x=lerp(camTarget.x,cx/n,dt*2.2);camTarget.z=lerp(camTarget.z,cz/n,dt*2.2);
+        camTarget.y=1.4;
+        var wantDist=clamp(24+(maxx-minx)*0.85,30,86);
+        camDist=lerp(camDist,wantDist,dt*1.6);}
+    }
   }
   var cp=Math.cos(camPitch),sp=Math.sin(camPitch);
   camera.position.set(
@@ -3533,7 +4515,11 @@ function possess(u){
   if(typeof NET!=="undefined"&&NET&&NET.mode&&u.team!==NET.myTeam){
     setHint("🚫 That's the enemy's fighter! Possess one of YOUR "+(NET.myTeam==="blue"?"🔵 blue":"🔴 red")+" fighters.");return;}
   if(possessed)possessed.ring.visible=false;
+  /* your fighter always gets his full wobbly body, even in ULTRA LOW */
+  if(u.lightweight)materializeUnit(u);
+  if(qualityMode==="ultra")u.root.visible=true;
   possessed=u; possYaw=u.yaw; possPitch=0.34;
+  ultraColorDirty=true; /* instanced layer drops him, real mesh shows */
   cancelAiSpecial(u,0.4);
   u.pvx=u.velX||0; u.pvz=u.velZ||0; u.flyVy=0;
   u.takeoffAssist=isTrueFlyer(u.def)&&u.y<(u.flyCruise||0)-0.3;
@@ -3560,7 +4546,9 @@ function possess(u){
 }
 function releasePossess(){
   restoreFpHead();
-  if(possessed)possessed.ring.visible=false;
+  if(possessed){possessed.ring.visible=false;
+    if(qualityMode==="ultra")possessed.root.visible=false;}
+  ultraColorDirty=true;
   var wasPossessed=possessed;
   possessed=null; playerBlocking=false; koStreak=0;
   playerSprinting=playerUpHeld=playerDownHeld=false; atkHeld=false;
@@ -3807,19 +4795,22 @@ function groundPoint(e){
   return{x:o.x+d.x*t,z:o.z+d.z*t};
 }
 function pickUnit(e){
-  var ndc=pointerNDC(e);
-  raycaster.setFromCamera(new THREE.Vector2(ndc.x,ndc.y),camera);
-  var roots=units.filter(function(u){return u.alive&&!u.removed;}).map(function(u){return u.root;});
-  var hits=raycaster.intersectObjects(roots,true);
-  for(var i=0;i<hits.length;i++){
-    var u=hits[i].object.userData.unit;
-    if(u&&u.alive)return u;
+  if(!massMode()){
+    var ndc=pointerNDC(e);
+    raycaster.setFromCamera(new THREE.Vector2(ndc.x,ndc.y),camera);
+    var roots=units.filter(function(u){return u.alive&&!u.removed;}).map(function(u){return u.root;});
+    var hits=raycaster.intersectObjects(roots,true);
+    for(var i=0;i<hits.length;i++){
+      var u=hits[i].object.userData.unit;
+      if(u&&u.alive)return u;
+    }
   }
-  /* forgiving fallback: nearest unit to ground point */
+  /* forgiving fallback: nearest unit to ground point (the only path in
+     ultra/mass, where roots are hidden or don't exist) */
   var gp=groundPoint(e); if(!gp)return null;
-  var best=null,bd=3.4;
-  units.forEach(function(u){if(!u.alive)return;
-    var d=dist2d(gp,unitPos(u)); if(d<bd){bd=d;best=u;}});
+  var best=null,bd=massMode()?5:3.4;
+  for(var k=0;k<units.length;k++){var uu=units[k];if(!uu.alive)continue;
+    var d=dist2d(gp,unitPos(uu)); if(d<bd){bd=d;best=uu;}}
   return best;
 }
 /* --- drag-to-paint placement --- */
@@ -3829,19 +4820,28 @@ ghostRing.rotation.x=-Math.PI/2; ghostRing.position.y=0.07; ghostRing.visible=fa
 var ghostDisc=new THREE.Mesh(new THREE.CircleGeometry(0.85,32),
   new THREE.MeshBasicMaterial({color:0x7db4ff,transparent:true,opacity:0.22,depthWrite:false}));
 ghostDisc.rotation.x=-Math.PI/2; ghostDisc.position.y=0.06; ghostDisc.visible=false; scene.add(ghostDisc);
-function paintSpacing(){
+function clusterSpacing(){
   var def=UNIT_DEFS[selectedUnit];
-  var s=clamp(1.6*def.scale,1.4,3.8);
-  if(placeQty>1)s*=Math.ceil(Math.sqrt(placeQty));
-  return s;
+  return qualityMode==="ultra"?clamp(1.15*def.scale,0.95,2.8)
+    :clamp(2.1*Math.max(1,def.scale*0.85),1.6,4.2);
 }
+function paintSpacing(){
+  /* paint density: dragging lays clusters edge-to-edge; in ultra the
+     per-fighter spacing is tight so a drag paints a dense mob */
+  var def=UNIT_DEFS[selectedUnit];
+  var unitS=qualityMode==="ultra"?clamp(1.15*def.scale,0.95,2.8)
+    :clamp(1.6*def.scale,1.4,3.8);
+  if(placeQty<=1)return unitS;
+  return Math.max(unitS,Math.sqrt(placeQty)*clusterSpacing()*0.85);
+}
+function eraseRadius(){return qualityMode==="ultra"?5:2.1;}
 function updateGhost(gp){
   if(gameState!=="placement"||!gp){ghostRing.visible=ghostDisc.visible=false;return;}
   var def=UNIT_DEFS[selectedUnit];
   var side=gp.x<-1.2?"blue":gp.x>1.2?"red":null;
   var afford=eraseMode||!side||unlimited()||spent(side)+def.cost<=budget;
   var col=eraseMode?0xffffff:!side?0xffd166:!afford?0xff5040:(side==="blue"?0x7db4ff:0xff8f8f);
-  var r=eraseMode?2.3:paintSpacing()*0.62;
+  var r=eraseMode?eraseRadius()+0.2:paintSpacing()*0.62;
   ghostRing.material.color.set(col); ghostDisc.material.color.set(col);
   ghostRing.position.x=ghostDisc.position.x=clamp(gp.x,-ARENA.x-2,ARENA.x+2);
   ghostRing.position.z=ghostDisc.position.z=clamp(gp.z,-ARENA.z-2,ARENA.z+2);
@@ -3872,35 +4872,55 @@ function placeClusterAt(gp,checkOverlap){
     if(NET.readyMe){setHint("✅ You're READY — tap READY again to un-ready if you want to change your army.");return{placed:0,blocked:null,middle:true};}
   }
   if(side!==placeTeam){placeTeam=side;syncTeamButtons();}
-  if(checkOverlap&&tooCloseToUnit(gp.x,gp.z,def))return{placed:0,blocked:null,overlap:true};
-  var cols=Math.ceil(Math.sqrt(placeQty)),placed=0,blocked=null;
+  /* ×1000 clusters auto-switch to ULTRA LOW (solo) — full rigs at that
+     count would freeze the phone before the battle even starts */
+  if(placeQty>=1000&&qualityMode!=="ultra"&&
+     !(typeof NET!=="undefined"&&NET&&NET.mode)){
+    setQualityUltra();
+    setHint("⚡ ×1000 needs ULTRA LOW — switched! Stick-fighter mode, built for 10,000.");
+  }
+  if(checkOverlap&&!massMode()&&tooCloseToUnit(gp.x,gp.z,def))
+    return{placed:0,blocked:null,overlap:true};
+  /* rectangle shaped to fit the side (deeper than wide) */
+  var cols=Math.max(1,Math.round(Math.sqrt(placeQty*44/60)));
+  var rows=Math.ceil(placeQty/cols);
+  var spacing=clusterSpacing();
+  var halfW=(cols-1)/2*spacing,halfD=(rows-1)/2*spacing;
+  var cx=placeTeam==="blue"?
+    clamp(gp.x,-ARENA.x+halfW,-1.6-halfW):clamp(gp.x,1.6+halfW,ARENA.x-halfW);
+  if(halfW>=(ARENA.x-1.6)/2)cx=placeTeam==="blue"?-ARENA.x/2:ARENA.x/2;
+  var cz=clamp(gp.z,-ARENA.z+halfD,ARENA.z-halfD);
+  if(halfD>=ARENA.z)cz=0;
+  var placed=0,blocked=null,spentNow=spent(placeTeam);
   for(var i=0;i<placeQty;i++){
-    if(!unlimited()&&spent(placeTeam)+def.cost>budget){blocked="budget";break;}
-    /* NO unit cap — placement is never blocked by count. Adaptive
-       quality (detail/shadows/pixel-ratio/rig rate) scales down at
-       extreme counts instead; if it lags, that's the player's call. */
+    if(!unlimited()&&spentNow+def.cost>budget){blocked="budget";break;}
+    /* NO unit cap — placement is never blocked by count. If it lags,
+       that's the player's call. */
     var col=i%cols,row=Math.floor(i/cols);
-    var spacing=2.1*Math.max(1,def.scale*0.85);
-    var x=gp.x+(col-(cols-1)/2)*spacing;
-    var z=gp.z+(row-(Math.ceil(placeQty/cols)-1)/2)*spacing;
+    var x=cx+(col-(cols-1)/2)*spacing;
+    var z=cz+(row-(rows-1)/2)*spacing;
     x=placeTeam==="blue"?clamp(x,-ARENA.x,-1.6):clamp(x,1.6,ARENA.x);
     z=clamp(z,-ARENA.z,ARENA.z);
     var nu=spawnUnit(selectedUnit,placeTeam,x,z);
-    if(nu){nu.y=1.6;nu.vy=0;placed++;
-      spawnP(x,0.4,z,7,placeTeam==="blue"?0x7db4ff:0xff8f8f,1.8,2.6,0.5,5);}
+    if(nu){nu.y=placeQty>50?rand(0,0.6):1.6;nu.vy=0;placed++;spentNow+=def.cost;
+      if(placeQty<=25)spawnP(x,0.4,z,7,placeTeam==="blue"?0x7db4ff:0xff8f8f,1.8,2.6,0.5,5);}
   }
   if(placed)snd("pop");
+  if(units.length>1200&&qualityMode!=="ultra"&&!window.__bsUltraHinted){
+    window.__bsUltraHinted=true;
+    setHint("😳 "+units.length+" fighters! ⚡ ULTRA LOW graphics (top bar) will run this WAY smoother.");
+  }
   return{placed:placed,blocked:blocked};
 }
 function eraseAt(gp,radius){
-  var n=0;
-  for(var i=units.length-1;i>=0;i--){var u=units[i];
-    if(typeof NET!=="undefined"&&NET&&NET.mode&&u.team!==NET.myTeam)continue;
-    if(dist2d(gp,unitPos(u))<radius+0.5*u.def.scale){
-      spawnP(unitPos(u).x,1.6,unitPos(u).z,10,0xffffff,2.4,3.4,0.6,4);
-      removeUnit(u);n++;
-    }}
-  if(n)snd("pop");
+  var netMode=typeof NET!=="undefined"&&NET&&NET.mode;
+  var n=removeUnitsWhere(function(u){
+    if(netMode&&u.team!==NET.myTeam)return false;
+    var p=unitPos(u),dx=p.x-gp.x,dz=p.z-gp.z;
+    var rr=radius+0.5*u.def.scale;
+    return dx*dx+dz*dz<rr*rr;
+  });
+  if(n){spawnP(gp.x,1.6,gp.z,10,0xffffff,2.4,3.4,0.6,4);snd("pop");}
   return n;
 }
 var painting=null; /* {id,lastX,lastZ,placed,erased,hinted} */
@@ -3911,12 +4931,12 @@ function paintBlockedHint(blocked){
 }
 function paintStepTo(gp){
   if(!painting||!gp)return;
-  var step=eraseMode?1.15:paintSpacing();
+  var step=eraseMode?(qualityMode==="ultra"?2.6:1.15):paintSpacing();
   var dx=gp.x-painting.lastX,dz=gp.z-painting.lastZ;
   var dist=Math.hypot(dx,dz),guard=0;
   while(dist>=step&&guard++<80){
     painting.lastX+=dx/dist*step; painting.lastZ+=dz/dist*step;
-    if(eraseMode){painting.erased+=eraseAt({x:painting.lastX,z:painting.lastZ},2.1);}
+    if(eraseMode){painting.erased+=eraseAt({x:painting.lastX,z:painting.lastZ},eraseRadius());}
     else{
       var res=placeClusterAt({x:painting.lastX,z:painting.lastZ},true);
       painting.placed+=res.placed;
@@ -3933,7 +4953,7 @@ function startPaint(e){
   if(!gp)return;
   updateGhost(gp);
   if(eraseMode){
-    painting.erased+=eraseAt(gp,2.1);
+    painting.erased+=eraseAt(gp,eraseRadius());
     if(!painting.erased)setHint("🧽 Drag across fighters to erase them.");
   } else {
     var res=placeClusterAt(gp,false);
@@ -4186,9 +5206,14 @@ function buildUI(){
       placeTeam=b.dataset.team;syncTeamButtons();});
   });
   $("qtyBtn").addEventListener("click",function(){
-    placeQty=placeQty===1?5:placeQty===5?10:placeQty===10?25:1;
+    var steps=[1,5,10,25,100,1000];
+    placeQty=steps[(steps.indexOf(placeQty)+1)%steps.length];
     $("qtyBtn").textContent="×"+placeQty; showSelInfo(); snd("pop");
+    if(placeQty>=1000)setHint("×1000 per tap! Placing auto-switches to ⚡ ULTRA LOW so it actually runs.");
+    else if(placeQty>=100)setHint("×100 per tap — paint a whole army in a few drags!");
   });
+  $("fillBtn").addEventListener("click",function(){audio();fillSide();});
+  $("massBtn").addEventListener("click",function(){massBattle();});
   $("eraseBtn").addEventListener("click",function(){
     eraseMode=!eraseMode; $("eraseBtn").classList.toggle("on",eraseMode);
     setHint(eraseMode?"🧽 Erase mode: drag across fighters to wipe them out.":"Erase off. Drag on a side to paint "+selectedUnit+"s.");
@@ -4196,7 +5221,7 @@ function buildUI(){
   $("clearBtn").addEventListener("click",function(){
     if(typeof NET!=="undefined"&&NET&&NET.mode&&NET.readyMe){
       setHint("✅ You're READY — tap READY again to un-ready first.");return;}
-    for(var i=units.length-1;i>=0;i--)if(units[i].team===placeTeam)removeUnit(units[i]);
+    removeUnitsWhere(function(u){return u.team===placeTeam;});
     setHint("🗑 Cleared the "+placeTeam+" army."); refreshCounts(); refreshUnitCards();
     if(typeof NET!=="undefined"&&NET&&NET.mode)netPlacementChanged();
   });
@@ -4326,8 +5351,10 @@ function buildUI(){
   syncWobbleBtn();
   $("qualitySel").addEventListener("change",function(){
     qualityMode=$("qualitySel").value; applyQuality(); snd("pop");
-    setHint(qualityMode==="super"?"🔥 SUPER HIGH graphics — max resolution, soft shadows, full detail, capes & trim!":
-      qualityMode==="low"?"🌑 Low graphics — built for GIANT armies. Place thousands!":
+    setHint(qualityMode==="ultra"?"⚡ ULTRA LOW — stick fighters, half resolution, no shadows/particles. Built for ~10,000! Try 🌊 5000 vs 5000 or 🧱 Fill side. Bars are off (❤️ toggles them).":
+      materializeQueue.length>0?"🐌 Converting "+units.length+" stick fighters back to full bodies — this gets heavy at this size. ⚡ ULTRA LOW is the smooth one for armies this big!":
+      qualityMode==="super"?"🔥 SUPER HIGH graphics — max resolution, soft shadows, full detail, capes & trim!":
+      qualityMode==="low"?"🌑 Low graphics — smoother big armies.":
       "⚖️ Auto graphics — adapts to army size and frame rate.");
   });
   $("godBtn").addEventListener("click",function(){
@@ -4401,9 +5428,21 @@ window.addEventListener("resize",resize);
 function loop(){
   requestAnimationFrame(loop);
   var now=performance.now();
+  frameNowMs=now;
   var rawDt=clamp((now-lastT)/1000,0.001,0.05); lastT=now;
   fpsEMA=lerp(fpsEMA,1/Math.max(rawDt,0.001),0.04);
   frameCount++;
+  /* ULTRA LOW resolution adapts inside the mode: sagging fps drops it
+     further (0.5 -> 0.38 -> 0.3), headroom brings it back up */
+  if(qualityMode==="ultra"&&frameCount%90===0&&units.length>400){
+    if(fpsEMA<26&&ultraPixelRatio>0.3){
+      ultraPixelRatio=Math.max(0.3,ultraPixelRatio-0.12);
+      renderer.setPixelRatio(ultraPixelRatio);
+    } else if(fpsEMA>57&&ultraPixelRatio<0.5){
+      ultraPixelRatio=Math.min(0.5,ultraPixelRatio+0.06);
+      renderer.setPixelRatio(ultraPixelRatio);
+    }
+  }
   if(qualityMode==="auto"&&frameCount%90===0&&fpsEMA<30&&units.length>35){
     if(qualityStep===0){qualityStep=1;renderer.setPixelRatio(1.15);}
     else if(qualityStep===1){qualityStep=2;renderer.setPixelRatio(1);}
@@ -4422,11 +5461,16 @@ function loop(){
   try{
     if(dt>0){
       if(gameState==="battle")battleTime+=dt;
-      var snapshot=units.slice();
-      for(var i=0;i<snapshot.length;i++)updateUnit(snapshot[i],dt);
+      var mass=massMode();
+      if(mass&&gameState!=="placement")rebuildGrid();
+      ultraSpecialBudget=Math.min(8,ultraSpecialBudget+
+        dt*(units.length>3000?5:12));
+      processMaterializeQueue();
+      var n0=units.length; /* summons append past n0, update next frame */
+      for(var i=0;i<n0;i++)updateUnit(units[i],dt);
       if((gameState==="battle"||gameState==="ended")&&
          !(typeof NET!=="undefined"&&NET&&NET.mode==="guest"))updateProjectiles(dt);
-      updateParticles(dt);
+      if(particleMul>0)updateParticles(dt);
       for(var b=beams.length-1;b>=0;b--){beams[b].t+=dt;
         beams[b].mesh.material.opacity=0.95-beams[b].t*4.5;
         if(beams[b].t>0.22){scene.remove(beams[b].mesh);beams.splice(b,1);}}
@@ -4434,11 +5478,13 @@ function loop(){
         var s=1+rings[r].t*9; rings[r].mesh.scale.set(s,s,1);
         rings[r].mesh.material.opacity=Math.max(0,0.85-rings[r].t*2.2);
         if(rings[r].t>0.45||s>rings[r].maxR+2){scene.remove(rings[r].mesh);rings.splice(r,1);}}
-      clouds.forEach(function(c){c.position.x+=dt*0.7;if(c.position.x>140)c.position.x=-140;});
-      var swayT=performance.now()*0.001;
-      for(var swi=0;swi<swayables.length;swi++){var swe=swayables[swi];
-        swe.obj.rotation.z=swe.bz+Math.sin(swayT*swe.freq+swe.phase)*swe.amt;
-        swe.obj.rotation.x=swe.bx+Math.cos(swayT*swe.freq*0.83+swe.phase)*swe.amt*0.7;}
+      if(qualityMode!=="ultra"){ /* decor is hidden in ultra */
+        clouds.forEach(function(c){c.position.x+=dt*0.7;if(c.position.x>140)c.position.x=-140;});
+        var swayT=performance.now()*0.001;
+        for(var swi=0;swi<swayables.length;swi++){var swe=swayables[swi];
+          swe.obj.rotation.z=swe.bz+Math.sin(swayT*swe.freq+swe.phase)*swe.amt;
+          swe.obj.rotation.x=swe.bx+Math.cos(swayT*swe.freq*0.83+swe.phase)*swe.amt*0.7;}
+      }
       if(gameState==="battle"&&battleTime>1.2){
         var ba=aliveCount("blue"),ra=aliveCount("red");
         if(ba===0||ra===0)endBattle(ba>0?"blue":ra>0?"red":"draw");
@@ -4453,6 +5499,7 @@ function loop(){
     updateTrail();
     updateCamera(rawDt);
     updateCrosshair(rawDt);
+    updateUltraInstances();
     renderer.render(scene,camera);
   }catch(err){
     /* show each distinct frame error once, keep the battle running */
@@ -5393,6 +6440,17 @@ window.BS={units:units,defs:UNIT_DEFS,start:startBattle,possessRandom:possessRan
   setWobble:function(l){wobbleLevel=clamp(l,0,2);syncWobbleBtn();return wobbleLevel;},
   setQuality:function(m){qualityMode=m;$("qualitySel").value=m;applyQuality();return qualityMode;},
   getQuality:function(){return qualityMode;},
+  fillSide:fillSide,massBattle:massBattle,
+  setQty:function(q){placeQty=q;$("qtyBtn").textContent="×"+q;return placeQty;},
+  stats:function(){
+    var lw=0;for(var i=0;i<units.length;i++)if(units[i].lightweight)lw++;
+    return{units:units.length,quality:qualityMode,mass:massMode(),
+      fps:+fpsEMA.toFixed(1),lightweight:lw,
+      instanced:ultraMesh?ultraMesh.count:0,
+      materializeQueue:materializeQueue.length,
+      projectiles:projectiles.length,
+      aliveBlue:aliveCount("blue"),aliveRed:aliveCount("red"),
+      state:gameState,battleTime:+battleTime.toFixed(1)};},
   god:{cast:function(id,x,z){godArmed=id;godCd[id]=0;return godCastAt(x,z);},
     arm:godTapPower,cd:function(){return godCd;},pending:function(){return godPending.length;}},
   dodge:playerDodge,popup:spawnPopup,
@@ -5415,7 +6473,7 @@ window.BS={units:units,defs:UNIT_DEFS,start:startBattle,possessRandom:possessRan
   alive:function(t){return aliveCount(t);},
   spawn:spawnUnit,clear:clearArmies,
   wobble:function(){var u=null;
-    for(var i=0;i<units.length;i++)if(units[i].alive&&units[i].def.body==="human"){u=units[i];break;}
+    for(var i=0;i<units.length;i++)if(units[i].alive&&units[i].def.body==="human"&&units[i].rig){u=units[i];break;}
     if(!u)return null;var J=u.rig.J;
     function jr(j){return j?{x:+j.x.toFixed(3),z:+j.z.toFixed(3),vx:+j.vx.toFixed(2),vz:+j.vz.toFixed(2)}:null;}
     return {name:u.def.name,leanX:+u.leanX.toFixed(3),leanZ:+u.leanZ.toFixed(3),
