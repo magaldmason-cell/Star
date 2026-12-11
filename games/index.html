@@ -128,6 +128,7 @@
   .card--battle{--accent:var(--red);--art-bg:#2a1018}
   .card--sandbox{--accent:var(--cyan);--accent-ink:#04222e;--art-bg:#0b2430}
   .card--krillion{--accent:var(--violet);--art-bg:#1c1436}
+  .card--crash{--accent:var(--green);--accent-ink:#052e1a;--art-bg:#0c2418}
 
   /* coming-soon slot: where the next game lands */
   .soon{
@@ -289,6 +290,57 @@
       </div>
     </a>
 
+    <!-- 4 · CRASH DRIVE -->
+    <a class="card card--crash" href="https://magaldmason-cell.github.io/Star/crash/" target="_blank" rel="noopener"
+       data-name="crash drive beamng car soft body deform crumple driving sandbox">
+      <div class="art">
+        <span class="badge">New</span><span class="key">4</span>
+        <svg class="scene" viewBox="0 0 400 235" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <rect width="400" height="235" fill="#0c2418"/>
+          <!-- distant hills + road -->
+          <path d="M0 150 L80 108 L150 140 L235 100 L320 136 L400 112 L400 235 L0 235Z" fill="#082015"/>
+          <path d="M0 196 L400 184 L400 235 L0 235Z" fill="#10131f"/>
+          <g fill="#ffb020"><rect x="18" y="208" width="34" height="5" rx="2.5"/><rect x="78" y="206" width="34" height="5" rx="2.5"/><rect x="138" y="204" width="34" height="5" rx="2.5"/></g>
+          <!-- crash barrier -->
+          <g>
+            <rect x="322" y="128" width="52" height="66" rx="6" fill="#f4f6ff"/>
+            <path d="M322 142 L374 128 L374 146 L322 160Z" fill="#ff4d5e"/>
+            <path d="M322 172 L374 158 L374 176 L322 190Z" fill="#ff4d5e"/>
+          </g>
+          <!-- car, nose crumpled into the barrier -->
+          <g>
+            <path d="M66 186 L74 158 Q76 148 90 146 L128 142 L152 118 Q158 110 172 110 L226 110 Q240 110 250 122 L272 142 L306 148 L318 158 L322 170 L314 186 Q310 192 300 192 L282 192 A26 26 0 0 0 230 192 L150 192 A26 26 0 0 0 98 192 L78 192 Q66 192 66 186Z" fill="#3ddc84"/>
+            <path d="M160 140 L180 120 L214 120 L214 140Z" fill="#bff3d6"/>
+            <path d="M222 120 L240 120 L258 140 L222 140Z" fill="#bff3d6"/>
+            <!-- crumple folds at the nose -->
+            <g stroke="#0c5c35" stroke-width="4" fill="none" stroke-linecap="round">
+              <path d="M292 150 l14 10 l-12 8 l16 6"/>
+              <path d="M276 146 l10 16 l-14 6"/>
+            </g>
+            <path d="M306 158 q10 -6 14 2 q-8 6 -14 -2Z" fill="#ffd9a0"/>
+            <rect x="70" y="162" width="14" height="8" rx="3" fill="#ff4d5e"/>
+            <circle cx="124" cy="192" r="21" fill="#141827"/><circle cx="124" cy="192" r="9" fill="#9aa3c0"/>
+            <circle cx="256" cy="192" r="21" fill="#141827"/><circle cx="256" cy="192" r="9" fill="#9aa3c0"/>
+          </g>
+          <!-- impact burst -->
+          <g stroke="#ffb020" stroke-width="4" stroke-linecap="round">
+            <path d="M330 96 l8 -18 M306 104 l-14 -14 M352 108 l18 -10"/>
+          </g>
+          <path d="M328 118 l4 10 11 1 -8 7 2 11 -9 -6 -9 6 2 -11 -8 -7 11 -1Z" fill="#ffb020"/>
+          <!-- speed lines -->
+          <g stroke="#57dcff" stroke-width="4" stroke-linecap="round" opacity=".8">
+            <path d="M14 128 h44 M26 148 h34"/>
+          </g>
+        </svg>
+      </div>
+      <div class="body">
+        <h2>Crash Drive</h2>
+        <p class="desc">BeamNG-style soft-body cars that actually crumple — drive, jump, and smash your way around a huge map.</p>
+        <div class="tags"><span>Soft-body cars</span><span>Huge map</span><span>Crash physics</span><span>Sandbox</span></div>
+        <div class="play"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>Play</span></div>
+      </div>
+    </a>
+
     <!-- future games land here -->
     <div class="soon" id="soon">
       <div class="plus" aria-hidden="true">+</div>
@@ -301,7 +353,7 @@
   <p class="empty" id="empty">No game matches that — try another name.</p>
 
   <footer>
-    <span class="count" id="count">3 games live</span> · bookmark this page and you're one tap from all of them.
+    <span class="count" id="count">4 games live</span> · bookmark this page and you're one tap from all of them.
   </footer>
 </div>
 
