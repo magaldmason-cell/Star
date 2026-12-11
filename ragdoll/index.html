@@ -15,7 +15,23 @@
   .bar { position:fixed; left:0; right:0; z-index:10; display:flex; flex-wrap:wrap; gap:6px;
     align-items:center; padding:6px 8px; pointer-events:none; }
   .bar > * { pointer-events:auto; }
-  #topbar { top:0; }
+  :root { --modebar-h:calc(62px + env(safe-area-inset-top,0px)); }
+  #topbar { top:var(--modebar-h); }
+  /* pinned top-level mode tabs — always visible, first thing on screen */
+  #modeTabs { position:fixed; top:0; left:0; right:0; height:var(--modebar-h); z-index:40;
+    display:flex; gap:6px; align-items:stretch;
+    padding:calc(6px + env(safe-area-inset-top,0px)) 6px 6px;
+    background:rgba(13,20,36,.94); border-bottom:3px solid rgba(255,255,255,.28); }
+  .modeTab { flex:1 1 0; min-width:0; border-radius:14px; border:3px solid rgba(255,255,255,.35);
+    background:#2b3a55; color:#dbe7ff; font-weight:900; font-size:17px; line-height:1.1;
+    padding:6px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .modeTab:active { transform:scale(.98); }
+  .modeTab.on { background:#ffb703; color:#332200; border-color:#fff; }
+  #modeMultiBtn:not(.on) { background:#1565c0; color:#fff; border-color:#bcd7ff; }
+  #infiniteBtn.on { background:#37c94e; color:#062b10; border-color:#baffc6; }
+  #verStamp { position:fixed; top:calc(2px + env(safe-area-inset-top,0px)); right:8px; z-index:41;
+    background:rgba(0,0,0,.55); color:#fff; font-size:9px; font-weight:800; letter-spacing:.4px;
+    padding:1px 7px; border-radius:999px; pointer-events:none; }
   .chip { background:rgba(20,28,44,.78); color:#fff; border:2px solid rgba(255,255,255,.25);
     border-radius:12px; padding:7px 10px; font-weight:700; font-size:14px; min-height:38px;
     display:inline-flex; align-items:center; gap:6px; }
@@ -80,7 +96,7 @@
     text-shadow:0 5px 0 #8a5a00, 0 10px 24px rgba(0,0,0,.5); }
   #banner .sub { color:#fff; font-weight:800; font-size:17px; }
   #netModal { position:fixed; inset:0; z-index:30; display:none; align-items:center; justify-content:center;
-    background:rgba(10,16,30,.62); padding:14px; }
+    background:rgba(10,16,30,.62); padding:calc(var(--modebar-h) + 10px) 14px 14px; }
   #netModal.show { display:flex; }
   #netCard { background:#16233c; color:#fff; border:3px solid rgba(255,255,255,.3); border-radius:20px;
     padding:18px; width:min(480px,96vw); max-height:92vh; overflow-y:auto; text-align:center;
@@ -108,6 +124,7 @@
     #counts{font-size:14px} .chip{font-size:12px;padding:5px 7px;min-height:36px;border-radius:10px}
     select.chip{max-width:34vw} .ftab{font-size:11px;padding:5px 7px;min-height:34px}
     #units{max-height:15vh} #hint{font-size:12px} .big{font-size:15px;padding:9px 13px}
+    .modeTab{font-size:14px;letter-spacing:-.2px;padding:6px 2px}
     #selInfo{font-size:12px}
   }
 </style>
@@ -115,6 +132,12 @@
 <body>
 <canvas id="game"></canvas>
 <div id="err"></div>
+
+<nav id="modeTabs" role="tablist" aria-label="Game mode">
+  <button class="modeTab on" id="modeSoloBtn" role="tab" aria-selected="true">🎮 Campaign / Sandbox</button>
+  <button class="modeTab" id="modeMultiBtn" role="tab" aria-selected="false">🌐 Multiplayer</button>
+</nav>
+<div id="verStamp">v12 · multiplayer</div>
 
 <div class="bar" id="topbar">
   <span class="chip" id="counts"><span class="blueTxt">🔵 0</span> vs <span class="redTxt">0 🔴</span></span>
@@ -125,7 +148,6 @@
   <button class="chip" id="slowBtn">🐌 Slow-mo</button>
   <button class="chip" id="barsBtn">❤️ Bars</button>
   <button class="chip" id="soundBtn">🔊</button>
-  <button class="chip" id="netBtn" style="background:#ffb703;color:#332200;border-color:#fff;font-weight:900">🌐 Multiplayer</button>
   <span class="chip" id="netDot"></span>
   <button class="chip" id="hideBtn">🙈 Hide UI</button>
 </div>
@@ -144,6 +166,7 @@
     <button class="chip" id="randomBtn">🎲 Random armies</button>
     <button class="chip" id="hugeBtn">💥 60 vs 60</button>
     <button class="chip" id="budgetBtn">♾ Sandbox</button>
+    <button class="chip" id="infiniteBtn" aria-pressed="false">♾️ Infinite money</button>
     <button class="chip" id="panelToggle">▼ Roster</button>
     <button class="chip big" id="startBtn">⚔️ START BATTLE</button>
   </div>
@@ -172,10 +195,6 @@
 <div id="countdown"></div>
 <div id="netModal">
   <div id="netCard">
-    <div class="netRow" role="tablist" aria-label="Game mode">
-      <button class="chip" id="tabSolo" role="tab">🎮 Campaign / Sandbox</button>
-      <button class="chip on" id="tabMulti" role="tab" aria-selected="true">🌐 Multiplayer</button>
-    </div>
     <h2>🌐 Multiplayer</h2>
     <p>One of you creates a room and shares the 6-digit code.<br>
     Host is 🔵 Blue, guest is 🔴 Red. Build your army in secret, both hit READY, then FIGHT!</p>
@@ -206,6 +225,9 @@
       </div>
       <div class="netRow">
         <label class="netCheck"><input type="checkbox" id="netReveal"> 👀 Show each other's armies while placing (off = secret armies!)</label>
+      </div>
+      <div class="netRow">
+        <label class="netCheck"><input type="checkbox" id="netInfinite"> ♾️ Infinite money for BOTH players (host only)</label>
       </div>
     </div>
     <div class="netRow">
@@ -909,7 +931,8 @@ function buildUnitMesh(def, team){
 var units=[], projectiles=[], beams=[], rings=[];
 var detailOn=true; /* tiny face/belt details hide in mega battles */
 var gameState="placement"; /* placement | battle | ended */
-var budget=600, sandbox=true, currentPreset=-1, currentMap=0;
+var budget=600, sandbox=true, infiniteMoney=false, currentPreset=-1, currentMap=0;
+function unlimited(){return sandbox||infiniteMoney;}
 var battleTime=0, timeScale=1, slowMo=false, paused=false, showBars=true, soundOn=true;
 var possessed=null, shake=0;
 function $(id){return document.getElementById(id);}
@@ -2312,7 +2335,7 @@ function loadPreset(idx){
   budget=Math.max(pr[2],blueCost,redCost); sandbox=false; updateBudgetBtn();
   placeFormation(pr[3],"red"); placeFormation(pr[4],"blue");
   toPlacement();
-  setHint("⚔️ "+pr[0]+" — budget "+budget+" per side. Drag your finger to paint more units, then START BATTLE! ("+UNIT_COUNT+" units in the roster)");
+  setHint("⚔️ "+pr[0]+(infiniteMoney?" — ♾️ INFINITE MONEY is ON, no budget limit!":" — budget "+budget+" per side.")+" Drag your finger to paint more units, then START BATTLE! ("+UNIT_COUNT+" units in the roster)");
   refreshCounts();
 }
 function randomArmy(team,amount,count){
@@ -2397,7 +2420,7 @@ function refreshCounts(){
   var b=gameState==="placement"?units.filter(function(u){return u.team==="blue";}).length:aliveCount("blue");
   var r=gameState==="placement"?units.filter(function(u){return u.team==="red";}).length:aliveCount("red");
   $("counts").innerHTML='<span class="blueTxt">🔵 '+b+'</span> vs <span class="redTxt">'+r+' 🔴</span>';
-  var cap=sandbox?"∞":budget;
+  var cap=unlimited()?"♾️":budget;
   var wantDetail=units.length<=85;
   if(wantDetail!==detailOn){detailOn=wantDetail;
     units.forEach(function(u){if(u.parts.detail)u.parts.detail.forEach(function(m){m.visible=detailOn;});});}
@@ -2591,7 +2614,7 @@ function updateGhost(gp){
   if(gameState!=="placement"||!gp){ghostRing.visible=ghostDisc.visible=false;return;}
   var def=UNIT_DEFS[selectedUnit];
   var side=gp.x<-1.2?"blue":gp.x>1.2?"red":null;
-  var afford=eraseMode||!side||sandbox||spent(side)+def.cost<=budget;
+  var afford=eraseMode||!side||unlimited()||spent(side)+def.cost<=budget;
   var col=eraseMode?0xffffff:!side?0xffd166:!afford?0xff5040:(side==="blue"?0x7db4ff:0xff8f8f);
   var r=eraseMode?2.3:paintSpacing()*0.62;
   ghostRing.material.color.set(col); ghostDisc.material.color.set(col);
@@ -2627,7 +2650,7 @@ function placeClusterAt(gp,checkOverlap){
   if(checkOverlap&&tooCloseToUnit(gp.x,gp.z,def))return{placed:0,blocked:null,overlap:true};
   var cols=Math.ceil(Math.sqrt(placeQty)),placed=0,blocked=null;
   for(var i=0;i<placeQty;i++){
-    if(!sandbox&&spent(placeTeam)+def.cost>budget){blocked="budget";break;}
+    if(!unlimited()&&spent(placeTeam)+def.cost>budget){blocked="budget";break;}
     if(units.length>=240){blocked="cap";break;}
     var col=i%cols,row=Math.floor(i/cols);
     var spacing=2.1*Math.max(1,def.scale*0.85);
@@ -2657,7 +2680,7 @@ var painting=null; /* {id,lastX,lastZ,placed,erased,hinted} */
 function paintBlockedHint(blocked){
   if(!painting||painting.hinted)return; painting.hinted=true; painting.blocked=true;
   var def=UNIT_DEFS[selectedUnit];
-  if(blocked==="budget")setHint("💸 Out of budget for "+def.name+" ("+def.cost+" each) on this side — erase units, raise the budget, or go ♾ Sandbox.");
+  if(blocked==="budget")setHint("💸 Out of budget for "+def.name+" ("+def.cost+" each) on this side — erase units, raise the budget, or turn on ♾️ Infinite money below.");
   else if(blocked==="cap")setHint("⚠️ Army cap reached (240 fighters). That's plenty of chaos!");
 }
 function paintStepTo(gp){
@@ -2846,7 +2869,7 @@ function refreshUnitCards(){
     var def=UNIT_DEFS[t[0]];
     var b=document.createElement("button");
     b.className="ucard"+(selectedUnit===def.name?" on":"")+
-      (!sandbox&&spent(placeTeam)+def.cost>budget?" cant":"");
+      (!unlimited()&&spent(placeTeam)+def.cost>budget?" cant":"");
     b.innerHTML='<span class="ic">'+(ICONS[def.weapon]||"⚔️")+'</span><span class="nm">'+def.name+
       '</span><span class="ct">💰 '+def.cost+'</span>';
     b.addEventListener("click",function(){
@@ -2928,12 +2951,12 @@ function buildUI(){
     if(typeof NET!=="undefined"&&NET&&NET.mode){
       if(NET.readyMe){setHint("✅ You're READY — tap READY again to un-ready first.");return;}
       for(var i=units.length-1;i>=0;i--)if(units[i].team===NET.myTeam)removeUnit(units[i]);
-      randomArmy(NET.myTeam,budget);
+      randomArmy(NET.myTeam,infiniteMoney?3200:budget);
       setHint("🎲 Random "+(NET.myTeam==="blue"?"🔵 blue":"🔴 red")+" army ready! Hit READY when you like it.");
       refreshCounts(); snd("pop"); netPlacementChanged(); return;
     }
     clearArmies();
-    var amt=sandbox?3200:budget;
+    var amt=unlimited()?3200:budget;
     randomArmy("blue",amt); randomArmy("red",amt);
     setHint("🎲 Random armies ready ("+units.length+" fighters)! Hit START BATTLE.");
     refreshCounts(); snd("pop");
@@ -2949,7 +2972,13 @@ function buildUI(){
   });
   $("budgetBtn").addEventListener("click",function(){
     if(typeof NET!=="undefined"&&NET&&NET.mode==="guest"){
-      setHint("🌐 The host sets the budget ("+budget+" each).");return;}
+      setHint(infiniteMoney?"♾️ Infinite money is ON for both players — no budget limit!":
+        "🌐 The host sets the budget ("+budget+" each).");return;}
+    if(infiniteMoney){
+      infiniteMoney=false; updateBudgetBtn(); refreshCounts(); refreshUnitCards();
+      if(typeof NET!=="undefined"&&NET&&NET.mode==="host")netBroadcastSettings();
+      setHint("💰 Infinite money OFF — budget is "+budget+" per side again."); return;
+    }
     if(typeof NET!=="undefined"&&NET&&NET.mode==="host"){
       var osteps=[1000,2000,3000,5000,8000],oi=osteps.indexOf(budget);
       budget=osteps[(oi+1)%osteps.length]; sandbox=false;
@@ -2964,6 +2993,24 @@ function buildUI(){
     updateBudgetBtn(); refreshCounts(); refreshUnitCards();
     setHint(sandbox?"♾ Sandbox: unlimited budget, build the biggest army you want!":
       "💰 Budget: "+budget+" per side.");
+  });
+  $("infiniteBtn").addEventListener("click",function(){
+    audio();
+    if(typeof NET!=="undefined"&&NET&&NET.mode==="guest"){
+      setHint(infiniteMoney?"♾️ Infinite money is ON for both players — the host turned it on!":
+        "🌐 Only the host can turn on ♾️ Infinite money for the room."); return;
+    }
+    infiniteMoney=!infiniteMoney; snd(infiniteMoney?"cheer":"pop");
+    updateBudgetBtn(); refreshCounts(); refreshUnitCards();
+    if(typeof NET!=="undefined"&&NET&&NET.mode==="host"){
+      netBroadcastSettings();
+      setHint(infiniteMoney?"♾️ INFINITE MONEY ON for BOTH players — no budget limit, build anything!":
+        "💰 Infinite money OFF — budget is "+budget+" per side for both players.");
+    }else{
+      setHint(infiniteMoney?"♾️ INFINITE MONEY ON — no budget limit, paint whatever you want!":
+        (sandbox?"💰 Infinite money OFF — still ♾ Sandbox, so no limit anyway.":
+                 "💰 Infinite money OFF — budget is "+budget+" per side again."));
+    }
   });
   $("panelToggle").addEventListener("click",function(){
     var hide=$("units").style.display!=="none";
@@ -3019,8 +3066,13 @@ function buildUI(){
   $("hideBtn").addEventListener("click",toggleHide);
 }
 function updateBudgetBtn(){
-  $("budgetBtn").textContent=sandbox?"♾ Sandbox":"💰 Budget "+budget;
-  $("budgetBtn").classList.toggle("on",sandbox);
+  $("budgetBtn").textContent=infiniteMoney?"♾️ Budget: infinite":sandbox?"♾ Sandbox":"💰 Budget "+budget;
+  $("budgetBtn").classList.toggle("on",unlimited());
+  var ib=$("infiniteBtn");
+  if(ib){ib.textContent=infiniteMoney?"♾️ Infinite money: ON":"♾️ Infinite money";
+    ib.classList.toggle("on",infiniteMoney);
+    ib.setAttribute("aria-pressed",infiniteMoney?"true":"false");}
+  var ni=$("netInfinite"); if(ni)ni.checked=infiniteMoney;
 }
 var uiHidden=false;
 function toggleHide(){
@@ -3065,9 +3117,9 @@ function resize(){
   positionHint();
 }
 function positionHint(){
-  var tb=$("topbar");
-  $("hint").style.top=(tb.offsetHeight+4)+"px";
-  $("possessInfo").style.top=(tb.offsetHeight+$("hint").offsetHeight+12)+"px";
+  var top=$("modeTabs").offsetHeight+$("topbar").offsetHeight;
+  $("hint").style.top=(top+4)+"px";
+  $("possessInfo").style.top=(top+$("hint").offsetHeight+12)+"px";
 }
 window.addEventListener("resize",resize);
 function loop(){
@@ -3146,10 +3198,17 @@ function netStatus(t){
         (NET.phase==="placing"?(NET.readyMe?" • ✅ ready":"")+(NET.readyPeer?" • opponent ✅":""):"");}
   }
 }
+function syncModeTabs(){
+  var multi=!!NET.mode||$("netModal").classList.contains("show");
+  $("modeMultiBtn").classList.toggle("on",multi);
+  $("modeSoloBtn").classList.toggle("on",!multi);
+  $("modeMultiBtn").setAttribute("aria-selected",multi?"true":"false");
+  $("modeSoloBtn").setAttribute("aria-selected",multi?"false":"true");
+}
 function netUI(){
   var inRoom=!!NET.mode;
-  $("netBtn").textContent=inRoom?"🌐 Multiplayer • "+NET.code:"🌐 Multiplayer";
-  $("netBtn").classList.toggle("on",inRoom);
+  $("modeMultiBtn").textContent=inRoom?"🌐 Room "+NET.code:"🌐 Multiplayer";
+  syncModeTabs();
   $("roomCodeWrap").style.display=inRoom?"":"none";
   $("roomCode").textContent=NET.code||"------";
   $("netJoinRow").style.display=inRoom?"none":"";
@@ -3163,6 +3222,8 @@ function netUI(){
     $("netMapSel").disabled=NET.mode!=="host";
     $("netBudgetSel").disabled=NET.mode!=="host";
     $("netReveal").disabled=NET.mode!=="host";
+    $("netInfinite").disabled=NET.mode!=="host";
+    $("netInfinite").checked=infiniteMoney;
     $("netMapSel").value=String(currentMap);
     if([1000,2000,3000,5000,8000].indexOf(budget)>=0)$("netBudgetSel").value=String(budget);
     $("netReveal").checked=NET.reveal;
@@ -3174,7 +3235,7 @@ function netUI(){
     $("startBtn").textContent="⚔️ START BATTLE";
   }
   netStatus(NET.statusText||(inRoom?"":"Not connected — single player."));
-  refreshCounts();
+  updateBudgetBtn(); refreshCounts();
 }
 function netSend(obj,qos){
   obj.from=NET.myId; obj.mid=NET.myId+":"+(++NET.seq);
@@ -3244,7 +3305,7 @@ function netEnterRoom(mode,code){
   NET.guestInput=null; NET.welcomed=false; NET.wrongSideHinted=false; NET.lastSnapSeq=-1;
   NET.peerId=null; NET.joinAt=performance.now(); NET.joinWarned=false;
   releasePossess(); clearArmies();
-  sandbox=false; if(mode==="host")budget=3000;
+  sandbox=false; if(mode==="host")budget=3000; else infiniteMoney=false;
   currentPreset=-1; $("presetSel").value="-1";
   placeTeam=NET.myTeam; syncTeamButtons(); updateBudgetBtn();
   toPlacement();
@@ -3276,6 +3337,7 @@ function netLeaveRoom(silent){
   NET.clients.forEach(function(c){try{c.end(true);}catch(e){}});
   NET.clients=[]; NET.connectedBrokers=0;
   var wasOnline=!!NET.mode;
+  if(NET.mode==="guest")infiniteMoney=false;
   NET.mode=null; NET.code=null; NET.myTeam=null; NET.peerConnected=false; NET.peerId=null;
   NET.readyMe=false; NET.readyPeer=false; NET.peerArmy=null;
   NET.rematchMe=false; NET.rematchPeer=false; NET.guestInput=null; NET.phase="placing";
@@ -3328,7 +3390,7 @@ function netPlacementChanged(){
 }
 function netBroadcastSettings(){
   if(NET.mode!=="host")return;
-  netSend({t:"settings",map:currentMap,budget:budget,reveal:NET.reveal,
+  netSend({t:"settings",map:currentMap,budget:budget,reveal:NET.reveal,infinite:infiniteMoney,
            ready:NET.readyMe,phase:NET.phase});
   netUI();
 }
@@ -3336,7 +3398,10 @@ function netApplySettings(msg){
   if(typeof msg.map==="number"&&MAPS[msg.map]&&msg.map!==currentMap){
     setMap(msg.map); $("mapSel").value=String(msg.map);
   }
-  if(typeof msg.budget==="number"){budget=msg.budget;sandbox=false;updateBudgetBtn();}
+  if(typeof msg.budget==="number"){budget=msg.budget;sandbox=false;}
+  var infChanged=typeof msg.infinite==="boolean"&&msg.infinite!==infiniteMoney;
+  if(typeof msg.infinite==="boolean")infiniteMoney=msg.infinite;
+  updateBudgetBtn();
   if(typeof msg.reveal==="boolean"&&msg.reveal!==NET.reveal){
     NET.reveal=msg.reveal;
     if(NET.reveal){netPlacementChanged();
@@ -3344,7 +3409,9 @@ function netApplySettings(msg){
     else{netRemoveEnemyPreview();
       setHint("🤫 Secret armies — your opponent can't see your build until the battle starts.");}
   }
-  netUI(); refreshUnitCards();
+  netUI(); refreshUnitCards(); refreshCounts();
+  if(infChanged)setHint(infiniteMoney?"♾️ The host turned INFINITE MONEY ON for both players — no budget limit!":
+    "💰 The host turned infinite money OFF — budget is "+budget+" per side.");
 }
 function netReadyPressed(){
   if(!NET.mode||NET.phase!=="placing")return;
@@ -3374,13 +3441,13 @@ function netCheckStart(){
     netStatus("⚠️ One army looks invalid — both players un-ready and try again.");
     NET.readyMe=false;NET.readyPeer=false;netSend({t:"unready"});netUI();return;
   }
-  if(blue.cost>budget||red.cost>budget){
+  if(!infiniteMoney&&(blue.cost>budget||red.cost>budget)){
     netStatus("⚠️ An army is over the "+budget+" budget — trim it and ready up again.");
     NET.readyMe=false;NET.readyPeer=false;netSend({t:"unready"});netUI();return;
   }
   NET.phase="starting"; NET.battleSeq++;
   netSend({t:"start",blue:blue.army,red:red.army,map:currentMap,budget:budget,
-           reveal:NET.reveal,seq:NET.battleSeq});
+           reveal:NET.reveal,infinite:infiniteMoney,seq:NET.battleSeq});
   netBuildArmies(blue.army,red.army);
   netCountdownThenStart(NET.battleSeq);
 }
@@ -3601,7 +3668,7 @@ function netHandle(msg){
   switch(msg.t){
     case "hello":
       if(NET.mode==="host"){
-        netSend({t:"welcome",map:currentMap,budget:budget,reveal:NET.reveal,
+        netSend({t:"welcome",map:currentMap,budget:budget,reveal:NET.reveal,infinite:infiniteMoney,
                  ready:NET.readyMe,phase:NET.phase});
         if(NET.readyMe)netSend({t:"ready",army:netSerializeArmy("blue")});
         if(NET.reveal)netPlacementChanged();
@@ -3660,7 +3727,9 @@ function netHandle(msg){
         NET.battleSeq=msg.seq||NET.battleSeq+1;
         if(typeof msg.map==="number"&&msg.map!==currentMap){
           setMap(msg.map);$("mapSel").value=String(msg.map);}
-        if(typeof msg.budget==="number"){budget=msg.budget;sandbox=false;updateBudgetBtn();}
+        if(typeof msg.budget==="number"){budget=msg.budget;sandbox=false;}
+        if(typeof msg.infinite==="boolean")infiniteMoney=msg.infinite;
+        updateBudgetBtn();
         NET.reveal=!!msg.reveal; NET.readyMe=true; NET.readyPeer=true;
         var b=netValidateArmy(msg.blue,"blue"),r=netValidateArmy(msg.red,"red");
         if(b&&r){netBuildArmies(b.army,r.army);netCountdownThenStart(NET.battleSeq);}
@@ -3777,17 +3846,21 @@ function netBuildUI(){
   var ms=$("netMapSel");
   MAPS.forEach(function(m,i){var o=document.createElement("option");
     o.value=i;o.textContent=m.name;ms.appendChild(o);});
-  $("netBtn").addEventListener("click",function(){
+  $("modeMultiBtn").addEventListener("click",function(){
     audio(); $("netModal").classList.add("show"); netUI();
   });
-  $("netCloseBtn").addEventListener("click",function(){
-    $("netModal").classList.remove("show");
-  });
-  $("tabSolo").addEventListener("click",function(){
-    $("netModal").classList.remove("show");
+  $("modeSoloBtn").addEventListener("click",function(){
+    if(NET.mode){
+      audio(); $("netModal").classList.add("show"); netUI();
+      setHint("🌐 You're in room "+NET.code+" — tap 🚪 Leave room in there to go back to Campaign / Sandbox.");
+      return;
+    }
+    $("netModal").classList.remove("show"); syncModeTabs();
     setHint("🎮 Campaign / Sandbox — pick a campaign battle up top, or paint your own armies!");
   });
-  $("tabMulti").addEventListener("click",function(){netUI();});
+  $("netCloseBtn").addEventListener("click",function(){
+    $("netModal").classList.remove("show"); syncModeTabs();
+  });
   $("createRoomBtn").addEventListener("click",netCreateRoom);
   $("joinRoomBtn").addEventListener("click",function(){netJoinRoom($("joinCode").value);});
   $("joinCode").addEventListener("keydown",function(e){
@@ -3809,7 +3882,7 @@ function netBuildUI(){
   });
   $("netBudgetSel").addEventListener("change",function(){
     if(NET.mode!=="host")return;
-    budget=parseInt($("netBudgetSel").value,10); sandbox=false;
+    budget=parseInt($("netBudgetSel").value,10); sandbox=false; infiniteMoney=false;
     updateBudgetBtn(); refreshCounts(); refreshUnitCards(); netBroadcastSettings();
     setHint("💰 Online budget: "+budget+" per side.");
   });
@@ -3821,6 +3894,13 @@ function netBuildUI(){
       setHint("👀 Armies VISIBLE while placing — builds are public!");}
     else{netRemoveEnemyPreview();
       setHint("🤫 Secret armies — builds stay hidden until the battle!");}
+  });
+  $("netInfinite").addEventListener("change",function(){
+    if(NET.mode!=="host")return;
+    infiniteMoney=$("netInfinite").checked; snd(infiniteMoney?"cheer":"pop");
+    updateBudgetBtn(); refreshCounts(); refreshUnitCards(); netBroadcastSettings();
+    setHint(infiniteMoney?"♾️ INFINITE MONEY ON for BOTH players — no budget limit, build anything!":
+      "💰 Infinite money OFF — budget is "+budget+" per side for both players.");
   });
   netUI();
 }
