@@ -41,7 +41,7 @@
   .blueTxt { color:#7db4ff; } .redTxt { color:#ff8f8f; }
   #counts { font-size:17px; letter-spacing:.5px; }
   #hint { position:fixed; top:52px; left:50%; transform:translateX(-50%); z-index:9;
-    background:rgba(20,28,44,.65); color:#fff; padding:6px 14px; border-radius:999px;
+    background:rgba(20,28,44,.65); color:#fff; padding:6px 14px; border-radius:18px;
     font-size:13px; font-weight:700; pointer-events:none; text-align:center; max-width:94vw; }
   #panel { position:fixed; left:0; right:0; bottom:0; z-index:11;
     background:rgba(16,24,40,.88); border-top:3px solid rgba(255,255,255,.25);
@@ -198,7 +198,7 @@
   <button class="modeTab on" id="modeSoloBtn" role="tab" aria-selected="true">🎮 Campaign / Sandbox</button>
   <button class="modeTab" id="modeMultiBtn" role="tab" aria-selected="false">🌐 Multiplayer</button>
 </nav>
-<div id="verStamp">v17 · god powers · SUPER graphics · combo combat</div>
+<div id="verStamp">v18 · AI fighters use ⭐ specials on their own</div>
 
 <div class="bar" id="topbar">
   <span class="chip" id="counts"><span class="blueTxt">🔵 0</span> vs <span class="redTxt">0 🔴</span></span>
@@ -1443,6 +1443,13 @@ function spawnUnit(defName,team,x,z,summoned){
     wobSeed:Math.random()*100 };
   u.flyCruise=u.flyHover;
   u.netId=null; u.specialCd=0; u.pendingSlam=null;
+  /* AI special brain: staggered first use so a whole army doesn't alpha-
+     strike on frame one; the possessed player ignores this timer and can
+     fire the moment specialCd itself is ready */
+  u.aiSpecialT=rand(0.9,2.8); u.aiSpecialCheckT=rand(0.05,0.5);
+  u.aiSpecialReadyT=0; u.aiSpecialWindT=0; u.aiSpecialAim=null;
+  u.aiSpecialYaw=yaw; u.aiSpecialKind=null; u.aiSpecialFxT=0;
+  u.aiSpecialCount=0; u.lastAiSpecial=null;
   if(typeof NET!=="undefined"&&NET&&NET.mode==="host"&&summoned&&gameState==="battle")
     u.netId=NET.nextNetId++;
   initRig(u);
@@ -1477,6 +1484,9 @@ function resetUnitToHome(u){
   u.blockAge=9; u.wasBlocking=false; u.dodgeT=0; u.dodgeCdT=0;
   u.giantT=0; u.giantMul=1; u.comboStep=0; u.heavySwing=false; u.takeoffAssist=false;
   u.specialCd=0; u.pendingSlam=null;
+  u.aiSpecialT=rand(0.9,2.8); u.aiSpecialCheckT=rand(0.05,0.5);
+  u.aiSpecialReadyT=0; u.aiSpecialWindT=0; u.aiSpecialAim=null;
+  u.aiSpecialKind=null; u.aiSpecialFxT=0;
   u.root.scale.setScalar(u.def.scale);
   resetRig(u);
 }
@@ -2028,7 +2038,8 @@ function doSpecial(u,yaw,aim){
   var dmg=def.dmg;
   rigImpulse(u,3.2,0,0.7);
   if(typeof NET!=="undefined"&&NET&&NET.mode==="host")
-    netSend({t:"fx",kind:sp.kind,x:netR2(p.x),z:netR2(p.z),yaw:netR2(u.yaw),team:u.team},0);
+    netSend({t:"fx",kind:sp.kind,x:netR2(p.x),z:netR2(p.z),yaw:netR2(u.yaw),team:u.team,
+      tx:aimPoint?netR2(aimPoint.x):null,tz:aimPoint?netR2(aimPoint.z):null},0);
   switch(sp.kind){
     case "slam": case "heavy": {
       var r=sp.kind==="slam"?3.4+def.scale*1.6:2.6+def.scale;
@@ -2263,6 +2274,222 @@ function playerSpecial(){
   if(doSpecial(possessed,possessed.yaw,aim))setHint(sp.icon+" "+sp.name+"!");
 }
 
+/* ================= AI SPECIALS =================
+   Fighters fire their ⭐ special on their own — specials are NOT a
+   possess-only toy. Each AI unit checks on a staggered timer once its
+   cooldown is ready and only commits when the move makes sense: AoE
+   wants a cluster (or at least a target in the blast), heals want hurt
+   allies nearby, dashes/dives/charges want the right distance band,
+   volleys/lightning/barrages want a target in range. A short glowing
+   wind-up (ring + rising sparks + charge beam, plus a target ring for
+   ranged strikes) telegraphs every cast so you can see it coming.
+   Balance: first use is staggered at battle start, checks are jittered,
+   concurrent wind-ups are capped in huge armies, and after the shared
+   cooldown ends the AI still hesitates a beat — frequent and visible,
+   not a constant spam wall. Runs wherever the sim runs: solo, and on
+   the multiplayer HOST (guest replicas never decide; they get the
+   wind-up + effect fx messages and the snapshot cooldown). A unit a
+   player is possessing (local or guest) is never AI-cast. */
+function specialFxColor(kind,team){
+  switch(kind){
+    case "lightning": return 0x9fd8ff;
+    case "freeze": case "freezenova": return 0xbfe8ff;
+    case "breath": case "bombnova": case "barrage": return 0xff8c2e;
+    case "healpulse": return 0x5be37d;
+    case "buffpulse": case "slam": case "heavy": case "spin": return 0xffd166;
+    case "void": case "soulgrab": case "summon": case "timestop":
+    case "ninja": case "dash": return 0xb48cff;
+    case "poisonnova": case "drainnova": return 0x7be382;
+    case "eyebeams": return 0xff5040;
+    case "shoutwave": case "gravity": return 0xbfe8ff;
+    default: return TEAM_COLOR[team]||0xffd166;
+  }
+}
+function aiSpecialAim(u,focus){
+  if(!focus||focus===u||!focus.alive)return null;
+  var p=unitPos(u),fp=unitPos(focus);
+  var dx=fp.x-p.x,dz=fp.z-p.z,d=Math.hypot(dx,dz)||1;
+  return {x:dx/d,z:dz/d,enemy:focus.team!==u.team?focus:null,
+    point:new THREE.Vector3(fp.x,fp.y+1.25*focus.def.scale,fp.z)};
+}
+function startAiSpecialWindup(u,sp,focus){
+  var p=unitPos(u),aim=aiSpecialAim(u,focus);
+  var yaw=aim?Math.atan2(aim.x,aim.z):u.yaw;
+  u.aiSpecialWindT=(sp.cd>=11||u.def.cost>=1200)?0.55:0.42;
+  u.aiSpecialYaw=yaw; u.aiSpecialAim=aim; u.aiSpecialKind=sp.kind;
+  u.aiSpecialFxT=0; u.yaw=yaw;
+  u.attackT=Math.max(u.attackT,0.9); /* wind-up pose */
+  u.leanVX-=1.7; rigImpulse(u,1.9,0,0.75);
+  if(hasFlag(u.def,"F")&&(u.def.kind==="melee"||u.def.kind==="breath"||u.def.kind==="shout"))
+    u.diveT=Math.max(u.diveT||0,0.8); /* stay down at weapon height while charging */
+  var col=specialFxColor(sp.kind,u.team);
+  spawnRing(p.x,p.z,col,5+u.def.scale*2.2);
+  spawnP(p.x,p.y+1.7*u.def.scale,p.z,16,col,1.5,3.4,0.65,-0.5);
+  spawnP(p.x,p.y+2.3*u.def.scale,p.z,8,0xffd166,0.9,2.6,0.55,-0.5);
+  spawnBeam(new THREE.Vector3(p.x,p.y+0.25,p.z),
+    new THREE.Vector3(p.x,p.y+4.4*u.def.scale,p.z),col,0.07);
+  var targeted=aim&&(sp.kind==="lightning"||sp.kind==="barrage"||
+    sp.kind==="void"||sp.kind==="eyebeams"||sp.kind==="soulgrab");
+  if(targeted)spawnRing(aim.point.x,aim.point.z,col,6.5);
+  if(typeof NET!=="undefined"&&NET&&NET.mode==="host")
+    netSend({t:"fx",kind:"specialWindup",spKind:sp.kind,
+      x:netR2(p.x),z:netR2(p.z),yaw:netR2(yaw),team:u.team,
+      tx:targeted?netR2(aim.point.x):null,tz:targeted?netR2(aim.point.z):null},0);
+  return true;
+}
+function cancelAiSpecial(u,delay){
+  if((u.aiSpecialWindT||0)>0){
+    u.aiSpecialWindT=0; u.aiSpecialAim=null; u.aiSpecialKind=null;
+    u.aiSpecialT=Math.max(u.aiSpecialT||0,delay==null?0.7:delay);
+  }
+}
+function updateAiSpecialWindup(u,dt){
+  if((u.aiSpecialWindT||0)<=0)return false;
+  u.yaw=lerpAngle(u.yaw,u.aiSpecialYaw,dt*14);
+  u.attackT=Math.max(u.attackT,0.72);
+  if(hasFlag(u.def,"F")&&(u.def.kind==="melee"||u.def.kind==="breath"||u.def.kind==="shout"))
+    u.diveT=Math.max(u.diveT||0,0.55);
+  u.aiSpecialFxT-=dt;
+  if(u.aiSpecialFxT<=0){ /* sparks keep rising while he charges */
+    u.aiSpecialFxT=0.09;
+    var p=unitPos(u),col=specialFxColor(u.aiSpecialKind,u.team);
+    spawnP(p.x,p.y+1.5*u.def.scale,p.z,3,col,0.85,3.0,0.5,-0.5);
+  }
+  u.aiSpecialWindT-=dt;
+  if(u.aiSpecialWindT>0)return true;
+  u.aiSpecialWindT=0;
+  var aim=u.aiSpecialAim; u.aiSpecialAim=null;
+  /* track the focus through the wind-up so a moving target still gets hit */
+  if(aim&&aim.enemy&&aim.enemy.alive){
+    aim=aiSpecialAim(u,aim.enemy);
+    if(aim)u.aiSpecialYaw=Math.atan2(aim.x,aim.z);
+  }
+  var sp=specialFor(u.def);
+  if(doSpecial(u,u.aiSpecialYaw,aim)){
+    u.aiSpecialCount=(u.aiSpecialCount||0)+1;
+    u.lastAiSpecial={kind:sp.kind,name:sp.name,at:Math.round(battleTime*10)/10};
+    u.aiSpecialT=rand(0.45,1.25); /* hesitate a beat past the cooldown */
+    u.aiSpecialReadyT=0;
+  } else u.aiSpecialT=rand(0.5,1.0);
+  u.aiSpecialKind=null;
+  return true;
+}
+function maybeAiSpecial(u,dt){
+  if(gameState!=="battle"||paused||!u.alive)return false;
+  if((u.specialCd||0)>0){u.aiSpecialReadyT=0;return false;}
+  if((u.aiSpecialWindT||0)>0||u.pendingSlam||u.downT>0||u.freezeT>0)return false;
+  if(battleTime<0.65)return false;
+  if((u.aiSpecialT||0)>0){u.aiSpecialT-=dt;return false;}
+  u.aiSpecialCheckT=(u.aiSpecialCheckT||0)-dt;
+  if(u.aiSpecialCheckT>0)return false;
+  var interval=units.length>300?rand(1.1,1.9):units.length>140?rand(0.65,1.1):
+    units.length>70?rand(0.45,0.8):rand(0.28,0.55);
+  u.aiSpecialCheckT=interval;
+  /* cap simultaneous wind-ups so mega-battles read as waves of specials,
+     not one giant simultaneous explosion */
+  var windups=0;
+  for(var w=0;w<units.length;w++)if((units[w].aiSpecialWindT||0)>0)windups++;
+  if(windups>=Math.max(3,Math.min(10,Math.round(units.length/18)))){
+    u.aiSpecialCheckT=rand(0.3,0.7); return false;
+  }
+  u.aiSpecialReadyT=(u.aiSpecialReadyT||0)+interval;
+  var patient=u.aiSpecialReadyT>5.5; /* ready a while: relax the gates */
+  var sp=specialFor(u.def),p=unitPos(u);
+  var nearest=null,nearestD=1e9;
+  var eNear7=0,eNear9=0,eNear11=0,eNear14=0,eNear22=0;
+  var alliesNear12=0,unbuffed=0,hurtAllies=0,worstAlly=null,worstFrac=1;
+  for(var i=0;i<units.length;i++){var o=units[i];
+    if(!o.alive)continue;
+    var d=dist2d(p,unitPos(o));
+    if(o.team!==u.team){
+      if(d<nearestD){nearestD=d;nearest=o;}
+      if(d<7)eNear7++; if(d<9)eNear9++; if(d<11)eNear11++;
+      if(d<14)eNear14++; if(d<22)eNear22++;
+    } else if(d<12){
+      alliesNear12++;
+      if(o.buffT<=0)unbuffed++;
+      if(d<11){
+        var frac=o.hp/o.maxhp;
+        if(frac<0.82)hurtAllies++;
+        if(frac<worstFrac){worstFrac=frac;worstAlly=o;}
+      }
+    }
+  }
+  var cluster=0;
+  if(nearest){var np=unitPos(nearest);
+    for(var c=0;c<units.length;c++){var ce=units[c];
+      if(ce.alive&&ce.team!==u.team&&dist2d(np,unitPos(ce))<5.5)cluster++;}}
+  var fire=false,focus=nearest;
+  switch(sp.kind){
+    case "healpulse":
+      fire=!!worstAlly&&(worstFrac<0.68||hurtAllies>=2||(patient&&worstFrac<0.86));
+      focus=worstAlly; break;
+    case "buffpulse":
+      fire=(alliesNear12>=2&&unbuffed>=2&&(nearestD<26||patient))||
+        (patient&&unbuffed>=1&&nearestD<20);
+      break;
+    case "summon":
+      fire=nearestD<28&&units.length<225; break;
+    case "timestop":
+      fire=eNear22>=3||eNear14>=2||(patient&&eNear22>=1); break;
+    case "freezenova":
+      fire=eNear9>=2||nearestD<6||(patient&&nearestD<9); break;
+    case "nova": case "drainnova": case "poisonnova":
+      fire=eNear7>=2||nearestD<4.8||(patient&&nearestD<6.5)||
+        (sp.kind==="drainnova"&&u.hp<u.maxhp*0.85&&nearestD<6.5); break;
+    case "shoutwave": case "gravity": {
+      var sr=sp.kind==="gravity"?10:8.5;
+      fire=(sr>9?eNear11:eNear9)>=2||nearestD<5.5||(patient&&nearestD<sr);
+      break; }
+    case "slam":
+      fire=nearestD<3.4+u.def.scale*1.6+0.7; break;
+    case "heavy":
+      fire=nearestD<4.1; break;
+    case "spin":
+      fire=nearestD<u.def.range+2.1; break;
+    case "charge":
+      fire=(nearestD>=4.2&&nearestD<=12.5)||(patient&&nearestD>=3&&nearestD<=16);
+      break;
+    case "dash":
+      fire=(nearestD>=4.3&&nearestD<=9.8)||(patient&&nearestD>=3.2&&nearestD<=12);
+      break;
+    case "ninja":
+      fire=nearestD>=4.5&&nearestD<=15; break;
+    case "dive":
+      fire=(u.knockDownT||0)<=0&&
+        ((nearestD>=5&&nearestD<=13.5)||(patient&&nearestD>=3.5&&nearestD<=16));
+      break;
+    case "breath":
+      fire=nearestD<=11.5; break;
+    case "lightning":
+      fire=nearestD<=21||(cluster>=2&&nearestD<=26)||(patient&&nearestD<=26);
+      break;
+    case "void":
+      fire=nearestD<=12.5&&(cluster>=2||nearestD<=10||patient); break;
+    case "soulgrab":
+      fire=eNear11>=2||(nearestD>=4.5&&nearestD<=11.5); break;
+    case "freeze":
+      fire=nearestD>=2.5&&nearestD<=19; break;
+    case "volley": {
+      var vr=clamp(u.def.range+5,15,26);
+      fire=nearestD>=3&&nearestD<=vr; break; }
+    case "aimed":
+      fire=nearestD<=25; break;
+    case "eyebeams":
+      fire=nearestD<=20.5; break;
+    case "barrage":
+      fire=nearestD>=7.5&&nearestD<=34&&
+        (cluster>=2||(nearest&&nearest.def.scale>=1.35)||patient);
+      break;
+    case "bombnova":
+      fire=u.hp>u.maxhp*0.32&&(eNear7>=2||nearestD<4.2); break;
+    default:
+      fire=nearestD<4; break;
+  }
+  if(!fire)return false;
+  return startAiSpecialWindup(u,sp,focus);
+}
+
 /* ================= AI + WOBBLE PHYSICS ================= */
 function acquireTarget(u){
   var p=unitPos(u),best=null,bd=1e9;
@@ -2308,6 +2535,7 @@ function updateUnit(u,dt){
   var moveX=0,moveZ=0,wantMove=0;
   var playerControlled=false,ctrlFly=0,sprinting=false,ctrlPitch=0.3;
   var frozen=u.freezeT>0;
+  if((u.aiSpecialWindT||0)>0&&(frozen||u.downT>0))cancelAiSpecial(u,0.8);
   u.specialCd=Math.max(0,(u.specialCd||0)-dt);
   u.dodgeT=Math.max(0,(u.dodgeT||0)-dt);
   u.dodgeCdT=Math.max(0,(u.dodgeCdT||0)-dt);
@@ -2326,6 +2554,7 @@ function updateUnit(u,dt){
         shake=Math.min(1,shake+0.35); rigImpulse(u,3.5,0,0.3);}}
     if(hasFlag(def,"U")){u.summonT-=dt; if(u.summonT<=0){u.summonT=rand(6,9);summonMinion(u);}}
     if(u===possessed){
+      cancelAiSpecial(u,0.4); /* your fighter, your button — AI never casts for you */
       playerControlled=true; sprinting=playerSprinting&&!playerBlocking;
       var mv=playerMoveVector();
       moveX=mv.x; moveZ=mv.z; wantMove=mv.amt;
@@ -2344,6 +2573,7 @@ function updateUnit(u,dt){
               u.netId!=null&&u.netId===NET.guestInput.id&&
               performance.now()-NET.guestInput.at<1200){
       /* guest player is possessing this fighter — drive him from their inputs */
+      cancelAiSpecial(u,0.4);
       var gi=NET.guestInput;
       playerControlled=true; sprinting=!!gi.sprint&&!gi.block;
       ctrlFly=clamp(gi.fly||0,-1,1);
@@ -2353,6 +2583,9 @@ function updateUnit(u,dt){
       u.yaw=lerpAngle(u.yaw,gi.yaw,dt*16);
       u.blocking=!!gi.block;
     } else if(!frozen&&u.downT<=0){
+      if((u.aiSpecialWindT||0)>0){
+        updateAiSpecialWindup(u,dt); /* charging a special: hold + face focus */
+      } else {
       u.retargetT-=dt;
       if(u.retargetT<=0||!u.target||!u.target.alive){u.retargetT=rand(0.22,0.42);acquireTarget(u);}
       var t=u.target;
@@ -2389,6 +2622,8 @@ function updateUnit(u,dt){
         } else if(u.cooldown<=0){
           doAttack(u,t);
         }
+      }
+      maybeAiSpecial(u,dt); /* ⭐ AI fighters cast their own specials */
       }
     }
   }
@@ -2942,6 +3177,13 @@ function startBattle(force){
   }
   audio();
   applyPerfMode();
+  /* stagger AI specials: first casts spread over the opening seconds
+     (wider in huge armies) instead of everyone firing at once */
+  units.forEach(function(u){
+    u.aiSpecialT=rand(0.55,2.4)+Math.min(2.2,units.length*0.018);
+    u.aiSpecialCheckT=rand(0.05,0.5); u.aiSpecialReadyT=0;
+    u.aiSpecialWindT=0; u.aiSpecialAim=null; u.aiSpecialKind=null;
+  });
   gameState="battle"; battleTime=0; paused=false; $("pauseBtn").textContent="⏸ Pause";
   godCd={}; godArmed=null; godPending=[]; koScore=0; koStreak=0; updateGodBar();
   $("panel").classList.add("hidden"); $("battleHud").classList.add("show");
@@ -2950,8 +3192,8 @@ function startBattle(force){
   if(typeof ghostRing!=="undefined"&&ghostRing){ghostRing.visible=false;ghostDisc.visible=false;}
   if(typeof NET!=="undefined"&&NET&&NET.mode)NET.phase="battle";
   setHint(typeof NET!=="undefined"&&NET&&NET.mode?
-    "⚔️ FIGHT! Tap one of YOUR fighters to possess and play as him!":
-    "⚔️ FIGHT! Tap any fighter to possess and play as him!");
+    "⚔️ FIGHT! ⭐ specials fire on their own — glow = incoming! Tap YOUR fighter to possess him!":
+    "⚔️ FIGHT! ⭐ specials fire on their own — glow = incoming! Tap a fighter to possess him!");
   snd("cheer");
   refreshCounts();
 }
@@ -3292,6 +3534,7 @@ function possess(u){
     setHint("🚫 That's the enemy's fighter! Possess one of YOUR "+(NET.myTeam==="blue"?"🔵 blue":"🔴 red")+" fighters.");return;}
   if(possessed)possessed.ring.visible=false;
   possessed=u; possYaw=u.yaw; possPitch=0.34;
+  cancelAiSpecial(u,0.4);
   u.pvx=u.velX||0; u.pvz=u.velZ||0; u.flyVy=0;
   u.takeoffAssist=isTrueFlyer(u.def)&&u.y<(u.flyCruise||0)-0.3;
   koStreak=0; comboStep=0; comboWindowT=0;
@@ -3901,8 +4144,10 @@ function showSelInfo(){
   if(hasFlag(d,"W"))tags.push("spin attack"); if(hasFlag(d,"L"))tags.push("lightning");
   if(hasFlag(d,"D"))tags.push("dodgy"); if(hasFlag(d,"T"))tags.push("pulls enemies");
   if(hasFlag(d,"M"))tags.push("multi-shot"); if(hasFlag(d,"V"))tags.push("drains HP");
+  var dsp=specialFor(d);
   $("selInfo").textContent=d.name+" • 💰"+d.cost+" • ❤️"+d.hp+" • ⚔️"+d.dmg+
     (d.kind==="proj"?" • range "+d.range:"")+(tags.length?" • "+tags.join(", "):"")+
+    " • ⭐ "+dsp.icon+" "+dsp.name+" (fires on its own in battle; yours when possessed)"+
     " — drag your finger on the 🔵/🔴 side to paint them (tap = ×"+placeQty+")";
 }
 function buildUI(){
@@ -4839,16 +5084,28 @@ function netHandle(msg){
         koScore++; koStreak++;
         spawnPopup("💀 KO!"+(koStreak>1?"  x"+koStreak+" STREAK":""),"#ffd166");
         slowBeatT=Math.max(slowBeatT,0.3); snd("ko"); updatePossessInfo();
+      } else if(NET.mode==="guest"&&msg.kind==="specialWindup"){
+        /* AI special telegraph from the host: same glow the host sees */
+        var wCol=specialFxColor(msg.spKind,msg.team);
+        spawnRing(msg.x,msg.z,wCol,7);
+        spawnP(msg.x,1.8,msg.z,16,wCol,1.5,3.4,0.65,-0.5);
+        spawnBeam(new THREE.Vector3(msg.x,0.25,msg.z),
+          new THREE.Vector3(msg.x,4.4,msg.z),wCol,0.07);
+        if(typeof msg.tx==="number")spawnRing(msg.tx,msg.tz,wCol,6.5);
       } else if(NET.mode==="guest"){
-        var fxCol=msg.kind==="healpulse"?0x5be37d:msg.kind==="lightning"?0x9fd8ff:
-          (msg.kind==="soulgrab"||msg.kind==="void"||msg.kind==="timestop")?0xb48cff:0xffd166;
-        spawnRing(msg.x,msg.z,fxCol,8);
-        spawnP(msg.x,2,msg.z,22,fxCol,3.6,4.4,0.8,4);
+        var fxCol=specialFxColor(msg.kind,msg.team);
+        var fxX=typeof msg.tx==="number"?msg.tx:msg.x;
+        var fxZ=typeof msg.tz==="number"?msg.tz:msg.z;
+        var atTarget=msg.kind==="lightning"||msg.kind==="barrage"||
+          msg.kind==="void"||msg.kind==="soulgrab";
+        spawnRing(atTarget?fxX:msg.x,atTarget?fxZ:msg.z,fxCol,8);
+        spawnP(atTarget?fxX:msg.x,2,atTarget?fxZ:msg.z,22,fxCol,3.6,4.4,0.8,4);
         if(msg.kind==="lightning")
-          spawnBeam(new THREE.Vector3(msg.x,26,msg.z),new THREE.Vector3(msg.x,0.5,msg.z),0x9fd8ff,0.3);
+          spawnBeam(new THREE.Vector3(fxX,26,fxZ),new THREE.Vector3(fxX,0.5,fxZ),0x9fd8ff,0.3);
         if(msg.kind==="eyebeams"&&typeof msg.yaw==="number")
           spawnBeam(new THREE.Vector3(msg.x,2.8,msg.z),
-            new THREE.Vector3(msg.x+Math.sin(msg.yaw)*19,1.2,msg.z+Math.cos(msg.yaw)*19),0xff5040,0.16);
+            new THREE.Vector3(typeof msg.tx==="number"?msg.tx:msg.x+Math.sin(msg.yaw)*19,1.2,
+              typeof msg.tz==="number"?msg.tz:msg.z+Math.cos(msg.yaw)*19),0xff5040,0.16);
         snd(msg.kind==="healpulse"?"heal":msg.kind==="lightning"?"zap":"boom");
       }
       break;
@@ -5070,6 +5327,18 @@ function netSelfTest(){
       " zeus="+specialFor(UNIT_DEFS["Zeus"]).name+
       " dragon="+specialFor(UNIT_DEFS["Dragon"]).name+
       " ninja="+specialFor(UNIT_DEFS["Ninja"]).name);
+    /* AI casts specials on its own (host-side): Zeus sees a red in range,
+       telegraphs a wind-up, then the lightning actually fires */
+    var zeus=spawnUnit("Zeus","blue",-10,6);
+    spawnUnit("Samurai","red",2,6); spawnUnit("Samurai","red",4,4);
+    zeus.specialCd=0; zeus.aiSpecialT=0; zeus.aiSpecialCheckT=0;
+    var aiWind=maybeAiSpecial(zeus,0.5);
+    var aiWindT=zeus.aiSpecialWindT;
+    updateAiSpecialWindup(zeus,1);
+    log.push("AI special zeus windup="+aiWind+" windT="+aiWindT.toFixed(2)+
+      " firedCount="+zeus.aiSpecialCount+" last="+(zeus.lastAiSpecial||{}).name+
+      " cd="+zeus.specialCd.toFixed(1)+
+      " windupFx="+NET.outbox.some(function(m){return m.t==="fx"&&m.kind==="specialWindup";}));
     /* rematch both-press */
     gameState="ended"; NET.phase="ended";
     netRematchPressed();
@@ -5102,6 +5371,10 @@ $("presetSel").value="0";
 camYaw=0; camPitch=0.66;
 window.BS={units:units,defs:UNIT_DEFS,start:startBattle,possessRandom:possessRandom,
   possess:possess,release:releasePossess,attack:playerAttack,special:playerSpecial,
+  aiSpecials:function(){return units.map(function(u){return{name:u.def.name,team:u.team,
+    count:u.aiSpecialCount||0,last:u.lastAiSpecial||null,
+    cd:+(u.specialCd||0).toFixed(2),wind:+(u.aiSpecialWindT||0).toFixed(2),
+    alive:u.alive};});},
   setAim:function(yaw,pitch){possYaw=yaw;possPitch=pitch;},
   aim:function(){return{valid:aimState.valid,
     enemy:aimState.enemy?aimState.enemy.def.name:null,
