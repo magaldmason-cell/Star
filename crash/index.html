@@ -2604,7 +2604,7 @@ var P={pos:new THREE.Vector3(0,0,-70),vel:new THREE.Vector3(),yaw:0,pitch:0,roll
  lastSlope:0,prevGround:0,shake:0,airTime:0,upsideDown:false,
  drive:newDriveState(),suspY:0,suspVel:0,pitchDyn:0,rollDyn:0,
  surfGrip:1,surfDrag:1,surfName:"",groundVel:0,launchCd:0,wheelTravel:[0,0,0,0],
- landT:0,driftT:0,spinT:0,pitBuild:0,lastCarHitAt:0};
+ landT:0,driftT:0,contactAx:0,contactAz:0,pushLoad:0,lastCarHitAt:0};
 function setPlayerCar(spec,color){
  if(playerCar)scene.remove(playerCar.group);
  playerSpec=spec;playerColor=color;
@@ -2632,7 +2632,7 @@ function teleport(x,z,yaw){
  P.pos.set(x,groundH(x,z)+0.05,z);P.vel.set(0,0,0);P.vy=0;P.yaw=yaw||0;
  P.pitch=0;P.roll=0;P.yawVel=0;P.pitchVel=0;P.rollVel=0;P.upsideDown=false;P.prevGround=P.pos.y;
  P.grounded=true;P.airTime=0;P.suspY=0;P.suspVel=0;P.pitchDyn=0;P.rollDyn=0;
- P.groundVel=0;P.launchCd=0;P.spinT=0;P.pitBuild=0;
+ P.groundVel=0;P.launchCd=0;P.contactAx=0;P.contactAz=0;P.pushLoad=0;
  var d=P.drive;d.vf=0;d.vr=0;d.yawVel=0;d.steer=0;d.gear=1;d.rpm=0.18;
  d.spin=0;d.axS=0;d.ay=0;d.drifting=false;d.revT=0;d.shiftT=0;
  camSnap=true;syncPlayerMesh(0);
@@ -2645,7 +2645,8 @@ function addParked(specId,x,z,yaw,color){
  car.group.visible=Math.hypot(x,z+70)<300;
  scene.add(car.group);
  parkedCars.push({car:car,x:x,z:z,yaw:yaw,vx:0,vz:0,yawVel:0,
-  moving:false,spinT:0,pitBuild:0,gripMul:1,lastCarHitAt:0});
+  moving:false,steer:0,beta:0,slideT:0,axS:0,contactAx:0,contactAz:0,
+  lastCarHitAt:0});
  return car;
 }
 addParked("sedan",-30,38,0.15,0x1d5fb8);addParked("pickup",30,30,-0.1,0xf2f2ee);
@@ -2679,8 +2680,9 @@ function setTraffic(on){
   var start=route[i%route.length];
   traffic.push({car:car,route:route,idx:(i+1)%route.length,
    pos:new THREE.Vector3(start[0]+rand(-4,4),0,start[1]+rand(-4,4)),
-   yaw:rand(0,6.28),speed:rand(9,15),vx:0,vz:0,yawVel:0,spinT:0,
-   pitBuild:0,gripMul:1,steer:0,curSpeed:0,lastCarHitAt:0});
+   yaw:rand(0,6.28),speed:rand(9,15),vx:0,vz:0,yawVel:0,
+   steer:0,beta:0,slideT:0,axS:0,contactAx:0,contactAz:0,
+   curSpeed:0,lastCarHitAt:0});
  }
 }
 function updateTraffic(dt){
@@ -2689,55 +2691,90 @@ function updateTraffic(dt){
   var dx=target[0]-t.pos.x,dz=target[1]-t.pos.z;
   if(Math.hypot(dx,dz)<18)t.idx=(t.idx+1)%t.route.length;
   var desired=Math.atan2(dx,dz);
-  var diff=((desired-t.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;
-  t.steer=clamp(diff*1.6,-0.55,0.55);
   /* brake for player ahead */
   var toP=P.pos.clone().sub(t.pos);
   var fwd=new THREE.Vector3(Math.sin(t.yaw),0,Math.cos(t.yaw));
   var ahead=toP.dot(fwd),side=Math.abs(toP.x*fwd.z-toP.z*fwd.x);
   var cruise=t.speed;
   if(ahead>0&&ahead<17&&side<3.2)cruise=0;
+  t.contactAx*=Math.exp(-dt*5);t.contactAz*=Math.exp(-dt*5);
   var bs={x:t.pos.x,z:t.pos.z,vx:t.vx,vz:t.vz,yaw:t.yaw,
-   yawVel:t.yawVel,spinT:t.spinT,gripMul:t.gripMul};
+   yawVel:t.yawVel,steer:t.steer,slideT:t.slideT,axS:t.axS,beta:t.beta};
   aiBodyStep(bs,{desiredYaw:desired,targetSpeed:cruise,
-   yawRateMax:1.15,accel:5.5,brake:11,canDrive:true},dt);
+   yawRateMax:1.15,accel:5.5,brake:11,canDrive:true,
+   spec:t.car.spec,skill:0.55},dt);
   t.pos.x=bs.x;t.pos.z=bs.z;t.vx=bs.vx;t.vz=bs.vz;
-  t.yaw=bs.yaw;t.yawVel=bs.yawVel;t.spinT=bs.spinT;t.curSpeed=bs.vf;
-  if(t.spinT<=0&&t.pitBuild>0){
-   t.pitBuild=Math.max(0,t.pitBuild-dt*1.4);
-   if(t.pitBuild===0)t.gripMul=1;
-  }
+  t.yaw=bs.yaw;t.yawVel=bs.yawVel;t.steer=bs.steer;t.slideT=bs.slideT;
+  t.axS=bs.axS;t.beta=bs.beta;t.curSpeed=bs.vf;
   var tb=trafficBody(t);
   bodyObstacleCollide(tb,dt);
   if(tb.apply)tb.apply(tb);
+ });
+ /* traffic cars are solid to each other and to parked cars too —
+    bulldoze one into another and the shove chains through */
+ for(var i=0;i<traffic.length;i++){
+  for(var j=i+1;j<traffic.length;j++){
+   var a=traffic[i],b=traffic[j];
+   if(Math.abs(a.pos.x-b.pos.x)<15&&Math.abs(a.pos.z-b.pos.z)<15)
+    carPair(trafficBody(a),trafficBody(b),dt);
+  }
+  parkedCars.forEach(function(pc){
+   if(Math.abs(pc.x-traffic[i].pos.x)<15&&Math.abs(pc.z-traffic[i].pos.z)<15)
+    carPair(trafficBody(traffic[i]),parkedBody(pc),dt);});
+ }
+ traffic.forEach(function(t){
   t.pos.y=groundH(t.pos.x,t.pos.z);
   t.car.group.position.copy(t.pos);
   t.car.group.rotation.order="YXZ";t.car.group.rotation.y=t.yaw;
+  /* body lean from contact force (suspension load transfer) */
+  var fx=Math.sin(t.yaw),fz=Math.cos(t.yaw);
+  var cFwd=t.contactAx*fx+t.contactAz*fz;
+  var cLat=t.contactAx*fz-t.contactAz*fx;
+  var bg=t.car.bodyGroup;bg.rotation.order="YXZ";
+  bg.rotation.x=-clamp(cFwd*t.car.spec.pitch*1.2,-0.09,0.09);
+  bg.rotation.z=clamp(cLat*t.car.spec.roll*1.2,-0.13,0.13);
+  bg.position.y=-Math.min(0.045,Math.hypot(t.contactAx,t.contactAz)*0.0035);
   t.car.wheels.forEach(function(w){w.spin+=t.curSpeed*dt/t.car.spec.wheelR;
    w.spinG.rotation.x=w.spin;if(w.front)w.steerG.rotation.y=t.steer;});
   updateCarDeform(t.car,dt);
  });
 }
-/* parked cars slide and rotate when shoved, then settle */
+/* parked cars: tire grip + handbrake hold resist, real contact force
+   overcomes it — they roll, slide, scrub and rotate as shoved */
 function updateParked(dt){
  parkedCars.forEach(function(pc){
   if(!pc.moving)return;
-  var sp=Math.hypot(pc.vx,pc.vz);
-  if(sp<0.04&&Math.abs(pc.yawVel)<0.02){
-   pc.vx=0;pc.vz=0;pc.yawVel=0;pc.moving=false;return;
-  }
+  pc.contactAx*=Math.exp(-dt*5);pc.contactAz*=Math.exp(-dt*5);
+  var bs={x:pc.x,z:pc.z,vx:pc.vx,vz:pc.vz,yaw:pc.yaw,
+   yawVel:pc.yawVel,steer:0,slideT:0,axS:pc.axS,beta:pc.beta};
+  aiBodyStep(bs,{desiredYaw:pc.yaw,targetSpeed:0,yawRateMax:0,
+   accel:0,brake:0,canDrive:false,parked:true,
+   spec:pc.car.spec,skill:0},dt);
+  pc.x=bs.x;pc.z=bs.z;pc.vx=bs.vx;pc.vz=bs.vz;pc.yaw=bs.yaw;
+  pc.yawVel=bs.yawVel;pc.axS=bs.axS;pc.beta=bs.beta;pc.vf=bs.vf;
   var b=parkedBody(pc);
-  b.x+=b.vx*dt;b.z+=b.vz*dt;b.yaw+=b.yawVel*dt;
   bodyObstacleCollide(b,dt);
-  /* parked cars also shove each other */
+  /* shoved parked cars shove each other */
   parkedCars.forEach(function(o){
    if(o!==pc&&Math.abs(o.x-b.x)<14&&Math.abs(o.z-b.z)<14)
     carPair(b,parkedBody(o),dt);});
   if(b.apply)b.apply(b);
-  var fr=Math.exp(-dt*2.7);
-  pc.vx*=fr;pc.vz*=fr;pc.yawVel*=Math.exp(-dt*3.1);
+  var sp=Math.hypot(pc.vx,pc.vz);
+  if(sp<0.035&&Math.abs(pc.yawVel)<0.012&&
+     Math.hypot(pc.contactAx,pc.contactAz)<0.4){
+   pc.vx=0;pc.vz=0;pc.yawVel=0;pc.moving=false;
+  }
   pc.car.group.position.set(pc.x,groundH(pc.x,pc.z),pc.z);
   pc.car.group.rotation.order="YXZ";pc.car.group.rotation.y=pc.yaw;
+  var fx=Math.sin(pc.yaw),fz=Math.cos(pc.yaw);
+  var cFwd=pc.contactAx*fx+pc.contactAz*fz;
+  var cLat=pc.contactAx*fz-pc.contactAz*fx;
+  var bg=pc.car.bodyGroup;bg.rotation.order="YXZ";
+  bg.rotation.x=-clamp(cFwd*pc.car.spec.pitch*1.2,-0.09,0.09);
+  bg.rotation.z=clamp(cLat*pc.car.spec.roll*1.2,-0.13,0.13);
+  bg.position.y=-Math.min(0.045,Math.hypot(pc.contactAx,pc.contactAz)*0.0035);
+  pc.car.wheels.forEach(function(w){
+   w.spin+=(pc.vf||0)*dt/pc.car.spec.wheelR;w.spinG.rotation.x=w.spin;});
  });
 }
 
@@ -2773,8 +2810,12 @@ function driveLockAt(spec,speed,muEff){
  if(speed<0){demand*=0.45;alphaAllow*=0.5;} /* reverse stays calm */
  return Math.min(spec.lock,Math.atan(wb*muEff*demand/(v*v))+alphaAllow);
 }
-function tireCurve(x){ /* linear, then saturates past the peak */
- return x/Math.pow(1+Math.pow(Math.abs(x),2.5),0.4);
+function tireCurve(x){ /* linear, peaks, then falls off past peak slip:
+   a tire dragged far sideways makes LESS force, which is why a car
+   pushed past the limit keeps rotating instead of catching itself */
+ var ax=Math.abs(x);
+ return x/Math.pow(1+Math.pow(ax,2.5),0.4)*
+   (1-0.24*sstep(1.7,4.2,ax));
 }
 function stepDrive(s,spec,inp,dt,env){
  env=env||{};
@@ -2839,6 +2880,11 @@ function stepDrive(s,spec,inp,dt,env){
  var tracCap=muEff*spec.launch*(1+clamp(vf,0,25)*0.012);
  var spinTgt=(demand>tracCap&&s.thr>0.55&&vf<gearTop*1.25)?
    clamp((demand-tracCap)/9,0,1):0;
+ /* shoving a heavy car: contact load eats the traction margin, so
+    the driven wheels break loose and scrub even at walking pace */
+ var pushLoad=env.pushLoad||0;
+ if(pushLoad>1.6&&s.thr>0.45&&vf<14)
+  spinTgt=Math.max(spinTgt,clamp((pushLoad-1.6)/5.5,0,0.92)*s.thr);
  s.spin+=(spinTgt-s.spin)*Math.min(1,dt*(spinTgt>s.spin?5:3.2));
  var driveA=Math.min(demand,tracCap*(1.12-0.22*s.spin));
  if(s.brk>0.25)driveA*=0.25; /* brake wins over gas */
@@ -2880,20 +2926,19 @@ function stepDrive(s,spec,inp,dt,env){
  var fxF=clamp((driveA*spec.driveF+Math.abs(brakeA)*0.68)/Math.max(muEff*wFd,0.1),0,0.92);
  var fxR=clamp((driveA*spec.driveR+Math.abs(brakeA)*0.32)/Math.max(muEff*wRd,0.1),0,0.92);
  var capF=muEff*wFd*Math.sqrt(Math.max(0.34,1-fxF*fxF*0.62));
- var spinEnv=env.spin||0;
- var capR=muEff*wRd*Math.sqrt(Math.max(0.34,1-fxR*fxR*0.62))*(1-s.handS*0.72)*(1-spinEnv*0.62);
+ var capR=muEff*wRd*Math.sqrt(Math.max(0.34,1-fxR*fxR*0.62))*(1-s.handS*0.72);
  var stiffF=spec.stiff*(0.6+0.4*wheelH);
  /* rear-biased stiffness = stable understeer gradient; rear-drive
     cars give some of it back so the tail can still step out */
  var Cf=stiffF*wFd*0.96*(1-missF*0.45);
- var Cr=stiffF*wRd*(1.16-0.18*spec.driveR)*(1-missR*0.4)*(1-s.handS*0.42)*(1-spinEnv*0.45);
+ var Cr=stiffF*wRd*(1.16-0.18*spec.driveR)*(1-missR*0.4)*(1-s.handS*0.42);
  s.lockNow=driveLockAt(spec,vf,muEff);
  var steerTgtA=s.steerIn*s.lockNow*(0.4+0.6*steerH);
  s.steer+=(steerTgtA-s.steer)*(1-Math.exp(-spec.resp*dt));
  var steerEff=s.steer+pull;
- var vfEff=(vf<0?-1:1)*Math.max(Math.abs(vf),2.4);
- var alphaF=steerEff-(s.vr+a*s.yawVel)/vfEff;
- var alphaR=-(s.vr-b*s.yawVel)/vfEff;
+ var vfAbs=Math.max(Math.abs(vf),2.4);
+ var alphaF=-(s.vr+a*s.yawVel-vf*steerEff)/vfAbs;
+ var alphaR=-(s.vr-b*s.yawVel)/vfAbs;
  var spdF=sstep(0.4,2.6,Math.abs(vf));
  var FyF=capF*tireCurve(Cf*alphaF/Math.max(capF,0.01))*spdF;
  var FyR=capR*tireCurve(Cr*alphaR/Math.max(capR,0.01))*spdF;
@@ -2910,12 +2955,13 @@ function stepDrive(s,spec,inp,dt,env){
  if(s.spin>0.55&&Math.abs(s.steerIn)>0.25&&spec.driveR>0.7&&vf>2)
   s.yawVel+=Math.sign(s.steerIn)*s.spin*0.3*dt;
  s.beta=Math.atan2(s.vr,Math.max(Math.abs(vf),0.1));
- /* stability assist: yaw beyond the grip limit is damped back, so a
-    drift is catchable instead of an endless spin (handbrake loosens it) */
+ /* mild stability assist only: yaw far beyond what the tires could
+    ever ask for is eased back so a drift stays catchable — but it
+    never cancels rotation another car is physically forcing on you */
  if(Math.abs(vf)>6){
-  var rCap=muEff/Math.abs(vf)*(s.handS>0.4?2.7:1.85)*(1+spinEnv*2.6);
+  var rCap=muEff/Math.abs(vf)*(s.handS>0.4?3.4:2.6);
   if(Math.abs(s.yawVel)>rCap)
-   s.yawVel+=(Math.sign(s.yawVel)*rCap-s.yawVel)*Math.min(1,dt*2.2*(1-spinEnv*0.78));
+   s.yawVel+=(Math.sign(s.yawVel)*rCap-s.yawVel)*Math.min(1,dt*1.15);
   /* counter-steering into a slide actively catches it */
   if(Math.abs(s.beta)>0.22&&s.steerIn!==0&&
      Math.sign(s.steerIn)!==Math.sign(s.yawVel))
@@ -3099,18 +3145,15 @@ function physicsStep(dt){
  stepDrive(d,spec,{gas:inp.gas||0,brake:inp.brake||0,hand:inp.hand||0,
    steer:steerInp,steerRate:inp.sliderActive?2.4:1},dt,
   {grip:P.surfGrip,dragMul:P.surfDrag,slopeA:slopeA,grounded:P.grounded,
-   spin:clamp(P.spinT,0,1),
+   pushLoad:P.pushLoad,
    upsideDown:P.upsideDown,engineH:st.engine/100,steerH:st.steering/100,
    wheelH:st.wheels/100,missF:missingFront,missR:missingRear,pull:pull,
    extraDrag:openParts*0.14+bentDrag*0.4});
  vf=d.vf;vr=d.vr;P.yawVel=d.yawVel;P.steer=d.steer;
- if(P.spinT>0){
-  var counter=(inp.left||inp.right||inp.sliderActive)&&
-   Math.sign(steerInp)!==Math.sign(P.yawVel)&&Math.abs(steerInp)>0.25;
-  P.spinT-=dt*(counter?1.5:0.62)*(speed<9?1.8:1);
-  if(P.spinT<0)P.spinT=0;
- }
- if(P.pitBuild>0)P.pitBuild=Math.max(0,P.pitBuild-dt*0.9);
+ /* contact load decays between touches; while you hold contact it
+    is refreshed every step by the solver (carContactFx) */
+ P.pushLoad*=Math.exp(-dt*6);
+ P.contactAx*=Math.exp(-dt*5);P.contactAz*=Math.exp(-dt*5);
  if(inp.gas&&st.engine<40&&st.engine>4&&d.thr>0.5)
   st.engine=Math.max(4,st.engine-dt*0.7); /* hurt engine cooks itself */
  if(d.drifting){P.driftT+=dt;
@@ -3257,8 +3300,12 @@ function physicsStep(dt){
  P.suspY+=P.suspVel*dt;
  if(P.suspY<-spec.travel*1.3){P.suspY=-spec.travel*1.3;P.suspVel=Math.max(P.suspVel,0);}
  if(P.suspY>spec.travel*0.95){P.suspY=spec.travel*0.95;P.suspVel=Math.min(P.suspVel,0);}
- var pitchDynT=clamp(d.axS*spec.pitch,-0.095,0.075);
- var rollDynT=clamp(-d.ay*spec.roll,-0.15,0.15);
+ var cFwd=P.contactAx*fwd.x+P.contactAz*fwd.z;
+ var cLat=P.contactAx*right.x+P.contactAz*right.z;
+ var pitchDynT=clamp(d.axS*spec.pitch+
+   clamp(cFwd,-13,13)*spec.pitch*1.15,-0.11,0.09);
+ var rollDynT=clamp(-d.ay*spec.roll-
+   clamp(cLat,-13,13)*spec.roll*1.15,-0.17,0.17);
  P.pitchDyn+=(pitchDynT-P.pitchDyn)*Math.min(1,dt*6);
  P.rollDyn+=(rollDynT-P.rollDyn)*Math.min(1,dt*5.5);
  /* impact shudder spring (crash bounce lives here, not in the body) */
@@ -3358,22 +3405,36 @@ function resolveHit(hit,contactY,extraVel,dt){
 }
 
 /*COLLIDE-CORE-START*/
-/* Car-to-car rigid-body contact: oriented boxes, impulse with
-   restitution + friction at the contact point, positional separation
-   split by mass. A shove on a rear quarter torques the victim around
-   its CG — that IS the PIT maneuver; the game layer adds rear-tire
-   breakaway on top. Pure functions of plain bodies {x,z,vx,vz,yaw,
-   yawVel,mass,L,W} so they can be playtested headlessly. */
-function makeBody(x,z,vx,vz,yaw,yawVel,mass,L,W){
+/* Car-to-car contact physics — no scripted outcomes, no "hit this
+   spot and they spin" triggers. Two oriented boxes touch at real
+   contact points; every point applies:
+     · an impact impulse that kills the closing velocity (crumple
+       absorbs it, light taps rebound a little, hard hits don't),
+     · a sustained crush-spring force while the bodies press, so
+       engine power + mass keep transferring for as long as you hold
+       contact — that's how you shove a stopped car across the lot,
+       bulldoze traffic, or lean on a rear quarter until its rear
+       tires are levered past their grip limit,
+     · Coulomb friction along the surface, capped by the normal
+       force, so door-to-door grinding drags and torques both cars.
+   Force is applied AT the contact point, so offset hits torque the
+   car around its CG by exactly r × F. Whether the victim shrugs it
+   off, slides, or spins is decided by its tires (aiBodyStep /
+   stepDrive), its mass, the angle and how hard/long you push.
+   Pure functions of plain bodies {x,z,vx,vz,yaw,yawVel,mass,L,W}
+   so they can be playtested headlessly. */
+function makeBody(x,z,vx,vz,yaw,yawVel,mass,L,W,spec){
  return {x:x,z:z,vx:vx,vz:vz,yaw:yaw,yawVel:yawVel||0,mass:mass,
   invMass:1/mass,L:L,W:W,invI:12/(mass*(L*L+W*W)*0.92),ghost:false,
-  kind:"",car:null,ref:null,y:0,apply:null};
+  kind:"",car:null,ref:null,y:0,apply:null,spec:spec||null,
+  mu:spec?spec.mu:9.2,stiff:spec?spec.stiff:125,wF:spec?spec.wF:0.55};
 }
 function bodyLocal(b,wx,wz){
  var dx=wx-b.x,dz=wz-b.z,s=Math.sin(b.yaw),c=Math.cos(b.yaw);
  return {x:dx*c-dz*s,z:dx*s+dz*c};
 }
 function collideBodies(A,B,dt){
+ dt=dt||1/120;
  var dx=A.x-B.x,dz=A.z-B.z;
  var rr=(A.L+B.L)*0.5+0.7;
  if(dx*dx+dz*dz>rr*rr)return null;
@@ -3394,9 +3455,12 @@ function collideBodies(A,B,dt){
   if(overlap<bestPen){bestPen=overlap;
    var sgn=dist>=0?1:-1;bnx=ax*sgn;bnz=az*sgn;}
  }
- /* contact point: average of the vertices inside the other box, so a
-    face-to-face grind pushes at the middle of the overlap, not a corner */
- var cx=0,cz=0,cn=0;
+ /* contact manifold: every vertex of one box inside the other.
+    Face-to-face contact gets two points spread along the face, so
+    pushing flat stays stable and pushing at an angle torques the
+    victim around the loaded corner — a single averaged point
+    can't do either. */
+ var pts=[];
  function verts(o,other){
   var rx=Math.cos(o.yaw),rz=-Math.sin(o.yaw);
   var fx=Math.sin(o.yaw),fz=Math.cos(o.yaw);
@@ -3405,109 +3469,216 @@ function collideBodies(A,B,dt){
    var wx=o.x+rx*v[0]+fx*v[1],wz=o.z+rz*v[0]+fz*v[1];
    var lp=bodyLocal(other,wx,wz);
    if(Math.abs(lp.x)<=other.W/2+0.03&&Math.abs(lp.z)<=other.L/2+0.03){
-    cx+=wx;cz+=wz;cn++;}
+    for(var k=0;k<pts.length;k++)
+     if(Math.hypot(pts[k].x-wx,pts[k].z-wz)<0.32)return;
+    pts.push({x:wx,z:wz});
+   }
   });
  }
  verts(A,B);verts(B,A);
- if(cn>0){cx/=cn;cz/=cn;}else{cx=(A.x+B.x)/2;cz=(A.z+B.z)/2;}
- var rax=cx-A.x,raz=cz-A.z,rbx=cx-B.x,rbz=cz-B.z;
- /* velocity at the contact point, yaw included */
- var rvx=(A.vx+A.yawVel*raz)-(B.vx+B.yawVel*rbz);
- var rvz=(A.vz-A.yawVel*rax)-(B.vz-B.yawVel*rbx);
- var vn=rvx*bnx+rvz*bnz,closing=-vn;
- var tx=-bnz,tz=bnx,vt=rvx*tx+rvz*tz;
- var jn=0,jt=0;
- if(closing>0){
-  /* crumple absorbs it: light taps rebound a touch, hard hits don't */
-  var e=closing<1.4?0.05:clamp(0.24-closing*0.013,0.02,0.2);
-  var kn=A.invMass+B.invMass+
-   A.invI*Math.pow(raz*bnx-rax*bnz,2)+B.invI*Math.pow(rbz*bnx-rbx*bnz,2);
-  jn=-(1+e)*vn/kn;
+ if(!pts.length)pts.push({x:(A.x+B.x)/2,z:(A.z+B.z)/2});
+ if(pts.length>3){ /* deep overlap: keep the spread along the face */
+  var tx0=-bnz,tz0=bnx;
+  pts.sort(function(p,q){return (p.x*tx0+p.z*tz0)-(q.x*tx0+q.z*tz0);});
+  pts=[pts[0],pts[pts.length>>1],pts[pts.length-1]];
  }
- /* friction: capped by the normal impulse, plus a grind term so
-    sustained side contact drags and scrubs speed even with no closing */
- var kt=A.invMass+B.invMass+
-  A.invI*Math.pow(raz*tx-rax*tz,2)+B.invI*Math.pow(rbz*tx-rbx*tz,2);
- var maxJt=0.55*jn+(bestPen>0.015?
-   clamp(bestPen*2.2,0,0.55)*Math.min(1,(dt||0.016)*55):0);
- if(maxJt>0)jt=clamp(-vt/kt,-maxJt,maxJt);
- var jx=jn*bnx+jt*tx,jz=jn*bnz+jt*tz;
- /* structure crushes and eats rotation on huge hits, so a 50 m/s
-    head-on folds both cars instead of spinning them like tops */
- var angK=clamp(15/(15+Math.max(closing,0)),0.34,1);
- var dyawA=clamp((raz*jx-rax*jz)*A.invI*angK,-1.25,1.25);
- var dyawB=clamp(-(rbz*jx-rbx*jz)*B.invI*angK,-1.25,1.25);
- A.vx+=jx*A.invMass;A.vz+=jz*A.invMass;
- A.yawVel+=dyawA;
- if(!B.ghost){
-  B.vx-=jx*B.invMass;B.vz-=jz*B.invMass;
-  B.yawVel+=dyawB;
+ var tx=-bnz,tz=bnx;
+ var cx=0,cz=0;
+ pts.forEach(function(p){cx+=p.x;cz+=p.z;p.jn=0;p.jt=0;});
+ cx/=pts.length;cz/=pts.length;
+ /* initial closing / scrape at the manifold centre, for damage+fx */
+ function relVel(px,pz){
+  return {x:(A.vx+A.yawVel*(pz-A.z))-(B.vx+B.yawVel*(pz-B.z)),
+          z:(A.vz-A.yawVel*(px-A.x))-(B.vz-B.yawVel*(px-B.x))};
  }
- /* positional separation, split by mass (ghost = network car: the
-    local car takes the whole correction so they never overlap) */
- var corr=Math.min(Math.max(bestPen-0.012,0)*0.82,0.42);
+ var rv0=relVel(cx,cz);
+ var closing0=-(rv0.x*bnx+rv0.z*bnz);
+ var scrape0=Math.abs(rv0.x*tx+rv0.z*tz);
+ /* crush spring: force grows with penetration, damped by closing
+    speed. ~260 force-units per metre means a full-throttle shove
+    (drive force ≈ 6) sits at ~2-3 cm of crush and keeps pushing —
+    the reaction is what slows the pusher down. Capped so a deep
+    high-speed overlap can't explode. */
+ var springF=Math.min(260*Math.min(bestPen,0.24)+
+   1.4*Math.max(closing0,0),48);
+ /* structure crushes and tires scrub during a huge impact, so only
+    part of the angular impulse survives as rotation — a 50 m/s
+    offset head-on folds and slews both cars instead of spinning
+    them like tops. Sustained pushes (closing ≈ 0) torque fully. */
+ var angK=clamp(17/(17+Math.max(closing0,0)),0.36,1);
+ var totJx=0,totJz=0,totJn=0,dyawA=0,dyawB=0;
+ function applyImpulse(px,pz,jx,jz){
+  var rax=px-A.x,raz=pz-A.z,rbx=px-B.x,rbz=pz-B.z;
+  A.vx+=jx*A.invMass;A.vz+=jz*A.invMass;
+  var dA=clamp((raz*jx-rax*jz)*A.invI*angK,-1.7,1.7);
+  A.yawVel+=dA;dyawA+=dA;
+  if(!B.ghost){
+   B.vx-=jx*B.invMass;B.vz-=jz*B.invMass;
+   var dB=clamp(-(rbz*jx-rbx*jz)*B.invI*angK,-1.7,1.7);
+   B.yawVel+=dB;dyawB+=dB;
+  }
+  totJx+=jx;totJz+=jz;
+ }
+ /* sequential impulses over the manifold, a few passes so the
+    points agree with each other */
+ for(var iter=0;iter<3;iter++){
+  for(var pi=0;pi<pts.length;pi++){
+   var p=pts[pi];
+   var rax=p.x-A.x,raz=p.z-A.z,rbx=p.x-B.x,rbz=p.z-B.z;
+   var rv=relVel(p.x,p.z);
+   var vn=rv.x*bnx+rv.z*bnz,vt=rv.x*tx+rv.z*tz;
+   var kn=A.invMass+B.invMass+
+    A.invI*Math.pow(raz*bnx-rax*bnz,2)+B.invI*Math.pow(rbz*bnx-rbx*bnz,2);
+   var kt=A.invMass+B.invMass+
+    A.invI*Math.pow(raz*tx-rax*tz,2)+B.invI*Math.pow(rbz*tx-rbx*tz,2);
+   /* impact: bring the closing velocity to the restitution target.
+      Light taps rebound a touch; anything hard is absorbed. */
+   var e=closing0<1.4?0.06:clamp(0.16-closing0*0.009,0,0.14);
+   var vnTgt=e*Math.max(closing0,0);
+   var jnNew=p.jn;
+   if(vn<vnTgt)jnNew=Math.max(0,p.jn-(vn-vnTgt)/kn);
+   var dJn=jnNew-p.jn;p.jn=jnNew;
+   /* sustained crush force, shared across the manifold, applied
+      once per step (first pass) so it integrates as a real force */
+   if(iter===0){var js=springF*dt/pts.length;p.jn+=js;dJn+=js;}
+   /* surface friction: oppose sliding at the point, capped by
+      mu × normal impulse — grinding drags, and because it acts at
+      the contact point it also yaws both cars naturally */
+   var maxJt=0.34*p.jn;
+   var jtNew=clamp(p.jt-vt/kt,-maxJt,maxJt);
+   var dJt=jtNew-p.jt;p.jt=jtNew;
+   if(dJn!==0||dJt!==0)
+    applyImpulse(p.x,p.z,dJn*bnx+dJt*tx,dJn*bnz+dJt*tz);
+  }
+ }
+ pts.forEach(function(p){totJn+=p.jn;});
+ /* positional separation: gentle, split by mass. Just enough to
+    stop the boxes sinking into each other — the spring force, not
+    teleporting, is what moves the other car. (Ghost = network car:
+    the local car takes the whole correction.) */
+ var corr=Math.min(Math.max(bestPen-0.02,0)*(1-Math.exp(-7*dt)),0.07);
  if(B.ghost){A.x+=bnx*corr;A.z+=bnz*corr;}
  else{
   var tot=A.invMass+B.invMass;
   A.x+=bnx*corr*(A.invMass/tot);A.z+=bnz*corr*(A.invMass/tot);
   B.x-=bnx*corr*(B.invMass/tot);B.z-=bnz*corr*(B.invMass/tot);
  }
- return {nx:bnx,nz:bnz,pen:bestPen,cx:cx,cz:cz,closing:closing,
-  scrape:Math.abs(vt),jn:jn,jx:jx,jz:jz,
-  dvAx:jx*A.invMass,dvAz:jz*A.invMass,dyawA:dyawA,
-  dvBx:-jx*B.invMass,dvBz:-jz*B.invMass,dyawB:dyawB};
-}
-/* How hard a contact PITs the victim: a lateral shove on the rear
-   quarter at speed breaks the rear tires loose. 0 = no PIT. */
-function pitAmount(contactLocal,dvLat,victimSpeed,dyaw){
- if(contactLocal.z>-0.55||victimSpeed<9)return 0;
- var rear=clamp((-contactLocal.z-0.55)/1.1,0,1);
- var shove=Math.max(Math.abs(dvLat),Math.abs(dyaw||0)*1.7);
- return rear*clamp(shove/2.4,0,1.45)*
-   clamp(victimSpeed/22,0.35,1.15);
+ return {nx:bnx,nz:bnz,pen:bestPen,cx:cx,cz:cz,closing:closing0,
+  scrape:scrape0,jn:totJn,jx:totJx,jz:totJz,
+  force:totJn/Math.max(dt,0.001),springF:springF,points:pts.length,
+  dvAx:totJx*A.invMass,dvAz:totJz*A.invMass,dyawA:dyawA,
+  dvBx:-totJx*B.invMass,dvBz:-totJz*B.invMass,dyawB:dyawB};
 }
 /*COLLIDE-CORE-END*/
 /*AI-CORE-START*/
-/* AI/traffic body integration: velocity vector + yaw rate + tire grip,
-   so a PITted car actually spins, slides, scrubs speed, then recovers
-   (counter-steer catch, brake, turn around, drive off). The driver
-   only supplies desired heading + target speed. */
+/* AI / traffic / parked body integration: a real bicycle tire model,
+   same physics the player drives on. Each axle makes lateral force
+   from its slip angle, saturating (then falling off) at mu × axle
+   load; the friction circle trades cornering grip for drive/brake
+   force. Contact impulses from collideBodies land on this body as
+   velocity + yaw rate, and the tires fight back exactly as hard as
+   grip allows: a door rub is shrugged off, a sustained rear-quarter
+   shove levers the rear axle past its limit and the car rotates,
+   a side swipe slides it. The driver only supplies a desired
+   heading + target speed, counter-steers into slides at a human
+   rate, and lifts/brakes when the slip angle gets big — recovery
+   (or not) emerges from grip, speed and skill, never a timer.
+   ctrl: {desiredYaw,targetSpeed,yawRateMax,accel,brake,canDrive,
+          spec,skill,parked}  state r carries steer/slideT/beta. */
 function aiBodyStep(r,ctrl,dt){
- var fx=Math.sin(r.yaw),fz=Math.cos(r.yaw);
- var rx=Math.cos(r.yaw),rz=-Math.sin(r.yaw);
- var vf=r.vx*fx+r.vz*fz,vr=r.vx*rx+r.vz*rz;
- var speed=Math.hypot(r.vx,r.vz);
- var diff=((ctrl.desiredYaw-r.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;
- if(r.spinT>0){
-  r.spinT-=dt;
-  vr*=Math.exp(-dt*0.85);           /* rear tires sliding */
-  vf-=vf*Math.min(1,dt*0.6);       /* driver lifts off */
-  r.yawVel*=Math.exp(-dt*(speed>15?0.2:0.75));
-  if(speed<13&&Math.abs(r.yawVel)<1.5)
-   r.yawVel+=clamp(diff*1.8,-1.6,1.6)*dt*2.4; /* counter-steer catch */
-  if(Math.abs(r.yawVel)<0.45&&speed<17)r.spinT=0;
- }else{
-  vr*=Math.exp(-dt*6.5*(r.gripMul||1)); /* tires bite sideways */
-  var wantYaw=clamp(diff*2.3,-ctrl.yawRateMax,ctrl.yawRateMax);
-  if(speed<2.6&&Math.abs(diff)>0.45)
-   wantYaw=clamp(diff*1.7,-1.15,1.15); /* J-turn recovery */
-  r.yawVel+=(wantYaw-r.yawVel)*Math.min(1,dt*(speed<2.6?5:7));
-  if(ctrl.canDrive&&Math.abs(diff)<=2.0){
-   if(vf<ctrl.targetSpeed)vf=Math.min(ctrl.targetSpeed,vf+ctrl.accel*dt);
-   else vf=Math.max(ctrl.targetSpeed,vf-ctrl.brake*dt);
-  }else{
-   vf-=clamp(vf,-ctrl.brake*dt,ctrl.brake*dt);
+ var spec=ctrl.spec||{};
+ var L=spec.L||4.7,mass=spec.mass||1;
+ var mu=(spec.mu||9.2)*0.9;       /* load sensitivity at the limit */
+ var stiff=(spec.stiff||125)*0.72,wF=spec.wF||0.55;
+ var wb=L-1.84,a=wb*(1-wF),b=wb*wF;
+ var skill=ctrl.skill!==undefined?ctrl.skill:0.8;
+ var steps=clamp(Math.ceil(dt/(1/240)),1,16),h=dt/steps;
+ for(var n=0;n<steps;n++){
+  var fx=Math.sin(r.yaw),fz=Math.cos(r.yaw);
+  var rx=Math.cos(r.yaw),rz=-Math.sin(r.yaw);
+  var vf=r.vx*fx+r.vz*fz,vr=r.vx*rx+r.vz*rz;
+  var speed=Math.hypot(r.vx,r.vz);
+  var beta=Math.atan2(vr,Math.max(Math.abs(vf),0.6));
+  r.beta=beta;
+  var diff=((ctrl.desiredYaw-r.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;
+  /* --- driver steering: aim at the desired heading, counter-steer
+         into a slide. Hands move at a limited rate, so a fast shove
+         gets ahead of the driver — that's what makes it stick. --- */
+  var steerTgt=0;
+  if(!ctrl.parked){
+   var wantYaw=clamp(diff*2.2,-ctrl.yawRateMax,ctrl.yawRateMax);
+   /* kinematic steer angle + the tire slip angle needed to actually
+      make the force (same allowance the player's steering gets) */
+   var slipAllow=0.55*mu/Math.max(stiff,1)*
+     clamp(Math.abs(wantYaw*vf)/Math.max(mu,0.1),0,1);
+   steerTgt=Math.atan(wb*wantYaw/Math.max(Math.abs(vf),4.5))+
+     Math.sign(wantYaw)*slipAllow;
+   if(Math.abs(beta)>0.13&&speed>5)
+    steerTgt+=clamp(beta*(0.26+0.4*skill)-r.yawVel*0.1,-0.6,0.6);
+   if(speed<3&&Math.abs(diff)>0.5)
+    steerTgt=clamp(diff*0.9,-0.62,0.62); /* turn around */
+   steerTgt=clamp(steerTgt,-0.62,0.62);
   }
+  var steerRate=ctrl.parked?0:(2.1+2.3*skill);
+  r.steer=(r.steer||0)+clamp(steerTgt-(r.steer||0),-steerRate*h,steerRate*h);
+  /* --- longitudinal: engine / brake / parked hold --- */
+  var ax=0;
+  if(ctrl.parked){
+   /* handbrake + in gear: resists rolling either way, but a real
+      shove overcomes it and the wheels scrub as it slides */
+   ax=-clamp(vf*7,-2.5,2.5)-vf*0.12;
+  }else if(ctrl.canDrive){
+   var sliding=Math.abs(beta)>0.34&&speed>7;
+   r.slideT=sliding?(r.slideT||0)+h:Math.max(0,(r.slideT||0)-h*2);
+   var lift=sstep(0.12,0.45,r.slideT||0); /* reaction delay, then lift */
+   var target=ctrl.targetSpeed;
+   if(speed<3&&Math.abs(diff)>0.5)target=Math.min(target,6);
+   if(Math.abs(diff)>2.0&&speed>=3)target=0; /* facing backwards: stop first */
+   var axRaw=(target-vf)*0.85;
+   ax=axRaw>0?Math.min(axRaw,vf<-0.5?ctrl.brake:ctrl.accel)
+             :Math.max(axRaw,vf>0.5?-ctrl.brake:-ctrl.accel*0.7);
+   if(lift>0)ax=lerp(ax,-Math.sign(vf||1)*
+     Math.min(ctrl.brake*(Math.abs(beta)>0.6?0.8:0.6),Math.abs(vf)*0.9+2.5),lift);
+   if(target===0)ax=-clamp(vf*14,-ctrl.brake,ctrl.brake); /* brake hold: a stopped car with its foot on the brake is hard to shove */
+  }else{
+   ax=-clamp(vf*10,-ctrl.brake,ctrl.brake);
+  }
+  ax-=vf*Math.abs(vf)*0.0006+vf*0.01; /* drag + rolling resistance */
+  /* --- lateral tire forces with load transfer + friction circle --- */
+  var wFd=clamp(wF-(r.axS||0)*(spec.cgH||0.55)/(wb*9.8),0.16,0.84),wRd=1-wFd;
+  var fxUse=clamp(Math.abs(ax)/Math.max(mu,0.1),0,0.92);
+  var capF=mu*wFd*Math.sqrt(Math.max(0.3,1-fxUse*fxUse*0.62));
+  var capR=mu*wRd*Math.sqrt(Math.max(0.3,1-fxUse*fxUse*0.62));
+  var Cf=stiff*wFd*0.96,Cr=stiff*wRd*1.1;
+  var vfAbs=Math.max(Math.abs(vf),2.3);
+  var alphaF=-(vr+a*r.yawVel-vf*r.steer)/vfAbs;
+  var alphaR=-(vr-b*r.yawVel)/vfAbs;
+  var spdF=sstep(0.12,1.1,speed);
+  var FyF=capF*tireCurve(Cf*alphaF/Math.max(capF,0.01))*spdF;
+  var FyR=capR*tireCurve(Cr*alphaR/Math.max(capR,0.01))*spdF;
+  var ay=FyF+FyR;
+  /* parked/static: tires also resist the first creep sideways */
+  if(speed<1.2)ay-=vr*clamp(3.2-speed*2,0.6,3.2)*(ctrl.parked?1:0.4);
+  var kIz=(wb*wb/4)*1.18*(0.85+mass*0.15);
+  r.yawVel+=((a*FyF-b*FyR)/kIz)*h;
+  /* slow-speed driving is kinematic (steering geometry), but only
+     while actually driving — never as invisible anti-spin glue */
+  if(!ctrl.parked&&ctrl.canDrive&&ctrl.targetSpeed>2&&Math.abs(vf)>1){
+   var kinR=clamp(vf*Math.tan(clamp(r.steer,-0.62,0.62))/wb,-0.9,0.9);
+   var kinBlend=sstep(4.6,1.6,Math.abs(vf));
+   if(kinBlend>0)r.yawVel+=(kinR-r.yawVel)*Math.min(1,h*7*kinBlend);
+  }
+  r.yawVel=clamp(r.yawVel,-3.1,3.1);
+  /* integrate in the body frame (rotating-frame terms included) */
+  var nvf=vf+(ax+r.yawVel*vr)*h;
+  var nvr=vr+(ay-r.yawVel*vf)*h;
+  r.axS=((r.axS||0)+(ax-(r.axS||0))*Math.min(1,h*7));
+  r.yaw+=r.yawVel*h;
+  fx=Math.sin(r.yaw);fz=Math.cos(r.yaw);rx=Math.cos(r.yaw);rz=-Math.sin(r.yaw);
+  r.vx=fx*nvf+rx*nvr;r.vz=fz*nvf+rz*nvr;
+  r.x+=r.vx*h;r.z+=r.vz*h;
+  r.vf=nvf;r.vr=nvr;r.ay=ay;r.ax=ax;
  }
- /* a big slip angle burns speed off the sliding tires */
- var beta=speed>1?Math.abs(Math.atan2(vr,Math.max(Math.abs(vf),0.1))):0;
- if(beta>0.5){var sc=Math.exp(-dt*(beta-0.5)*2.6);vf*=sc;vr*=sc;}
- r.yawVel=clamp(r.yawVel,-2.7,2.7);
- r.yaw+=r.yawVel*dt;
- fx=Math.sin(r.yaw);fz=Math.cos(r.yaw);rx=Math.cos(r.yaw);rz=-Math.sin(r.yaw);
- r.vx=fx*vf+rx*vr;r.vz=fz*vf+rz*vr;
- r.x+=r.vx*dt;r.z+=r.vz*dt;
- r.vf=vf;r.vr=vr;
  return r;
 }
 /*AI-CORE-END*/
@@ -3608,7 +3779,7 @@ function collideWorld(dt){
     No ghosting: every car is a solid body that shoves, grinds, spins
     and deforms. */
  var pBody=makeBody(P.pos.x,P.pos.z,P.vel.x,P.vel.z,P.yaw,P.yawVel,
-  spec.mass,spec.L,spec.W);
+  spec.mass,spec.L,spec.W,spec);
  pBody.kind="player";pBody.car=playerCar;pBody.ref=P;pBody.y=P.pos.y;
  parkedCars.forEach(function(pc){carPair(pBody,parkedBody(pc),dt);});
  if(trafficOn)traffic.forEach(function(t){carPair(pBody,trafficBody(t),dt);});
@@ -3620,7 +3791,7 @@ function collideWorld(dt){
 /* ---- body adapters: snapshot a game object as a physics body ---- */
 function parkedBody(pc){
  var b=makeBody(pc.x,pc.z,pc.vx||0,pc.vz||0,pc.yaw,pc.yawVel||0,
-  pc.car.spec.mass,pc.car.spec.L,pc.car.spec.W);
+  pc.car.spec.mass,pc.car.spec.L,pc.car.spec.W,pc.car.spec);
  b.kind="parked";b.car=pc.car;b.ref=pc;b.y=groundH(pc.x,pc.z);
  b.apply=function(bb){pc.x=bb.x;pc.z=bb.z;pc.vx=bb.vx;pc.vz=bb.vz;
   pc.yaw=bb.yaw;pc.yawVel=bb.yawVel;pc.moving=true;};
@@ -3628,7 +3799,7 @@ function parkedBody(pc){
 }
 function trafficBody(t){
  var b=makeBody(t.pos.x,t.pos.z,t.vx||0,t.vz||0,t.yaw,t.yawVel||0,
-  t.car.spec.mass,t.car.spec.L,t.car.spec.W);
+  t.car.spec.mass,t.car.spec.L,t.car.spec.W,t.car.spec);
  b.kind="traffic";b.car=t.car;b.ref=t;b.y=t.pos.y;
  b.apply=function(bb){t.pos.x=bb.x;t.pos.z=bb.z;t.vx=bb.vx;t.vz=bb.vz;
   t.yaw=bb.yaw;t.yawVel=bb.yawVel;};
@@ -3636,7 +3807,7 @@ function trafficBody(t){
 }
 function racerBody(r){
  var b=makeBody(r.pos.x,r.pos.z,r.vel.x,r.vel.z,r.yaw,r.yawVel||0,
-  r.spec.mass,r.spec.L,r.spec.W);
+  r.spec.mass,r.spec.L,r.spec.W,r.spec);
  b.kind=r.kind;b.car=r.car;b.ref=r;b.y=r.pos.y;
  if(r.kind==="remote")b.ghost=true; /* network car: solid, not ours to move */
  b.apply=function(bb){if(r.kind!=="ai")return;
@@ -3653,7 +3824,11 @@ function carPair(A,B,dt){
  if(A.apply)A.apply(A);
  return hit;
 }
-var scrapeLevel=0,lastPitToastAt=0;
+var scrapeLevel=0;
+/* Contact side-effects only: deformation, sparks, sound, suspension
+   load, network relay. The REACTION itself — push, slide, yaw, spin
+   or shrug-off — already happened inside collideBodies + the tire
+   models. Nothing here decides an outcome. */
 function carContactFx(A,B,hit,dt){
  var now=performance.now();
  var contact=new THREE.Vector3(hit.cx,((A.y||0)+(B.y||0))/2+0.65,hit.cz);
@@ -3663,59 +3838,45 @@ function carContactFx(A,B,hit,dt){
   {body:B,other:A,dvX:hit.dvBx,dvZ:hit.dvBz,dyaw:hit.dyawB,dirX:-hit.nx,dirZ:-hit.nz}];
  sides.forEach(function(sd){
   var victim=sd.body,ref=victim.ref||victim;
-  var l=bodyLocal(victim,hit.cx,hit.cz);
-  var dvLat=sd.dvX*Math.cos(victim.yaw)-sd.dvZ*Math.sin(victim.yaw);
-  var spd=Math.hypot(victim.vx,victim.vz);
-  var pit=pitAmount(l,dvLat,spd,sd.dyaw);
-  /* sustained rear-quarter pressure: hold your front fender against
-     their rear quarter at speed and the rear tires break loose */
-  var nLat=Math.abs(hit.nx*Math.cos(victim.yaw)-hit.nz*Math.sin(victim.yaw));
-  var canSpin=victim.kind==="ai"||victim.kind==="traffic"||victim.kind==="player";
-  if(canSpin&&l.z<-0.15&&nLat>0.5&&spd>10&&!(ref.spinT>0)){
-   ref.pitBuild=(ref.pitBuild||0)+
-    dt*clamp(0.7+hit.closing*0.35,0,1.5)*clamp(spd/20,0.5,1.2);
-   if(victim.kind!=="player")ref.gripMul=1-Math.min(0.72,ref.pitBuild*0.9);
-   else P.spinT=Math.max(P.spinT,ref.pitBuild*0.5);
-   if(ref.pitBuild>0.34){
-    ref.spinT=Math.max(ref.spinT||0,2.4);
-    victim.yawVel+=Math.sign(sd.dyaw||dvLat||1)*(1.6+ref.pitBuild*0.8);
-    victim.vx+=Math.cos(victim.yaw)*Math.sign(dvLat||1)*2.0;
-    victim.vz+=-Math.sin(victim.yaw)*Math.sign(dvLat||1)*2.0;
-    ref.pitBuild=0;ref.gripMul=1;
-    if(victim.kind==="player"){
-     if(now-lastPitToastAt>4000){lastPitToastAt=now;
-      toast("🌀 PIT maneuvered! Counter-steer + lift off!");}
-    }else if(sd.other.kind==="player"&&now-lastPitToastAt>4000){
-     lastPitToastAt=now;toast("🌀 PIT MANEUVER! They're spinning!");
-    }
+  /* suspension load: contact acceleration, smoothed, drives body
+     lean + squat on every car (decayed in each car's update) */
+  var k=Math.min(1,dt*16);
+  ref.contactAx=lerp(ref.contactAx||0,clamp(sd.dvX/Math.max(dt,0.001),-16,16),k);
+  ref.contactAz=lerp(ref.contactAz||0,clamp(sd.dvZ/Math.max(dt,0.001),-16,16),k);
+  if(victim.kind==="player"){
+   /* how hard the other car is pushing back against your heading:
+      feeds wheelspin/scrub strain in the drive model */
+   var fx=Math.sin(P.yaw),fz=Math.cos(P.yaw);
+   var against=-(sd.dvX*fx+sd.dvZ*fz)/Math.max(dt,0.001);
+   P.pushLoad=Math.max(P.pushLoad,clamp(against,0,14));
+   if(hit.force>7&&hit.scrape>2.5)
+    scrapeLevel=Math.max(scrapeLevel,clamp(hit.scrape/17,0,1));
+  }
+  /* network victim: relay the actual impulse we applied to them,
+     accumulated between sends so a sustained shove transfers as a
+     sustained force on their client too. Their own solver also
+     moves them, so this is scaled down — it mainly covers the
+     latency gap where their screen doesn't show contact yet. */
+  if(victim.kind==="remote"&&typeof RACE!=="undefined"&&RACE.mp){
+   ref.netDvx=(ref.netDvx||0)+sd.dvX;
+   ref.netDvz=(ref.netDvz||0)+sd.dvZ;
+   ref.netDyaw=(ref.netDyaw||0)+sd.dyaw;
+   var mag=Math.hypot(ref.netDvx,ref.netDvz);
+   if((mag>0.55||Math.abs(ref.netDyaw)>0.09)&&now-(ref.hitT||0)>85){
+    ref.hitT=now;
+    netSend({t:"hit",to:ref.id,power:+power.toFixed(1),
+     nx:+sd.dirX.toFixed(3),nz:+sd.dirZ.toFixed(3),
+     cx:+hit.cx.toFixed(2),cz:+hit.cz.toFixed(2),
+     dvx:+clamp(ref.netDvx*0.5,-9,9).toFixed(2),
+     dvz:+clamp(ref.netDvz*0.5,-9,9).toFixed(2),
+     dyaw:+clamp(ref.netDyaw*0.55,-1.1,1.1).toFixed(3)});
+    ref.netDvx=0;ref.netDvz=0;ref.netDyaw=0;
    }
-  }else if(ref.pitBuild>0&&victim.kind!=="player"){
-   ref.pitBuild=Math.max(0,ref.pitBuild-dt*1.4);
-   if(ref.pitBuild===0)ref.gripMul=1;
-  }
-  /* one hard rear-quarter hit can break it loose instantly */
-  if(canSpin&&pit>0.5&&!(ref.spinT>0)){
-   ref.spinT=Math.max(ref.spinT||0,pit*1.8);
-   victim.yawVel+=Math.sign(sd.dyaw||dvLat)*pit*0.6;
-   if(victim.kind==="player"&&now-lastPitToastAt>4000){
-    lastPitToastAt=now;toast("🌀 PIT maneuvered! Counter-steer + lift off!");}
-   else if(sd.other.kind==="player"&&now-lastPitToastAt>4000){
-    lastPitToastAt=now;toast("🌀 PIT MANEUVER! They're spinning!");}
-  }
-  /* network victim: tell their client what hit them (scaled — their
-     own solver already moved them partway) */
-  if(victim.kind==="remote"&&typeof RACE!=="undefined"&&RACE.mp&&
-     (hit.closing>2.4||pit>0.3)&&now-(ref.hitT||0)>300){
-   ref.hitT=now;
-   netSend({t:"hit",to:ref.id,power:+power.toFixed(1),
-    nx:+sd.dirX.toFixed(3),nz:+sd.dirZ.toFixed(3),
-    cx:+hit.cx.toFixed(2),cz:+hit.cz.toFixed(2),
-    dvx:+(sd.dvX*0.45).toFixed(2),dvz:+(sd.dvZ*0.45).toFixed(2),
-    dyaw:+(sd.dyaw*0.6).toFixed(3),pit:+Math.max(pit,ref.pitBuild||0).toFixed(2)});
   }
  });
  /* deformation + effects, throttled per pair so 120 Hz contact
-    doesn't shred both cars in one frame */
+    doesn't shred both cars in one frame. Sustained pushing is
+    low-closing, so it dents slowly instead of folding panels. */
  var pairRef=(A.ref||A);
  if(power>1.9&&now-(pairRef.lastCarHitAt||0)>105){
   pairRef.lastCarHitAt=now;
@@ -3740,8 +3901,9 @@ function carContactFx(A,B,hit,dt){
    spawnChunks(contact,power,0x2c2f33);
   }
  }
- /* grinding: spark stream + scrape audio + drag (drag is in the solver) */
- if(hit.scrape>3.5&&hit.pen>0.015){
+ /* grinding under load: spark stream + scrape audio. The drag and
+    yaw from grinding are friction inside the solver. */
+ if(hit.scrape>3.5&&hit.pen>0.015&&hit.force>5){
   if(now-(pairRef.lastScrapeAt||0)>55){
    pairRef.lastScrapeAt=now;
    burstSparks(contact,Math.min(26,4+hit.scrape*1.6|0),hit.scrape*0.7);
@@ -3797,8 +3959,6 @@ function bodyObstacleCollide(b,dt,opts){
        if(closing>6)crashSound(closing*0.85);
        spawnChunks(contact,closing,0x2c2f33);
       }
-      if(closing>11&&ref.spinT!==undefined)
-       ref.spinT=Math.max(ref.spinT||0,0.9);
      }
     }
    }
@@ -4903,8 +5063,9 @@ function beginRace(cfg){
    finished:false,finishTime:null,bestLap:null,lastLap:null,lapStartT:0,
    segIdx:0,lane:rand(-3.4,3.4),launchDelay:rand(0,0.4),
    stuckT:0,offT:0,buf:[],lastRx:0,steerVis:0,hitT:0,
-   yawVel:0,spinT:0,pitBuild:0,gripMul:1,aggro:0.3+(e.skill||0.9)*0.55,
-   pitCd:rand(5,12),pitT:0,pitTarget:null,lastCarHitAt:0};
+   yawVel:0,steer:0,beta:0,slideT:0,axS:0,contactAx:0,contactAz:0,
+   aggro:0.3+(e.skill||0.9)*0.55,
+   shoveCd:rand(5,12),shoveT:0,shoveTarget:null,lastCarHitAt:0};
   r.prevY=r.pos.y;
   if(kind==="me"){
    if(playerSpec.id!==e.specId){
@@ -5049,7 +5210,7 @@ function checkProgress(r){
      if(r.kind==="me")teleport(slot.x,slot.z,slot.yaw);
      else{r.pos.set(slot.x,groundH(slot.x,slot.z),slot.z);
       r.yaw=slot.yaw;r.speed=0;r.segIdx=0;r.prevY=r.pos.y;
-      r.vel.x=0;r.vel.z=0;r.yawVel=0;r.spinT=0;r.pitBuild=0;}
+      r.vel.x=0;r.vel.z=0;r.yawVel=0;r.steer=0;r.beta=0;r.slideT=0;}
     }
    }
   }
@@ -5200,7 +5361,7 @@ function aiUpdate(r,dt){
  /* racers ahead: lift a little and shift lane, but contact is real
     now — rubbing, shoving and PITs happen instead of ghosting.
     Aggressive AI occasionally dives for a rear quarter. */
- var speedCap=1e9,pitCandidate=null;
+ var speedCap=1e9,shoveCandidate=null;
  for(var i=0;i<RACE.racers.length;i++){
   var o=RACE.racers[i];
   if(o===r)continue;
@@ -5211,23 +5372,29 @@ function aiUpdate(r,dt){
   if(ahead>0.5&&ahead<13&&Math.abs(lat)<3.1){
    if(ahead<7.5&&Math.abs(lat)<2.2)
     speedCap=Math.min(speedCap,Math.abs(o.speed||0)+(Math.abs(o.speed||0)<3?2.5:5.5));
-   if(r.pitT<=0)laneShift+=lat>0?-2.0:2.0;
+   if(r.shoveT<=0)laneShift+=lat>0?-2.0:2.0;
   }
   if(ahead>1.2&&ahead<7.5&&Math.abs(lat)>1.1&&Math.abs(lat)<3.4&&
      r.speed>14&&!o.finished)
-   pitCandidate=o;
+   shoveCandidate=o;
  }
- r.pitCd-=dt;
- if(pitCandidate&&r.pitCd<=0&&r.spinT<=0&&
+ r.shoveCd-=dt;
+ if(shoveCandidate&&r.shoveCd<=0&&Math.abs(r.beta||0)<0.3&&
     Math.random()<dt*0.85*r.aggro){
-  r.pitT=0.9;r.pitTarget=pitCandidate;r.pitCd=rand(7,15);
+  r.shoveT=1.7;r.shoveTarget=shoveCandidate;r.shoveCd=rand(7,15);
  }
  var tx=cx+segDirZ*laneShift,tz=cz-segDirX*laneShift;
  var desired=Math.atan2(tx-r.pos.x,tz-r.pos.z);
- if(r.pitT>0&&r.pitTarget){
-  r.pitT-=dt;
-  var po=r.pitTarget;
-  var px2=po.pos.x-Math.sin(po.yaw)*1.6,pz2=po.pos.z-Math.cos(po.yaw)*1.6;
+ if(r.shoveT>0&&r.shoveTarget){
+  /* driver intent only: hold the front fender on their rear quarter
+     and speed-match so contact stays there — whether they break
+     loose is up to grip, mass and their counter-steer */
+  r.shoveT-=dt;
+  var po=r.shoveTarget;
+  var pfx=Math.sin(po.yaw),pfz=Math.cos(po.yaw);
+  var side=((r.pos.x-po.pos.x)*pfz-(r.pos.z-po.pos.z)*pfx)>=0?1:-1;
+  var px2=po.pos.x-pfx*1.7+pfz*side*0.55;
+  var pz2=po.pos.z-pfz*1.7-pfx*side*0.55;
   desired=Math.atan2(px2-r.pos.x,pz2-r.pos.z);
   speedCap=1e9;
  }
@@ -5250,29 +5417,26 @@ function aiUpdate(r,dt){
  if(r.finished)target=Math.min(target,17);
  var canDrive=(RACE.state==="racing"||RACE.state==="finished")&&
   !(elapsed<r.launchDelay&&RACE.state==="racing");
- if(r.pitT>0&&r.pitTarget)
-  target=Math.max(target,Math.abs(r.pitTarget.speed||0)+3.5);
+ if(r.shoveT>0&&r.shoveTarget)
+  target=Math.min(Math.max(target,Math.abs(r.shoveTarget.speed||0)+1.3),
+   Math.abs(r.shoveTarget.speed||0)+2.2);
  var speedAbs=Math.hypot(r.vel.x,r.vel.z);
  var yawRateMax=clamp(10.5/Math.max(speedAbs,7),0.45,2.0);
  var yawRate=clamp(diff*2.3,-yawRateMax,yawRateMax);
- r.steerVis=lerp(r.steerVis,r.spinT>0?
-  clamp(-r.yawVel*0.45,-0.55,0.55):clamp(diff*1.4,-0.55,0.55),
-  Math.min(1,dt*7));
- /* velocity-vector body: spins, slides and PITs are real states,
-    the driver only asks for a heading and a speed */
+ /* tire-model body: the driver asks for a heading and a speed, the
+    tires + contact forces decide what actually happens */
+ r.contactAx*=Math.exp(-dt*5);r.contactAz*=Math.exp(-dt*5);
  var bs={x:r.pos.x,z:r.pos.z,vx:r.vel.x,vz:r.vel.z,yaw:r.yaw,
-  yawVel:r.yawVel,spinT:r.spinT,gripMul:r.gripMul};
+  yawVel:r.yawVel,steer:r.steer,slideT:r.slideT,axS:r.axS,beta:r.beta};
  aiBodyStep(bs,{desiredYaw:desired,targetSpeed:target,
   yawRateMax:yawRateMax,accel:r.spec.power*0.34,brake:13.5,
-  canDrive:canDrive},dt);
+  canDrive:canDrive,spec:r.spec,skill:r.skill},dt);
  r.pos.x=bs.x;r.pos.z=bs.z;r.vel.x=bs.vx;r.vel.z=bs.vz;
- r.yaw=bs.yaw;r.yawVel=bs.yawVel;r.spinT=bs.spinT;r.speed=bs.vf;
- if(r.spinT<=0&&r.pitBuild>0){
-  r.pitBuild=Math.max(0,r.pitBuild-dt*1.4);
-  if(r.pitBuild===0)r.gripMul=1;
- }
+ r.yaw=bs.yaw;r.yawVel=bs.yawVel;r.steer=bs.steer;r.slideT=bs.slideT;
+ r.axS=bs.axS;r.beta=bs.beta;r.speed=bs.vf;
+ r.steerVis=lerp(r.steerVis,clamp(bs.steer,-0.55,0.55),Math.min(1,dt*9));
  /* tire smoke while sliding/spinning near the player */
- if((r.spinT>0||Math.abs(bs.vr)>5)&&speedAbs>9&&
+ if(Math.abs(bs.vr)>4.5&&speedAbs>9&&
     Math.hypot(r.pos.x-P.pos.x,r.pos.z-P.pos.z)<130&&
     Math.random()<dt*34){
   emit(smoke,r.pos.x+rand(-1,1),r.pos.y+0.3,r.pos.z+rand(-1,1),
@@ -5305,8 +5469,12 @@ function aiUpdate(r,dt){
  }
  var pitchT=r.grounded?Math.atan2(gAhead-gHere,16):
   clamp(Math.atan2(r.vy,Math.max(r.speed,6)),-0.5,0.6);
- r.pitch=lerp(r.pitch,pitchT,Math.min(1,dt*5));
- r.roll=lerp(r.roll,clamp(-yawRate*r.speed*0.006,-0.16,0.16),Math.min(1,dt*5));
+ var rfx=Math.sin(r.yaw),rfz=Math.cos(r.yaw);
+ var rcFwd=r.contactAx*rfx+r.contactAz*rfz;
+ var rcLat=r.contactAx*rfz-r.contactAz*rfx;
+ r.pitch=lerp(r.pitch,pitchT+clamp(rcFwd,-13,13)*r.spec.pitch*1.1,Math.min(1,dt*6));
+ r.roll=lerp(r.roll,clamp(-yawRate*r.speed*0.006-
+  clamp(rcLat,-13,13)*r.spec.roll*1.1,-0.2,0.2),Math.min(1,dt*6));
  /* stuck / lost recovery */
  var offDist=Math.hypot(r.pos.x-cx,r.pos.z-cz);
  if(RACE.state==="racing"&&!r.finished){
@@ -5319,7 +5487,7 @@ function aiUpdate(r,dt){
    r.pos.set(prev[0],groundH(prev[0],prev[1]),prev[1]);
    r.yaw=Math.atan2(next[0]-prev[0],next[1]-prev[1]);
    r.speed=8;r.vel.x=Math.sin(r.yaw)*8;r.vel.z=Math.cos(r.yaw)*8;
-   r.yawVel=0;r.spinT=0;r.pitBuild=0;r.gripMul=1;
+   r.yawVel=0;r.steer=0;r.beta=0;r.slideT=0;
    r.stuckT=0;r.offT=0;r.segIdx=0;r.grounded=true;r.prevY=r.pos.y;
   }
  }
@@ -5534,18 +5702,12 @@ function handleNetMsg(m){
   var dvx=clamp(+m.dvx||nx*power*0.3,-26,26);
   var dvz=clamp(+m.dvz||nz*power*0.3,-26,26);
   var dyaw=clamp(+m.dyaw||0,-2.4,2.4);
-  var pit=clamp(+m.pit||0,0,1.6);
   var contact=new THREE.Vector3(clamp(+m.cx||P.pos.x,-1400,1400),
    P.pos.y+0.65,clamp(+m.cz||P.pos.z,-1400,1400));
   if(m.to===NET.myId&&RACE.me){
    P.vel.x+=dvx;P.vel.z+=dvz;
    P.yawVel=clamp(P.yawVel+dyaw,-2.9,2.9);
-   if(pit>0.3&&Math.hypot(P.vel.x,P.vel.z)>10){
-    P.spinT=Math.max(P.spinT,1.4+pit);
-    P.yawVel+=Math.sign(dyaw||dvx||1)*(0.7+pit*0.7);
-    toast("🌀 PIT maneuvered! Counter-steer + lift off!");
-   }
-   registerImpact(contact,new THREE.Vector3(nx,0,nz),power);
+   if(power>2.2)registerImpact(contact,new THREE.Vector3(nx,0,nz),power);
    return;
   }
   /* a hit on an AI car I simulate (I'm the host) */
@@ -5553,8 +5715,6 @@ function handleNetMsg(m){
   if(hr&&hr.kind==="ai"){
    hr.vel.x+=dvx;hr.vel.z+=dvz;
    hr.yawVel=clamp(hr.yawVel+dyaw,-2.7,2.7);
-   if(pit>0.3){hr.spinT=Math.max(hr.spinT,1.4+pit);
-    hr.yawVel+=Math.sign(dyaw||dvx||1)*(0.7+pit*0.7);}
    var lp=bodyLocal({x:hr.pos.x,z:hr.pos.z,yaw:hr.yaw},contact.x,contact.z);
    var hs=Math.sin(hr.yaw),hc=Math.cos(hr.yaw);
    carImpact(hr.car,new THREE.Vector3(
@@ -5740,7 +5900,7 @@ refreshSettingsUI();
 setPlayerCar(VEHICLES[0],PAINTS[0]);
 teleport(0,-70,0);
 applyGraphics();applyTime();setCam("chase");updateDamageHUD();drawMinimap();
-var lastT=performance.now(),acc=0,simT=0,hudT=0,fpsFrames=0,fpsT=0;
+var lastT=performance.now(),acc=0,otherAcc=0,simT=0,hudT=0,fpsFrames=0,fpsT=0;
 var speedEl=document.getElementById("speedNum"),gearEl=document.getElementById("gear"),
     zoneEl=document.getElementById("zoneLabel");
 function frame(now){
@@ -5751,13 +5911,20 @@ function frame(now){
   var dt=rawDt*timeScale;
   acc+=dt;
   var step=1/120,guard=0;
-  while(acc>=step&&guard<14){physicsStep(step);acc-=step;guard++;}
+  while(acc>=step&&guard<14){
+   physicsStep(step);acc-=step;guard++;
+   otherAcc+=step;
+   if(otherAcc>=1/60-1e-9){
+    var chunk=otherAcc;otherAcc=0;
+    updateTraffic(chunk);
+    updateParked(chunk);
+    if(typeof updateRace==="function")
+     updateRace(chunk/Math.max(timeScale,0.05),chunk);
+   }
+  }
   if(guard>=14)acc=0;
   simT+=dt;
   updateProps(dt,simT);
-  updateTraffic(dt);
- updateParked(dt);
- if(typeof updateRace==="function")updateRace(rawDt,dt);
   updateCarDeform(playerCar,dt);
   parkedCars.forEach(function(pc){if(pc.car.nodeEnergy>0.01||pc.car.dirty)updateCarDeform(pc.car,dt);});
   updateDebris(dt);
@@ -5904,7 +6071,7 @@ window.CD={P:P,input:input,teleport:teleport,setTraffic:setTraffic,
  raceState:function(){return {state:RACE.state,track:RACE.track?RACE.track.id:null,
   racers:RACE.racers.map(function(r){return {id:r.id,name:r.name,kind:r.kind,lap:r.lap,cp:r.cpIdx,
    x:Math.round(r.pos.x),z:Math.round(r.pos.z),yaw:+r.yaw.toFixed(2),
-   speed:+(r.speed||0).toFixed(1),spinT:+(r.spinT||0).toFixed(2),
+   speed:+(r.speed||0).toFixed(1),beta:+((r.beta||0)*57.3).toFixed(1),
    yawVel:+(r.yawVel||0).toFixed(2),fin:r.finished};}),
   net:{code:NET.code,host:NET.isHost,connected:NET.connected,players:Object.keys(NET.players).length}};},
  createRoom:function(){createRoom();},joinRoom:function(c){joinRoom(c);},
