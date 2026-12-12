@@ -53,6 +53,18 @@
   #btnGas:active,#btnGas.held{background:rgba(34,160,74,.8)}
   #btnBrake{width:76px;height:88px;font-size:15px;background:rgba(140,28,28,.55)}
   #btnHand{width:64px;height:64px;font-size:11px;border-radius:50%}
+  .steerCol{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+  .steerRow{display:flex;gap:10px}
+  #steerSlider{pointer-events:auto;position:relative;width:154px;height:46px;border:1px solid rgba(255,255,255,.3);border-radius:23px;background:rgba(10,16,28,.55);backdrop-filter:blur(5px);cursor:pointer;touch-action:none}
+  #steerSlider .track{position:absolute;left:14px;right:14px;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:rgba(255,255,255,.25)}
+  #steerSlider .center{position:absolute;left:50%;top:8px;bottom:8px;width:2px;margin-left:-1px;background:rgba(255,215,94,.8);border-radius:1px}
+  #steerKnob{position:absolute;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(198,47,47,.85);border:2px solid rgba(255,255,255,.75);color:#fff;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center;pointer-events:none;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+  #steerSlider .end{position:absolute;top:50%;transform:translateY(-50%);color:#c9d8ee;font-size:13px;font-weight:800;pointer-events:none}
+  #steerSlider .end.l{left:7px}#steerSlider .end.r{right:7px}
+  #rpmBar{width:118px;height:7px;margin:5px 0 0 auto;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}
+  #rpmFill{height:100%;width:12%;background:#43d17c;border-radius:4px}
+  #driftTag,#surfaceTag{display:none;margin-top:5px;font-size:13px;font-weight:900;letter-spacing:.06em;color:#ffd75e}
+  #surfaceTag{color:#a9bed8;font-size:11.5px}
   #startCard{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 24px));background:rgba(8,13,24,.92);border:1px solid rgba(255,255,255,.25);border-radius:18px;padding:20px;text-align:center;backdrop-filter:blur(10px)}
   #startCard h1{font-size:34px;font-weight:900;letter-spacing:.02em}
   #startCard h1 span{color:#ff5347}
@@ -139,7 +151,9 @@
     #damage{width:112px;top:auto;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 150px)}
     #speedNum{font-size:40px}
     .btn{padding:8px 9px;font-size:13px}
-    #btnLeft,#btnRight{width:64px;height:64px}
+    #btnLeft,#btnRight{width:64px;height:58px}
+    #steerSlider{width:138px;height:42px}
+    #steerKnob{width:36px;height:36px;margin:-18px 0 0 -18px}
     #btnGas{width:68px;height:104px}#btnBrake{width:68px;height:80px}
     .btnLabel{display:none}
     #raceHud{width:min(208px,calc(100vw - 172px));min-width:0;left:46%}
@@ -244,7 +258,7 @@
     <button class="btn" data-crash="100">💥 100 mph wall</button>
     <button class="btn" data-crash="offset">💥 Offset 45 mph</button>
   </div>
-  <p style="font-size:12px;color:#9fb6d4;line-height:1.5">Keyboard: WASD / arrows drive · Space handbrake · C camera · I inspect damage · T slow-mo · R repair · H horn. Drag anywhere to look around the car, pinch or scroll to zoom.</p>
+  <p style="font-size:12px;color:#9fb6d4;line-height:1.5">Keyboard: WASD / arrows drive · Space handbrake (drift!) · C camera · I inspect damage · T slow-mo · R repair · H horn. Drag the steering slider for smooth analog steering, drag anywhere else to look around, pinch or scroll to zoom. In the air: GAS/BRAKE pitch, steer rolls, handbrake levels you out. Hit ramps, crests and barriers fast to launch.</p>
 </div>
 <div class="hud" id="damage">
   <div class="ttl"><span>DAMAGE</span><b id="dmgTotal">0%</b></div>
@@ -253,7 +267,7 @@
   <div class="dbar"><label>Wheels <span id="vWheels">100</span></label><div class="track"><div class="fill" id="fWheels"></div></div></div>
   <div class="dbar"><label>Steering <span id="vSteer">100</span></label><div class="track"><div class="fill" id="fSteer"></div></div></div>
 </div>
-<div class="hud" id="speedo"><span id="speedNum">0</span><span id="gear">N</span><div id="speedUnit">KM/H</div></div>
+<div class="hud" id="speedo"><span id="speedNum">0</span><span id="gear">N</span><div id="speedUnit">KM/H</div><div id="rpmBar"><div id="rpmFill"></div></div><div id="driftTag">🔥 DRIFT!</div><div id="surfaceTag"></div></div>
 <div class="hud" id="raceHud">
   <div id="raceTop">
     <div id="racePos">1<small>st</small></div>
@@ -295,9 +309,16 @@
 </div>
 <div class="hud" id="toast"></div>
 <div class="hud" id="touch">
-  <div class="cluster">
-    <button class="pedal" id="btnLeft" aria-label="Steer left">◀</button>
-    <button class="pedal" id="btnRight" aria-label="Steer right">▶</button>
+  <div class="cluster steerCol">
+    <div id="steerSlider" role="slider" aria-label="Steering slider — drag to steer, release to center" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+      <div class="track"></div><div class="center"></div>
+      <span class="end l">◀</span><span class="end r">▶</span>
+      <div id="steerKnob">⇔</div>
+    </div>
+    <div class="steerRow">
+      <button class="pedal" id="btnLeft" aria-label="Steer left">◀</button>
+      <button class="pedal" id="btnRight" aria-label="Steer right">▶</button>
+    </div>
   </div>
   <div class="cluster">
     <button class="pedal" id="btnHand">HANDBRAKE</button>
@@ -1184,14 +1205,30 @@ var GRAVITY_SCALE=1;
 /* ================= vehicles ================= */
 /* tough = structural toughness: >1 shrugs off hits that fold a lighter car.
    A body-on-frame pickup / van is a tank next to a lightweight sports car. */
+/* Handling character per vehicle (bicycle tire model in stepDrive):
+   mu = max lateral accel (m/s^2) on asphalt · stiff = cornering stiffness
+   wF = static front weight fraction · driveF/driveR = torque split
+   lock = low-speed steering lock (rad) · resp = steering response
+   brake = max braking decel · launch = traction-limited launch grip
+   cgH = center-of-gravity height (weight transfer + rollover)
+   roll/pitch = body lean per m/s^2 · suspF/suspZ = suspension Hz/damping
+   travel = suspension travel (m) · off = off-road penalty ignored 0..1
+   drag = aero drag factor · gears = gear count · revTop = reverse top m/s */
 var VEHICLES=[
- {id:"sedan", name:"Sedan",      icon:"🚗", L:4.7,W:1.86,bodyH:0.62,cabinH:0.58,cabinL:2.3,cabinZ:-0.15,wheelR:0.34,power:17,top:52,grip:8.5,mass:1,tough:1.0},
- {id:"sports",name:"Sports Car", icon:"🏎️", L:4.5,W:1.95,bodyH:0.5, cabinH:0.46,cabinL:1.9,cabinZ:-0.35,wheelR:0.35,power:26,top:74,grip:10,mass:0.9,tough:0.82},
- {id:"muscle",name:"Muscle Car", icon:"🔥", L:5.0,W:1.95,bodyH:0.64,cabinH:0.54,cabinL:2.0,cabinZ:-0.55,wheelR:0.37,power:24,top:64,grip:7.2,mass:1.15,tough:1.1},
- {id:"pickup",name:"Pickup",     icon:"🛻", L:5.3,W:2.0, bodyH:0.78,cabinH:0.72,cabinL:1.9,cabinZ:0.75, wheelR:0.42,power:18,top:50,grip:7.6,mass:1.35,tough:1.3},
- {id:"police",name:"Police Car", icon:"🚓", L:4.8,W:1.88,bodyH:0.62,cabinH:0.58,cabinL:2.3,cabinZ:-0.15,wheelR:0.34,power:21,top:60,grip:9,mass:1.05,tough:1.06},
- {id:"van",   name:"Van",        icon:"🚐", L:5.1,W:2.02,bodyH:0.8, cabinH:0.95,cabinL:3.9,cabinZ:0.1,  wheelR:0.38,power:15,top:46,grip:7,mass:1.4,tough:1.24},
- {id:"buggy", name:"Off-Road Buggy",icon:"🏜️",L:4.1,W:2.05,bodyH:0.55,cabinH:0.62,cabinL:1.7,cabinZ:-0.2,wheelR:0.48,power:19,top:48,grip:6.4,mass:0.8,tough:0.96}
+ {id:"sedan", name:"Sedan",      icon:"🚗", L:4.7,W:1.86,bodyH:0.62,cabinH:0.58,cabinL:2.3,cabinZ:-0.15,wheelR:0.34,power:17,top:52,grip:8.5,mass:1,tough:1.0,
+  mu:9.6,stiff:135,wF:0.58,driveF:0.85,driveR:0.15,lock:0.62,resp:11,brake:10.5,launch:0.62,cgH:0.55,roll:0.0075,pitch:0.0065,suspF:1.4,suspZ:0.72,travel:0.17,off:0.35,drag:1,gears:6,revTop:11},
+ {id:"sports",name:"Sports Car", icon:"🏎️", L:4.5,W:1.95,bodyH:0.5, cabinH:0.46,cabinL:1.9,cabinZ:-0.35,wheelR:0.35,power:26,top:74,grip:10,mass:0.9,tough:0.82,
+  mu:12.2,stiff:175,wF:0.47,driveF:0.35,driveR:0.65,lock:0.58,resp:14,brake:13.2,launch:0.95,cgH:0.42,roll:0.0042,pitch:0.004,suspF:1.9,suspZ:0.58,travel:0.11,off:0.1,drag:0.78,gears:6,revTop:12},
+ {id:"muscle",name:"Muscle Car", icon:"🔥", L:5.0,W:1.95,bodyH:0.64,cabinH:0.54,cabinL:2.0,cabinZ:-0.55,wheelR:0.37,power:24,top:64,grip:7.2,mass:1.15,tough:1.1,
+  mu:8.7,stiff:115,wF:0.55,driveF:0.05,driveR:0.95,lock:0.6,resp:10,brake:9.6,launch:0.57,cgH:0.56,roll:0.0085,pitch:0.0075,suspF:1.3,suspZ:0.62,travel:0.18,off:0.3,drag:0.95,gears:6,revTop:11},
+ {id:"pickup",name:"Pickup",     icon:"🛻", L:5.3,W:2.0, bodyH:0.78,cabinH:0.72,cabinL:1.9,cabinZ:0.75, wheelR:0.42,power:18,top:50,grip:7.6,mass:1.35,tough:1.3,
+  mu:8.3,stiff:110,wF:0.57,driveF:0.3,driveR:0.7,lock:0.55,resp:8.5,brake:8.8,launch:0.72,cgH:0.74,roll:0.01,pitch:0.007,suspF:1.15,suspZ:0.66,travel:0.24,off:0.65,drag:1.15,gears:6,revTop:10},
+ {id:"police",name:"Police Car", icon:"🚓", L:4.8,W:1.88,bodyH:0.62,cabinH:0.58,cabinL:2.3,cabinZ:-0.15,wheelR:0.34,power:21,top:60,grip:9,mass:1.05,tough:1.06,
+  mu:10.6,stiff:150,wF:0.56,driveF:0.3,driveR:0.7,lock:0.62,resp:12.5,brake:11.6,launch:0.86,cgH:0.52,roll:0.0058,pitch:0.0055,suspF:1.55,suspZ:0.7,travel:0.16,off:0.4,drag:0.96,gears:6,revTop:12},
+ {id:"van",   name:"Van",        icon:"🚐", L:5.1,W:2.02,bodyH:0.8, cabinH:0.95,cabinL:3.9,cabinZ:0.1,  wheelR:0.38,power:15,top:46,grip:7,mass:1.4,tough:1.24,
+  mu:7.9,stiff:100,wF:0.55,driveF:0.8,driveR:0.2,lock:0.52,resp:7.5,brake:8.2,launch:0.6,cgH:0.86,roll:0.0115,pitch:0.0085,suspF:1.05,suspZ:0.55,travel:0.2,off:0.35,drag:1.28,gears:5,revTop:9},
+ {id:"buggy", name:"Off-Road Buggy",icon:"🏜️",L:4.1,W:2.05,bodyH:0.55,cabinH:0.62,cabinL:1.7,cabinZ:-0.2,wheelR:0.48,power:19,top:48,grip:6.4,mass:0.8,tough:0.96,
+  mu:7.8,stiff:92,wF:0.42,driveF:0.15,driveR:0.85,lock:0.68,resp:11,brake:8.6,launch:0.74,cgH:0.6,roll:0.0105,pitch:0.008,suspF:1.0,suspZ:0.46,travel:0.32,off:0.82,drag:1.18,gears:5,revTop:12}
 ];
 var PAINTS=[0xc62f2f,0x1d5fb8,0xf5c542,0x1faa59,0xff7a1a,0x8e44ad,0xf2f2ee,0x22262b,0xff5fa2,0x17b6c9];
 
@@ -2003,11 +2040,14 @@ function hornSound(){
 }
 
 /* ================= player & traffic ================= */
-var input={gas:0,brake:0,left:0,right:0,hand:0};
+var input={gas:0,brake:0,left:0,right:0,hand:0,steerAnalog:0,sliderActive:false};
 var playerCar=null,playerSpec=VEHICLES[0],playerColor=PAINTS[0];
 var P={pos:new THREE.Vector3(0,0,-70),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,
  vy:0,grounded:true,steer:0,yawVel:0,pitchVel:0,rollVel:0,bounce:0,bounceVel:0,
- lastSlope:0,prevGround:0,shake:0,airTime:0,upsideDown:false};
+ lastSlope:0,prevGround:0,shake:0,airTime:0,upsideDown:false,
+ drive:newDriveState(),suspY:0,suspVel:0,pitchDyn:0,rollDyn:0,
+ surfGrip:1,surfDrag:1,surfName:"",groundVel:0,launchCd:0,wheelTravel:[0,0,0,0],
+ landT:0,driftT:0};
 function setPlayerCar(spec,color){
  if(playerCar)scene.remove(playerCar.group);
  playerSpec=spec;playerColor=color;
@@ -2022,13 +2062,22 @@ function syncPlayerMesh(dt){
  playerCar.group.rotation.x=-P.pitch;
  playerCar.group.rotation.z=-P.roll;
  var missing=playerCar.wheels.filter(function(w){return w.gone;}).length;
- playerCar.bodyGroup.position.y=P.bounce-missing*0.07;
- playerCar.bodyGroup.rotation.z=(playerCar.wheels[0].gone||playerCar.wheels[2].gone?0.05:0)
+ /* suspension travel + weight-transfer lean ride on the body group,
+    so the wheels stay planted while the body rolls, dives and squats */
+ playerCar.bodyGroup.position.y=P.suspY+P.bounce-missing*0.07;
+ playerCar.bodyGroup.rotation.order="YXZ";
+ playerCar.bodyGroup.rotation.x=-P.pitchDyn;
+ playerCar.bodyGroup.rotation.z=-P.rollDyn
+   +(playerCar.wheels[0].gone||playerCar.wheels[2].gone?0.05:0)
    -(playerCar.wheels[1].gone||playerCar.wheels[3].gone?0.05:0);
 }
 function teleport(x,z,yaw){
  P.pos.set(x,groundH(x,z)+0.05,z);P.vel.set(0,0,0);P.vy=0;P.yaw=yaw||0;
  P.pitch=0;P.roll=0;P.yawVel=0;P.pitchVel=0;P.rollVel=0;P.upsideDown=false;P.prevGround=P.pos.y;
+ P.grounded=true;P.airTime=0;P.suspY=0;P.suspVel=0;P.pitchDyn=0;P.rollDyn=0;
+ P.groundVel=0;P.launchCd=0;
+ var d=P.drive;d.vf=0;d.vr=0;d.yawVel=0;d.steer=0;d.gear=1;d.rpm=0.18;
+ d.spin=0;d.axS=0;d.ay=0;d.drifting=false;d.revT=0;d.shiftT=0;
  camSnap=true;syncPlayerMesh(0);
 }
 var parkedCars=[];
@@ -2102,6 +2151,219 @@ function updateTraffic(dt){
  });
 }
 
+/* ================= driving model =================
+   Bicycle tire model with slip angles: each axle makes lateral force
+   from its slip angle, saturating at mu * axle load. Weight transfer
+   moves load (and grip) between axles under braking/acceleration, the
+   friction circle trades cornering grip for drive/brake force, and the
+   handbrake cuts rear grip so the tail steps out — counter-steer makes
+   front force that catches it. Steering lock shrinks with speed so the
+   car is quick in a parking lot and stable on the highway. Gears, a
+   torque curve, traction-limited launches with wheelspin, engine
+   braking and a proper reverse complete the feel. Pure function of
+   (state, spec, input, dt, env) so it can be playtested headlessly. */
+/*DRIVE-CORE-START*/
+var GEAR_FRAC={5:[0.19,0.33,0.5,0.71,1],6:[0.155,0.26,0.39,0.55,0.73,1]};
+var GEAR_TORQUE={5:[1,0.68,0.5,0.38,0.28],6:[1,0.72,0.54,0.42,0.33,0.26]};
+var ACCEL_MUL={sedan:1,sports:0.82,muscle:0.95,pickup:0.92,police:0.9,van:0.95,buggy:0.92};
+function newDriveState(){
+ return {vf:0,vr:0,yawVel:0,steer:0,thr:0,brk:0,handS:0,steerIn:0,
+  gear:1,rpm:0.18,shiftT:0,shiftCd:0,revT:0,spin:0,axS:0,ax:0,ay:0,beta:0,
+  drifting:false,lockNow:0.6,driveA:0,brakeA:0};
+}
+function driveLockAt(spec,speed,muEff){
+ var wb=spec.L-1.84,v=Math.abs(speed);
+ if(v<6.5)return spec.lock;
+ /* full input asks for ~1.55x the grip limit at town speeds (enough to
+    rotate the car), fading to 0.95x on the highway (stable). The lock
+    is the kinematic angle plus the tire slip angle needed to actually
+    make that force — without the slip allowance the car just pushes. */
+ var demand=lerp(1.32,0.52,sstep(18,46,v));
+ var alphaAllow=1.15*muEff/spec.stiff*clamp(demand/1.32,0.34,1);
+ if(speed<0){demand*=0.45;alphaAllow*=0.5;} /* reverse stays calm */
+ return Math.min(spec.lock,Math.atan(wb*muEff*demand/(v*v))+alphaAllow);
+}
+function tireCurve(x){ /* linear, then saturates past the peak */
+ return x/Math.pow(1+Math.pow(Math.abs(x),2.5),0.4);
+}
+function stepDrive(s,spec,inp,dt,env){
+ env=env||{};
+ var grip=env.grip!==undefined?env.grip:1;
+ var dragMul=env.dragMul!==undefined?env.dragMul:1;
+ var slopeA=env.slopeA||0,grounded=env.grounded!==false;
+ var engineH=env.engineH!==undefined?env.engineH:1;
+ var steerH=env.steerH!==undefined?env.steerH:1;
+ var wheelH=env.wheelH!==undefined?env.wheelH:1;
+ var missF=env.missF||0,missR=env.missR||0,miss=missF+missR;
+ var pull=env.pull||0;
+ /* --- analog input shaping: pedals ramp, steering ramps and
+        auto-centers faster than it winds on --- */
+ var k;
+ k=1-Math.exp(-(inp.gas>s.thr?7.5:11)*dt);s.thr+=(inp.gas-s.thr)*k;
+ k=1-Math.exp(-(inp.brake>s.brk?10:14)*dt);s.brk+=(inp.brake-s.brk)*k;
+ k=1-Math.exp(-(inp.hand>s.handS?9:7)*dt);s.handS+=(inp.hand-s.handS)*k;
+ var steerTgt=clamp(inp.steer||0,-1,1);
+ var centering=Math.abs(steerTgt)<Math.abs(s.steerIn)||
+   (steerTgt!==0&&Math.sign(steerTgt)!==Math.sign(s.steerIn));
+ var sRate=(centering?8.4:5.9)*(inp.steerRate||1);
+ s.steerIn+=clamp(steerTgt-s.steerIn,-sRate*dt,sRate*dt);
+ if(!grounded||env.upsideDown){
+  s.spin=Math.max(0,s.spin-dt*2);
+  s.rpm+=(clamp(0.2+s.thr*0.55,0.18,1)-s.rpm)*Math.min(1,dt*5);
+  s.vf-=s.vf*0.045*dt;s.vr-=s.vr*0.045*dt;
+  s.ay=0;s.drifting=false;return s;
+ }
+ var wb=spec.L-1.84,a=wb*(1-spec.wF),b=wb*spec.wF;
+ var muEff=spec.mu*grip*(0.58+0.42*wheelH)*(1-miss*0.1);
+ var engineF=engineH<0.08?0:(0.15+0.85*Math.pow(engineH,0.75));
+ var effTop=spec.top*(0.35+0.65*Math.pow(engineH,0.8));
+ var peakA=spec.power*0.52*(ACCEL_MUL[spec.id]||1)*engineF;
+ var fracs=GEAR_FRAC[spec.gears],torques=GEAR_TORQUE[spec.gears];
+ if(s.gear>spec.gears)s.gear=spec.gears;
+ if(s.shiftT>0)s.shiftT-=dt;
+ if(s.shiftCd>0)s.shiftCd-=dt;
+ var vf=s.vf;
+ /* --- gears (shiftCd stops up/down hunting at a gear boundary) --- */
+ var gearTop=fracs[s.gear-1]*effTop;
+ var prevTop=s.gear>1?fracs[s.gear-2]*effTop:0;
+ if(vf>1&&s.shiftT<=0){
+  if(vf>=gearTop*0.99&&s.gear<spec.gears){
+   s.gear++;s.shiftT=clamp(3.4/spec.resp,0.2,0.42);s.shiftCd=0.75;
+  }else if(s.gear>1&&vf<prevTop*0.66&&s.shiftCd<=0){
+   s.gear--;s.shiftT=clamp(2.6/spec.resp,0.16,0.34);s.shiftCd=0.75;
+  }else if(s.gear>1&&s.thr>0.88&&s.rpm<0.42&&vf>6&&vf<gearTop*0.66&&s.shiftCd<=0){
+   s.gear--;s.shiftT=clamp(2.6/spec.resp,0.16,0.34);s.shiftCd=0.75; /* kickdown */
+  }
+  gearTop=fracs[s.gear-1]*effTop;
+  prevTop=s.gear>1?fracs[s.gear-2]*effTop:0;
+ }
+ var rpmTgt=clamp(0.24+0.76*(vf-prevTop*0.82)/Math.max(1,gearTop-prevTop*0.82),0.18,1);
+ if(s.gear===1&&vf<gearTop)rpmTgt=Math.max(rpmTgt,s.thr*0.6*(1-vf/gearTop));
+ if(vf<-0.5)rpmTgt=clamp(0.22+0.6*(-vf)/spec.revTop+s.brk*0.15,0.18,1);
+ s.rpm+=(rpmTgt-s.rpm)*Math.min(1,dt*(s.shiftT>0?10:6.5));
+ /* --- longitudinal: engine, traction, brakes, reverse, drag --- */
+ var torqueCurve=0.74+0.36*Math.sin(clamp(s.rpm,0,1)*2.67);
+ var demand=peakA*torques[s.gear-1]*torqueCurve*s.thr;
+ if(s.shiftT>0)demand*=0.12;
+ if(vf>effTop*0.96)demand*=clamp(1-(vf-effTop*0.96)/(effTop*0.1),0,1);
+ var tracCap=muEff*spec.launch*(1+clamp(vf,0,25)*0.012);
+ var spinTgt=(demand>tracCap&&s.thr>0.55&&vf<gearTop*1.25)?
+   clamp((demand-tracCap)/9,0,1):0;
+ s.spin+=(spinTgt-s.spin)*Math.min(1,dt*(spinTgt>s.spin?5:3.2));
+ var driveA=Math.min(demand,tracCap*(1.12-0.22*s.spin));
+ if(s.brk>0.25)driveA*=0.25; /* brake wins over gas */
+ s.driveA=driveA;
+ var brakeA=0,ax=driveA;
+ /* brake holds the car at a stop briefly, then reverse engages —
+    release the pedal to stay parked */
+ var holdStill=Math.abs(vf)<0.4&&s.brk>0.3&&s.thr<0.5&&s.revT<0.42;
+ if(vf>0.35){
+  brakeA=-spec.brake*Math.pow(s.brk,0.85)*Math.min(1,grip*1.12)*(0.7+0.3*wheelH);
+  s.revT=0;
+ }else if(s.brk>0.25&&s.thr<0.2){
+  s.revT+=dt;
+  if(s.revT>0.42&&vf>-spec.revTop){
+   brakeA=-peakA*0.42*s.brk*
+     clamp(1-(-vf-spec.revTop*0.85)/(spec.revTop*0.3),0,1);
+  }
+ }else s.revT=Math.max(0,s.revT-dt*2);
+ s.brakeA=brakeA;ax+=brakeA;
+ if(s.thr<0.05&&vf>0.5)ax-=(0.45+(spec.gears-s.gear)*0.16)*clamp(vf/6,0,1);
+ ax-=Math.sign(vf)*(0.22*dragMul+(dragMul-1)*0.85)*clamp(Math.abs(vf)/3,0,1);
+ ax-=vf*Math.max(0,dragMul-1)*0.16; /* plowing through grass/sand */
+ ax-=vf*Math.abs(vf)*0.0005*spec.drag+vf*0.008;
+ ax-=Math.sign(vf)*miss*0.9*clamp(Math.abs(vf)/4,0,1);
+ ax+=(env.extraDrag? -Math.sign(vf)*env.extraDrag*clamp(Math.abs(vf)/4,0,1):0);
+ ax+=slopeA;
+ if(holdStill){ax=0;s.spin=Math.max(0,s.spin-dt*3);}
+ var vfBefore=vf;
+ vf+=ax*dt;
+ if(vfBefore>0&&vf<0&&s.brk>0.1)vf=0;      /* brake to a stop, then reverse */
+ if(s.handS>0.02&&Math.abs(vf)>0.01){
+  var handDec=s.handS*(2.4+Math.abs(vf)*0.14)*dt;
+  vf-=Math.sign(vf)*Math.min(Math.abs(vf),handDec);
+ }
+ if(holdStill)vf=0;
+ s.vf=vf;s.ax=ax;
+ /* --- lateral: bicycle model with load transfer + friction circle --- */
+ var wFd=clamp(spec.wF-s.axS*spec.cgH/(wb*9.8),0.16,0.84),wRd=1-wFd;
+ var fxF=clamp((driveA*spec.driveF+Math.abs(brakeA)*0.68)/Math.max(muEff*wFd,0.1),0,0.92);
+ var fxR=clamp((driveA*spec.driveR+Math.abs(brakeA)*0.32)/Math.max(muEff*wRd,0.1),0,0.92);
+ var capF=muEff*wFd*Math.sqrt(Math.max(0.34,1-fxF*fxF*0.62));
+ var capR=muEff*wRd*Math.sqrt(Math.max(0.34,1-fxR*fxR*0.62))*(1-s.handS*0.72);
+ var stiffF=spec.stiff*(0.6+0.4*wheelH);
+ /* rear-biased stiffness = stable understeer gradient; rear-drive
+    cars give some of it back so the tail can still step out */
+ var Cf=stiffF*wFd*0.96*(1-missF*0.45);
+ var Cr=stiffF*wRd*(1.16-0.18*spec.driveR)*(1-missR*0.4)*(1-s.handS*0.42);
+ s.lockNow=driveLockAt(spec,vf,muEff);
+ var steerTgtA=s.steerIn*s.lockNow*(0.4+0.6*steerH);
+ s.steer+=(steerTgtA-s.steer)*(1-Math.exp(-spec.resp*dt));
+ var steerEff=s.steer+pull;
+ var vfEff=(vf<0?-1:1)*Math.max(Math.abs(vf),2.4);
+ var alphaF=steerEff-(s.vr+a*s.yawVel)/vfEff;
+ var alphaR=-(s.vr-b*s.yawVel)/vfEff;
+ var spdF=sstep(0.4,2.6,Math.abs(vf));
+ var FyF=capF*tireCurve(Cf*alphaF/Math.max(capF,0.01))*spdF;
+ var FyR=capR*tireCurve(Cr*alphaR/Math.max(capR,0.01))*spdF;
+ s.ay=FyF+FyR;
+ s.vr+=(s.ay-s.yawVel*vf)*dt;
+ var kIz=(wb*wb/4)*1.18*(0.85+spec.mass*0.15);
+ s.yawVel+=((a*FyF-b*FyR)/kIz)*dt;
+ /* parking-lot + reverse: kinematic steering takes over */
+ var kinR=clamp(vf*Math.tan(clamp(steerEff,-0.7,0.7))/wb,-0.85,0.85);
+ var kinBlend=Math.max(sstep(4.6,1.6,Math.abs(vf)),sstep(-0.5,-2.5,vf));
+ if(kinBlend>0)s.yawVel+=(kinR-s.yawVel)*Math.min(1,dt*9*kinBlend);
+ s.vr*=Math.exp(-dt*(2.4*sstep(4,0.5,Math.abs(vf))+(vf<-0.5?1.7:0)));
+ /* power fishtail: spinning rear tires + steering = tail steps out */
+ if(s.spin>0.55&&Math.abs(s.steerIn)>0.25&&spec.driveR>0.7&&vf>2)
+  s.yawVel+=Math.sign(s.steerIn)*s.spin*0.3*dt;
+ s.beta=Math.atan2(s.vr,Math.max(Math.abs(vf),0.1));
+ /* stability assist: yaw beyond the grip limit is damped back, so a
+    drift is catchable instead of an endless spin (handbrake loosens it) */
+ if(Math.abs(vf)>6){
+  var rCap=muEff/Math.abs(vf)*(s.handS>0.4?2.7:1.85);
+  if(Math.abs(s.yawVel)>rCap)
+   s.yawVel+=(Math.sign(s.yawVel)*rCap-s.yawVel)*Math.min(1,dt*2.2);
+  /* counter-steering into a slide actively catches it */
+  if(Math.abs(s.beta)>0.22&&s.steerIn!==0&&
+     Math.sign(s.steerIn)!==Math.sign(s.yawVel))
+   s.yawVel*=Math.exp(-dt*1.15);
+ }
+ /* a big sideways slide scrubs speed off the tires, which is what
+    lets a drift settle instead of spinning forever */
+ if(Math.abs(s.beta)>0.55)
+  s.vr*=Math.exp(-dt*clamp((Math.abs(s.beta)-0.55)*3.2,0,2.4));
+ s.drifting=Math.abs(s.beta)>0.2&&Math.hypot(vf,s.vr)>9;
+ s.axS+=(ax-s.axS)*Math.min(1,dt*7);
+ return s;
+}
+/*DRIVE-CORE-END*/
+
+/* surface under the car: grip + rolling drag by zone/road/off-road */
+function surfaceAt(x,z){
+ if(rampH(x,z)>terrainH(x,z)+0.12)return{grip:1,drag:1,name:""};
+ if(Math.abs(x)<235&&Math.abs(z)<235)return{grip:1.02,drag:1,name:""};
+ if(x>-1015&&x<-505&&z>-775&&z<-305)return{grip:1,drag:1,name:""};
+ if(x>425&&x<1035&&z>-905&&z<-325)return{grip:1,drag:1,name:""};
+ if(x>-1145&&x<-375&&Math.abs(z-760)<23)return{grip:1.03,drag:1,name:""};
+ for(var i=0;i<ROAD_CORRIDORS.length;i++){var c=ROAD_CORRIDORS[i];
+  if(x<Math.min(c[0],c[2])-16||x>Math.max(c[0],c[2])+16||
+     z<Math.min(c[1],c[3])-16||z>Math.max(c[1],c[3])+16)continue;
+  var d=segDist(x,z,c[0],c[1],c[2],c[3]).d;
+  if(d<8.6)return{grip:1,drag:1,name:""};
+  if(d<14)return{grip:0.84,drag:1.18,name:"SHOULDER"};
+ }
+ if(x>-330&&x<370&&z>510&&z<1230&&distToPath(x,z,SWITCHBACK)<7.6)
+  return{grip:1,drag:1,name:""};
+ if(x>630&&x<1110&&z>150&&z<690&&distToPath(x,z,TRAIL)<5.2)
+  return{grip:0.8,drag:1.18,name:"DIRT TRAIL"};
+ var dd=Math.hypot(x-830,z-280)/520;
+ if(dd<0.92)return{grip:0.56,drag:1.65,name:"SAND"};
+ if(terrainH(x,z)>26)return{grip:0.62,drag:1.4,name:"ROCK"};
+ return{grip:0.68,drag:1.28,name:"OFF-ROAD"};
+}
+
 /* ================= physics ================= */
 var timeScale=1,slowmo=false;
 function localPoint(world){
@@ -2154,6 +2416,18 @@ function collideCircle(cx,cz,r,ob){
  return {nx:nx,nz:nz,pen:pen,qx:typeof qx!=="undefined"?qx:cx,qz:typeof qz!=="undefined"?qz:cz};
 }
 var LOOP={active:false,a:0,v:0,cx:730,cy:13,cz:-620,R:13};
+function wrapAngle(a){
+ a=(a+Math.PI)%(Math.PI*2);if(a<0)a+=Math.PI*2;return a-Math.PI;
+}
+/* how far the body extends below the origin when rolled/pitched over,
+   so a tumbling car rests on its side/roof instead of clipping through */
+function bodyExtent(roll,pitch,spec){
+ var tilt=Math.max(Math.abs(wrapAngle(roll)),Math.abs(wrapAngle(pitch)));
+ if(tilt<0.35)return 0;
+ var er=Math.abs(Math.sin(roll))*(spec.W/2)+Math.max(0,-Math.cos(roll))*1.35;
+ var ep=Math.abs(Math.sin(pitch))*(spec.L/2-0.4)+Math.max(0,-Math.cos(pitch))*1.35;
+ return clamp(Math.max(er,ep)-0.12,0,1.45)*sstep(0.35,0.8,tilt);
+}
 function physicsStep(dt){
  var spec=playerCar.spec,st=playerCar.stats;
  var inp=(camMode==="free"||(typeof RACE!=="undefined"&&RACE&&RACE.state==="countdown"))?{gas:0,brake:0,left:0,right:0,hand:0}:input;
@@ -2178,6 +2452,7 @@ function physicsStep(dt){
   }else if(a>=Math.PI*2){
    LOOP.active=false;P.pos.y=groundH(P.pos.x,P.pos.z);P.pitch=0;P.vy=0;
    P.vel.set(0,0,Math.max(LOOP.v,6));P.grounded=true;
+   P.drive.vf=Math.max(LOOP.v,6);P.drive.vr=0;P.prevGround=P.pos.y;
    toast("\uD83C\uDFC6 Loop complete!");
   }
   playerCar.wheels.forEach(function(w){if(!w.gone){w.spin+=LOOP.v*dt/spec.wheelR;w.spinG.rotation.x=w.spin;}});
@@ -2188,172 +2463,284 @@ function physicsStep(dt){
  var vf=P.vel.x*fwd.x+P.vel.z*fwd.z;
  var vr=P.vel.x*right.x+P.vel.z*right.z;
  var speed=Math.hypot(P.vel.x,P.vel.z);
- /* steering */
- var steerTarget=(inp.left-inp.right)*(0.58/(1+speed*0.045))*(0.42+0.58*st.steering/100);
- var steerRate=5.2*(0.3+st.steering/100*0.7);
- P.steer+=(steerTarget-P.steer)*Math.min(1,steerRate*dt);
+ /* surface grip/drag, smoothed so crossing an edge doesn't snap */
+ var surf=surfaceAt(P.pos.x,P.pos.z);
+ var gripEff=1-(1-surf.grip)*(1-spec.off);
+ var dragEff=1+(surf.drag-1)*(1-spec.off*0.72);
+ var surfK=Math.min(1,dt*3.2);
+ P.surfGrip+=(gripEff-P.surfGrip)*surfK;
+ P.surfDrag+=(dragEff-P.surfDrag)*surfK;
+ P.surfName=surf.name;
+ /* slope gravity along heading */
+ var gHere=groundH(P.pos.x,P.pos.z);
+ var gF=groundH(P.pos.x+fwd.x*3.2,P.pos.z+fwd.z*3.2);
+ var slope=(gF-gHere)/3.2;
+ var slopeA=P.grounded?-9.4*GRAVITY_SCALE*slope/Math.sqrt(1+slope*slope):0;
  var missingFront=playerCar.wheels.slice(0,2).filter(function(w){return w.gone;}).length;
- var missing=playerCar.wheels.filter(function(w){return w.gone;}).length;
- if(P.grounded&&!P.upsideDown){
-  var wheelbase=spec.L-1.84;
-  var yawRate=P.steer*vf/Math.max(2.2,wheelbase)*1.55;
-  yawRate=clamp(yawRate,-1.9,1.9)*(1-missingFront*0.34);
-  if(inp.hand&&Math.abs(vf)>6)yawRate*=1.45;
-  P.yawVel=lerp(P.yawVel,yawRate,Math.min(1,dt*7));
-  /* bent steering / toe-out wheels pull hard toward the damaged side */
-  var pullDir=playerCar.wheels[0].dmg+playerCar.wheels[2].dmg>
-              playerCar.wheels[1].dmg+playerCar.wheels[3].dmg?-1:1;
-  P.yawVel+=(100-st.steering)*0.0016*Math.sign(vf)*pullDir*clamp(Math.abs(vf)/14,0,1);
-  if(inp.brake&&vf>4)P.yawVel+=(100-st.steering)*0.0011*pullDir; /* brake pull */
- }else{
-  P.yawVel*=Math.max(0,1-dt*0.25);
- }
+ var missingRear=playerCar.wheels.slice(2).filter(function(w){return w.gone;}).length;
+ var missing=missingFront+missingRear;
+ /* bent alignment pulls the steering toward the damaged side */
+ var pullDir=playerCar.wheels[0].dmg+playerCar.wheels[2].dmg>
+             playerCar.wheels[1].dmg+playerCar.wheels[3].dmg?-1:1;
+ var pull=(100-st.steering)/100*0.05*pullDir+
+   (inp.brake&&vf>4?(100-st.steering)/100*0.03*pullDir:0);
+ var bentDrag=0,openParts=0;
+ playerCar.wheels.forEach(function(w){bentDrag+=w.bend;});
+ Object.keys(playerCar.parts).forEach(function(k){
+  if(playerCar.parts[k].state==="open")openParts++;});
+ var steerInp=inp.sliderActive?inp.steerAnalog:((inp.left||0)-(inp.right||0));
+ var d=P.drive;
+ d.vf=vf;d.vr=vr;d.yawVel=P.yawVel;d.steer=P.steer;
+ stepDrive(d,spec,{gas:inp.gas||0,brake:inp.brake||0,hand:inp.hand||0,
+   steer:steerInp,steerRate:inp.sliderActive?2.4:1},dt,
+  {grip:P.surfGrip,dragMul:P.surfDrag,slopeA:slopeA,grounded:P.grounded,
+   upsideDown:P.upsideDown,engineH:st.engine/100,steerH:st.steering/100,
+   wheelH:st.wheels/100,missF:missingFront,missR:missingRear,pull:pull,
+   extraDrag:openParts*0.14+bentDrag*0.4});
+ vf=d.vf;vr=d.vr;P.yawVel=d.yawVel;P.steer=d.steer;
+ if(inp.gas&&st.engine<40&&st.engine>4&&d.thr>0.5)
+  st.engine=Math.max(4,st.engine-dt*0.7); /* hurt engine cooks itself */
+ if(d.drifting){P.driftT+=dt;
+  if(P.driftT>3&&!P.driftToasted){P.driftToasted=true;toast("🔥 Drift held! Counter-steer to catch it");}
+ }else{P.driftT=0;P.driftToasted=false;}
  P.yaw+=P.yawVel*dt;
- /* recompute axes after yaw change */
- fwd={x:Math.sin(P.yaw),z:Math.cos(P.yaw)};right={x:Math.cos(P.yaw),z:-Math.sin(P.yaw)};
- vf=P.vel.x*fwd.x+P.vel.z*fwd.z;vr=P.vel.x*right.x+P.vel.z*right.z;
- if(P.grounded&&!P.upsideDown){
-  var engineHealth=st.engine<8?0:(0.14+0.86*Math.pow(st.engine/100,0.75));
-  var effTop=spec.top*(0.3+0.7*st.engine/100);
-  if(inp.gas){
-   var topFactor=clamp(1-vf/effTop,0,1);
-   vf+=spec.power*engineHealth*(0.35+0.65*topFactor)*dt*(1-missing*0.17);
-   /* smashed radiator: a hurt engine cooks itself if you keep flooring it */
-   if(st.engine<40)st.engine=Math.max(4,st.engine-dt*0.7);
-  }
-  if(inp.brake){
-   if(vf>0.6)vf-=30*dt*(1-missing*0.14);
-   else vf=Math.max(-13,vf-spec.power*0.55*engineHealth*dt);
-  }
-  if(inp.hand){vf-=vf*Math.min(1,1.7*dt);}
-  var grip=spec.grip*(inp.hand?1.15:1)*(1-missing*0.2)*(0.55+0.45*st.wheels/100);
-  vr*=Math.exp(-grip*dt);
-  /* drag: missing/bent wheels scrape, open panels catch the wind */
-  var bentDrag=0,openParts=0;
-  playerCar.wheels.forEach(function(w){bentDrag+=w.bend;});
-  Object.keys(playerCar.parts).forEach(function(k){
-   if(playerCar.parts[k].state==="open")openParts++;});
-  vf-=vf*(0.055+Math.abs(vf)*0.0016+missing*0.11+bentDrag*0.09+openParts*0.035)*dt;
-  if(missing>0&&Math.abs(vf)>0.4)vf-=Math.sign(vf)*missing*1.15*dt; /* grinding hub */
-  if(!inp.gas&&!inp.brake)vf-=vf*0.2*dt;
- }else{
-  vf-=vf*0.06*dt;vr-=vr*0.06*dt;
- }
+ fwd={x:Math.sin(P.yaw),z:Math.cos(P.yaw)};
+ right={x:Math.cos(P.yaw),z:-Math.sin(P.yaw)};
  P.vel.x=fwd.x*vf+right.x*vr;
  P.vel.z=fwd.z*vf+right.z*vr;
- /* slope gravity along ground */
- var gHere=groundH(P.pos.x,P.pos.z);
- if(P.grounded){
-  var gF=groundH(P.pos.x+fwd.x*3,P.pos.z+fwd.z*3);
-  var slope=(gF-gHere)/3;
-  P.vel.x-=fwd.x*slope*7.5*GRAVITY_SCALE*dt;
-  P.vel.z-=fwd.z*slope*7.5*GRAVITY_SCALE*dt;
- }
  P.pos.x+=P.vel.x*dt;P.pos.z+=P.vel.z*dt;
- /* vertical */
+ /* ---- vertical: launch off crests/ramps/edges, air control, landing ---- */
  var groundY=groundH(P.pos.x,P.pos.z);
- var slopeRate=dt>0?(groundY-P.prevGround)/dt:0;
+ var rawGroundVel=dt>0?(groundY-P.prevGround)/dt:0;
+ P.groundVel=lerp(P.groundVel,clamp(rawGroundVel,-22,22),0.45);
+ if(P.launchCd>0)P.launchCd-=dt;
+ if(P.landT>0)P.landT-=dt;
  if(P.grounded){
-  if(groundY<P.pos.y-0.85&&P.lastSlope>2.2&&speed>7){
-   P.grounded=false;P.vy=P.lastSlope*0.94;P.airTime=0;
-  }else if(groundY<P.pos.y-1.6&&speed>9){
-   P.grounded=false;P.vy=Math.max(0,P.lastSlope*0.5);P.airTime=0;
+  var predicted=P.pos.y+P.groundVel*dt-4.9*GRAVITY_SCALE*dt*dt;
+  if(speed>6.5&&groundY<predicted-0.1&&P.groundVel>-6&&!P.upsideDown){
+   /* ground fell away below the ballistic arc: you're airborne */
+   P.grounded=false;P.airTime=0;
+   P.vy=clamp(P.groundVel,-4,15);
+   P.pitchVel=clamp((slope-P.lastSlope)*speed*0.05,-0.6,0.8);
+   if(P.vy>3.4)toast("🚀 Airborne! GAS/BRAKE pitch · steer rolls · handbrake levels");
+  }else if(groundY<P.pos.y-1.7&&speed>3.5&&!P.upsideDown){
+   P.grounded=false;P.airTime=0;P.vy=Math.min(0,P.groundVel*0.4);
   }else{
+   var rise=groundY-P.pos.y;
+   if(rise>0.02)P.suspVel-=clamp(rawGroundVel,0,12)*dt*2.4;
+   if(rawGroundVel>7&&speed>12)P.pitchVel+=0.25*dt*8; /* sharp bump kick */
    P.pos.y=groundY;P.vy=0;
-   if(slopeRate>-3)P.lastSlope=lerp(P.lastSlope,clamp(slopeRate,-14,16),0.5);
+   P.lastSlope=lerp(P.lastSlope,clamp(slope,-1.2,1.2),0.4);
   }
  }
  if(!P.grounded){
   P.airTime+=dt;
   P.vy-=9.8*GRAVITY_SCALE*dt;
   P.pos.y+=P.vy*dt;
-  P.pitchVel+=(inp.gas?-0.25:inp.brake?0.3:0)*dt;
+  /* air control, stunt-game style */
+  P.pitchVel+=(d.thr*1.05-d.brk*1.3)*dt;
+  P.rollVel+=d.steerIn*1.55*dt;
+  P.yawVel+=d.steerIn*0.2*dt;
+  if(d.handS>0.25){ /* handbrake levels the car toward flat */
+   var lvl=d.handS*2.4*dt;
+   P.pitchVel+=(clamp(-wrapAngle(P.pitch),-1,1)*2.4-P.pitchVel)*lvl;
+   P.rollVel+=(clamp(-wrapAngle(P.roll),-1,1)*2.4-P.rollVel)*lvl;
+  }
+  P.pitchVel=clamp(P.pitchVel*Math.exp(-dt*0.22),-3.4,3.4);
+  P.rollVel=clamp(P.rollVel*Math.exp(-dt*0.22),-3.4,3.4);
   P.pitch+=P.pitchVel*dt;P.roll+=P.rollVel*dt;
-  P.pitchVel*=Math.max(0,1-dt*0.4);P.rollVel*=Math.max(0,1-dt*0.4);
-  if(P.pos.y<=groundY){
-   var fall=-P.vy;P.pos.y=groundY;
-   P.grounded=true;
-   if(fall>3.2){
-    P.bounceVel=-fall*0.16;
-    var roofHit=Math.abs(((P.roll+Math.PI)%(Math.PI*2))-Math.PI)>2.1;
-    registerImpact(new THREE.Vector3(P.pos.x,P.pos.y+(roofHit?1.5:0.3),P.pos.z),
-     new THREE.Vector3(0,-1,0),fall*(roofHit?1.5:0.85));
-    burstSparks(new THREE.Vector3(P.pos.x,P.pos.y+0.3,P.pos.z),18,fall);
-    for(var i=0;i<14;i++)emit(dust,P.pos.x+rand(-1.6,1.6),P.pos.y+0.3,P.pos.z+rand(-1.6,1.6),
-     rand(-3,3),rand(0.6,2.4),rand(-3,3),rand(0.7,1.5),0.72,0.66,0.55);
-    if(roofHit){P.upsideDown=true;toast("🙃 You're upside down! Menu → Reset");}
+  if(Math.abs(P.pitch)>5.6&&P.airTime>0.6&&!P.flipToasted){
+   P.flipToasted=true;toast("🤸 FLIP! Land it flat!");}
+  var contactY=groundY+bodyExtent(P.roll,P.pitch,spec);
+  if(P.pos.y<=contactY&&P.vy<=0.6){
+   var fall=-P.vy;
+   P.pos.y=contactY;
+   var rollW=wrapAngle(P.roll),pitchW=wrapAngle(P.pitch);
+   var flatness=clamp(1-(Math.abs(rollW)+Math.abs(pitchW))/1.5,0,1);
+   var onWheels=Math.abs(rollW)<0.62&&Math.abs(pitchW)<0.75;
+   P.suspVel-=clamp(fall*0.85,0,spec.travel*10);
+   P.bounceVel-=fall*0.05;
+   var landPower=fall*(onWheels?(0.5+(1-flatness)*0.95):1.3)*(1-spec.travel*0.85);
+   if(landPower>2.6){
+    var lowSide=rollW>0.4?1:(rollW<-0.4?-1:0);
+    registerImpact(new THREE.Vector3(P.pos.x+right.x*lowSide*0.7,
+      P.pos.y+(onWheels?0.3:1.2),P.pos.z+right.z*lowSide*0.7),
+     new THREE.Vector3(0,-1,0),landPower);
    }
-   P.vy=0;P.pitchVel=0;P.rollVel=0;
+   if(fall>2.4){
+    for(var di=0;di<Math.min(26,6+fall*2);di++)
+     emit(dust,P.pos.x+rand(-1.7,1.7),P.pos.y+0.25,P.pos.z+rand(-1.7,1.7),
+      rand(-3.4,3.4),rand(0.5,2.4),rand(-3.4,3.4),rand(0.7,1.5),0.72,0.66,0.55);
+    P.shake=Math.min(1.1,P.shake+fall*0.028);
+   }
+   if(onWheels){
+    P.grounded=true;P.upsideDown=false;P.vy=0;
+    P.pitch=pitchW;P.roll=rollW;P.flipToasted=false;
+    /* tires bite: slide scrubbed, yaw straightened, momentum kept */
+    var scrub=0.25+flatness*0.45;
+    vr*=1-scrub;vf*=1-clamp(fall*0.006,0,0.09);
+    d.vf=vf;d.vr=vr;
+    P.vel.x=fwd.x*vf+right.x*vr;P.vel.z=fwd.z*vf+right.z*vr;
+    P.yawVel*=0.55;P.pitchVel*=0.25;P.rollVel*=0.3;
+    P.landT=0.32;
+    if(fall>7.5)toast("💥 Heavy landing — suspension took it");
+    else if(P.airTime>1.15)toast("🛬 Landed it!");
+   }else{
+    /* tumble: small dead bounce, angular energy shed, secondary hits */
+    P.vy=fall*0.13;
+    P.pitchVel*=0.52;P.rollVel*=0.52;P.yawVel*=0.68;
+    P.vel.x*=0.8;P.vel.z*=0.8;
+    burstSparks(new THREE.Vector3(P.pos.x,P.pos.y+0.5,P.pos.z),
+     Math.min(40,8+fall*3|0),fall);
+    if(Math.abs(P.rollVel)<0.4&&Math.abs(P.pitchVel)<0.4&&speed<2.6&&P.vy<0.9){
+     P.grounded=true;P.vy=0;P.flipToasted=false;
+     if(Math.abs(rollW)>2.1){P.upsideDown=true;toast("🙃 Upside down! Hold HANDBRAKE to flip back, or Menu → Reset");}
+     else if(Math.abs(rollW)>0.9)toast("On your side! Hold HANDBRAKE to rock back onto your wheels");
+    }
+   }
   }
  }
  P.prevGround=groundY;
- /* orientation from terrain when grounded */
- if(P.grounded&&!P.upsideDown){
-  var wb=spec.L/2-0.6,tr=spec.W/2;
-  var gF2=groundH(P.pos.x+fwd.x*wb,P.pos.z+fwd.z*wb);
-  var gB2=groundH(P.pos.x-fwd.x*wb,P.pos.z-fwd.z*wb);
-  var gL=groundH(P.pos.x-right.x*tr,P.pos.z-right.z*tr);
-  var gR=groundH(P.pos.x+right.x*tr,P.pos.z+right.z*tr);
-  var pitchT=Math.atan2(gF2-gB2,wb*2);
-  var rollT=clamp(Math.atan2(gL-gR,tr*2),-0.85,0.85)
-    +clamp(vr*0.012,-0.14,0.14); /* body roll in corners */
-  P.pitch=lerp(P.pitch,pitchT,Math.min(1,dt*6));
-  P.roll=lerp(P.roll,rollT,Math.min(1,dt*6));
-  if(Math.abs(P.roll)>1.25){P.upsideDown=true;}
+ /* ---- orientation from terrain + weight transfer + rollover ---- */
+ var wb2=spec.L/2-0.7,tr=spec.W/2-0.1;
+ var gF2=groundH(P.pos.x+fwd.x*wb2,P.pos.z+fwd.z*wb2);
+ var gB2=groundH(P.pos.x-fwd.x*wb2,P.pos.z-fwd.z*wb2);
+ var gL=groundH(P.pos.x-right.x*tr,P.pos.z-right.z*tr);
+ var gR=groundH(P.pos.x+right.x*tr,P.pos.z+right.z*tr);
+ if(P.grounded&&!P.upsideDown&&Math.abs(wrapAngle(P.roll))<0.9){
+  var pitchT=Math.atan2(gF2-gB2,wb2*2);
+  var rollT=clamp(Math.atan2(gL-gR,tr*2),-0.8,0.8);
+  var oRate=Math.min(1,dt*(P.landT>0?7.5:3.4+speed*0.055));
+  if(Math.abs(P.rollVel)>0.15){P.roll+=P.rollVel*dt;P.rollVel*=Math.exp(-dt*2.2);}
+  if(Math.abs(P.roll)<0.45)P.roll=lerp(P.roll,rollT,oRate);
+  P.pitch=lerp(P.pitch,pitchT,oRate);
+  /* wheels dig in: a big sideways slide trips tall vehicles over */
+  if(Math.abs(vr)>6.5&&Math.abs(d.beta)>0.62&&speed>11){
+   P.rollVel+=Math.sign(vr)*(Math.abs(vr)-6.5)*spec.cgH*0.6*dt;
+   if(Math.abs(P.rollVel)>0.5&&Math.abs(P.roll)>0.36){
+    P.grounded=false;P.airTime=0;P.vy=Math.max(P.vy,1.5);
+    toast("🌀 Rollover!");
+   }
+  }
+  if(Math.abs(P.roll)>1.3&&speed>5){
+   P.grounded=false;P.airTime=0;P.vy=Math.max(P.vy,1);
+  }
  }
- /* suspension bounce spring */
- P.bounceVel+=(-P.bounce*90-P.bounceVel*11)*dt;
+ /* self-right: hold handbrake on your side/roof to rock back over */
+ if(P.grounded&&(P.upsideDown||Math.abs(wrapAngle(P.roll))>0.9)&&inp.hand){
+  P.rollVel+=clamp(-wrapAngle(P.roll),-1,1)*3.4*dt;
+  if(Math.abs(P.rollVel)>0.85){
+   P.grounded=false;P.upsideDown=false;P.airTime=0;P.vy=1.6;
+   toast("🔄 Rocking back over…");
+  }
+ }
+ /* ---- suspension spring + body lean from weight transfer ---- */
+ var suspOmega=6.2832*spec.suspF;
+ var bumpT=P.grounded?
+   clamp(((gF2+gB2+gL+gR)/4-groundY)*0.5,-spec.travel,spec.travel*0.7):0;
+ var suspT=bumpT-clamp(d.axS,0,8)*0.004+clamp(-d.axS,0,11)*0.0016;
+ P.suspVel+=((suspT-P.suspY)*suspOmega*suspOmega-
+   2*spec.suspZ*suspOmega*P.suspVel)*dt;
+ P.suspY+=P.suspVel*dt;
+ if(P.suspY<-spec.travel*1.3){P.suspY=-spec.travel*1.3;P.suspVel=Math.max(P.suspVel,0);}
+ if(P.suspY>spec.travel*0.95){P.suspY=spec.travel*0.95;P.suspVel=Math.min(P.suspVel,0);}
+ var pitchDynT=clamp(d.axS*spec.pitch,-0.095,0.075);
+ var rollDynT=clamp(-d.ay*spec.roll,-0.15,0.15);
+ P.pitchDyn+=(pitchDynT-P.pitchDyn)*Math.min(1,dt*6);
+ P.rollDyn+=(rollDynT-P.rollDyn)*Math.min(1,dt*5.5);
+ /* impact shudder spring (crash bounce lives here, not in the body) */
+ P.bounceVel+=(-P.bounce*110-P.bounceVel*13)*dt;
  P.bounce+=P.bounceVel*dt;
- /* weight transfer */
- P.bounceVel+=((inp.gas?-0.35:0)+(inp.brake&&vf>2?0.5:0))*dt*2.2;
+ /* per-wheel travel over bumps */
+ playerCar.wheels.forEach(function(w,i){
+  if(w.gone){P.wheelTravel[i]=0;return;}
+  var wx=P.pos.x+right.x*w.x+fwd.x*w.z,wz=P.pos.z+right.z*w.x+fwd.z*w.z;
+  var wg=groundH(wx,wz);
+  var target=P.grounded?clamp((wg-groundY)*0.6,-spec.travel,spec.travel)
+                        :-spec.travel*0.55; /* droop in the air */
+  P.wheelTravel[i]+=(target-P.wheelTravel[i])*Math.min(1,dt*14);
+ });
 
  collideWorld(dt);
  /* world bounds */
  P.pos.x=clamp(P.pos.x,-WORLD,WORLD);P.pos.z=clamp(P.pos.z,-WORLD,WORLD);
- /* wheels visual */
- playerCar.wheels.forEach(function(w){
+ /* wheels visual: driven wheels spin up under wheelspin, rears lock
+    under handbrake, fronts show the (speed-sensitive) steer angle */
+ playerCar.wheels.forEach(function(w,i){
   if(w.gone)return;
-  w.spin+=vf*dt/spec.wheelR;w.spinG.rotation.x=w.spin;
+  var spinRate=(vf+d.spin*9*(w.front?spec.driveF:spec.driveR)*2)/spec.wheelR;
+  if(!w.front&&d.handS>0.4)spinRate*=1-d.handS*0.92;
+  w.spin+=spinRate*dt;w.spinG.rotation.x=w.spin;
   w.steerG.rotation.y=(w.front?P.steer*(w.dmg>18?0.5:1):0)+w.toe;
-  /* bent rim: camber + once-per-revolution wobble and hop */
   w.steerG.rotation.z=w.camber+Math.sin(w.spin)*w.bend*0.55;
-  w.steerG.position.y=w.homePos.y+Math.abs(Math.sin(w.spin))*w.bend*0.16*clamp(Math.abs(vf)/9,0,1);
+  w.steerG.position.y=w.homePos.y+P.wheelTravel[i]+
+    Math.abs(Math.sin(w.spin))*w.bend*0.16*clamp(Math.abs(vf)/9,0,1);
   w.steerG.position.x=w.homePos.x+(w.pushX||0)+Math.cos(w.spin)*w.bend*0.1*w.side;
   w.steerG.position.z=w.homePos.z+(w.pushZ||0);
  });
  syncPlayerMesh(dt);
 }
-
-function resolveHit(hit,contactY,extraVel){
+function resolveHit(hit,contactY,extraVel,dt){
  if(!hit)return;
+ var spec=playerCar.spec;
  P.pos.x+=hit.nx*hit.pen;P.pos.z+=hit.nz*hit.pen;
  var vn=P.vel.x*hit.nx+P.vel.z*hit.nz;
  var closing=-vn+(extraVel?(extraVel.x*hit.nx+extraVel.z*hit.nz):0);
  if(vn<0){
-  /* crumple absorbs the hit: hard crashes stop dead, light taps bounce */
-  var rest=clamp(0.3-closing*0.009,0.03,0.3);
+  /* Momentum, not a spring: the crumple zone absorbs the normal
+     velocity, so a hard hit stops dead with a shudder instead of
+     bouncing back like a toy. Only light taps rebound a little. */
+  var rest=clamp(0.2-closing*0.011,0,0.2)*(1.18-spec.tough*0.28);
+  if(closing>14)rest*=0.3;
   var tx=P.vel.x-vn*hit.nx,tz=P.vel.z-vn*hit.nz;
-  var tangDamp=clamp(0.93-closing*0.007,0.7,0.93);
+  /* tangential friction: an impact scrubs the slide along the wall,
+     grinding contact just drags */
+  var tangDamp=closing>2.2?Math.exp(-clamp(closing*0.03,0,0.6))
+                           :Math.exp(-1.7*(dt||0.008));
   P.vel.x=tx*tangDamp-vn*rest*hit.nx;
   P.vel.z=tz*tangDamp-vn*rest*hit.nz;
  }
  if(extraVel){P.vel.x+=extraVel.x;P.vel.z+=extraVel.z;}
  if(closing>2){
   var fwdC={x:Math.sin(P.yaw),z:Math.cos(P.yaw)};
-  var ext=(Math.abs(hit.nx*fwdC.x+hit.nz*fwdC.z)*playerCar.spec.L/2
-          +Math.abs(hit.nx*fwdC.z-hit.nz*fwdC.x)*playerCar.spec.W/2)*0.94;
+  var ext=(Math.abs(hit.nx*fwdC.x+hit.nz*fwdC.z)*spec.L/2
+          +Math.abs(hit.nx*fwdC.z-hit.nz*fwdC.x)*spec.W/2)*0.94;
   var contact=new THREE.Vector3(
    hit.qx!==undefined?hit.qx:P.pos.x-hit.nx*ext,
    contactY!==undefined?contactY:P.pos.y+0.65,
    hit.qz!==undefined?hit.qz:P.pos.z-hit.nz*ext);
   registerImpact(contact,new THREE.Vector3(hit.nx,0,hit.nz),closing);
-  /* spin + roll from off-center / side hits */
   var lp=localPoint(contact);
-  P.yawVel+=clamp(lp.x*closing*0.03,-1.4,1.4)*(lp.z>0?1:-1)*0.6;
-  if(Math.abs(lp.x)>playerCar.spec.W*0.32&&closing>11&&P.grounded){
-   P.rollVel+=Math.sign(lp.x)*closing*0.045;P.vy=closing*0.14;P.grounded=false;P.airTime=0;
+  var ln=localDir(new THREE.Vector3(hit.nx,0,hit.nz));
+  var now=performance.now();
+  if(now-(P.lastTorqueAt||0)>95){
+   P.lastTorqueAt=now;
+   /* impulse at the contact point torques the car: offset hit spins
+      it, centered hit doesn't. Heavy and violent, capped sane. */
+   var wb=spec.L-1.84;
+   var kIz=(wb*wb/4)*1.18*(0.85+spec.mass*0.15);
+   var dYaw=clamp((lp.z*ln.x-lp.x*ln.z)*closing*0.185/kIz,-1.65,1.65);
+   P.yawVel=clamp(P.yawVel+dYaw,-3.1,3.1);
+   /* side hit: shoved sideways and rolled toward the far side,
+      tall vehicles go over much easier */
+   if(Math.abs(ln.x)>0.55&&closing>8.5){
+    P.rollVel+=ln.x*(closing-7)*0.052*(spec.cgH/0.55);
+    P.vy=Math.max(P.vy,(closing-8)*0.17);
+    if(closing>11){P.grounded=false;P.airTime=0;}
+   }
+   /* nose/rear hit pitches the body on its suspension */
+   if(ln.z<-0.6&&closing>11)P.pitchVel-=clamp((closing-10)*0.014,0,0.5);
+   if(ln.z>0.6&&closing>11)P.pitchVel+=clamp((closing-10)*0.014,0,0.5);
   }
-  P.bounceVel-=closing*0.05;
+  /* shudder through the shell + debris, scaled by violence */
+  P.bounceVel-=closing*0.055;
+  P.suspVel-=closing*0.035;
+  if(closing>6){
+   burstSparks(contact,Math.min(60,10+closing*2.4|0),closing);
+   for(var i=0;i<Math.min(16,closing);i++)
+    emit(dust,contact.x+rand(-0.8,0.8),contact.y+rand(-0.3,0.4),contact.z+rand(-0.8,0.8),
+     rand(-2.6,2.6),rand(0.4,2),rand(-2.6,2.6),rand(0.7,1.5),0.7,0.64,0.54);
+  }
  }
 }
 function collideWorld(dt){
@@ -2371,7 +2758,28 @@ function collideWorld(dt){
   if(P.pos.y+1.1<obBase)continue;
   for(var c=0;c<2;c++){
    var hit=collideCircle(centers[c][0],centers[c][1],r,ob);
-   if(hit){resolveHit(hit);centers[c][0]+=hit.nx*hit.pen;centers[c][1]+=hit.nz*hit.pen;}
+   if(!hit)continue;
+   var spd=Math.hypot(P.vel.x,P.vel.z);
+   var closing=-(P.vel.x*hit.nx+P.vel.z*hit.nz);
+   if(P.grounded&&ob.h<=1.5&&spd>13&&closing>spd*0.55&&P.launchCd<=0){
+    /* jump anywhere: a barrier, tire stack or rock edge at speed
+       mounts and launches the car instead of stopping it dead */
+    P.grounded=false;P.airTime=0;P.launchCd=0.5;
+    P.vy=clamp(spd*0.21,2.6,7.6)*(spec.id==="buggy"?1.18:1);
+    P.pitchVel+=0.5;
+    P.vel.x*=0.86;P.vel.z*=0.86;
+    P.suspVel-=1.6;P.shake=Math.min(1,P.shake+0.25);
+    registerImpact(new THREE.Vector3(
+      hit.qx!==undefined?hit.qx:P.pos.x,P.pos.y+0.4,
+      hit.qz!==undefined?hit.qz:P.pos.z),
+     new THREE.Vector3(hit.nx,0,hit.nz),closing*0.32);
+    burstSparks(new THREE.Vector3(P.pos.x,P.pos.y+0.3,P.pos.z),16,closing*0.5);
+    if(spd>23)toast("🚀 Launched off it!");
+    centers[c][0]+=hit.nx*hit.pen;centers[c][1]+=hit.nz*hit.pen;
+   }else{
+    resolveHit(hit,undefined,undefined,dt);
+    centers[c][0]+=hit.nx*hit.pen;centers[c][1]+=hit.nz*hit.pen;
+   }
   }
  }
  /* spinner arm (segment) */
@@ -2444,10 +2852,32 @@ function collideWorld(dt){
     var vn=P.vel.x*nx+P.vel.z*nz;
     var closing=-vn+(otherVel?(otherVel.x*nx+otherVel.z*nz):0);
     P.pos.x+=nx*pen*0.72;P.pos.z+=nz*pen*0.72;
-    if(vn<0){P.vel.x-=vn*nx*1.3;P.vel.z-=vn*nz*1.3;P.vel.x*=0.88;P.vel.z*=0.88;}
+    if(vn<0){
+     /* crumple absorbs it: barely any rebound, slide scrubbed */
+     var rest2=closing>12?0.02:0.12;
+     var tx2=P.vel.x-vn*nx,tz2=P.vel.z-vn*nz;
+     var td2=closing>2.2?Math.exp(-clamp(closing*0.028,0,0.55)):0.98;
+     P.vel.x=tx2*td2-vn*rest2*nx;P.vel.z=tz2*td2-vn*rest2*nz;
+    }
     if(closing>2){
      var contact=new THREE.Vector3((c[0]+o[0])/2,P.pos.y+0.65,(c[1]+o[1])/2);
      registerImpact(contact,new THREE.Vector3(nx,0,nz),closing);
+     var now2=performance.now();
+     if(now2-(P.lastTorqueAt||0)>95){
+      P.lastTorqueAt=now2;
+      var lp2=localPoint(contact);
+      var ln2=localDir(new THREE.Vector3(nx,0,nz));
+      var wb2=spec.L-1.84;
+      var kIz2=(wb2*wb2/4)*1.18*(0.85+spec.mass*0.15);
+      P.yawVel=clamp(P.yawVel+clamp(
+       (lp2.z*ln2.x-lp2.x*ln2.z)*closing*0.16/kIz2,-1.7,1.7),-3.1,3.1);
+      if(Math.abs(ln2.x)>0.55&&closing>9){
+       P.rollVel+=ln2.x*(closing-7)*0.045*(spec.cgH/0.55);
+       P.vy=Math.max(P.vy,(closing-8)*0.15);
+       if(closing>12){P.grounded=false;P.airTime=0;}
+      }
+     }
+     P.bounceVel-=closing*0.05;P.suspVel-=closing*0.03;
      /* crumple the other car too */
      var odx=contact.x-x,odz=contact.z-z,os=Math.sin(yaw),oc2=Math.cos(yaw);
      var olp=new THREE.Vector3(odx*oc2-odz*os,0.65,odx*os+odz*oc2);
@@ -2615,10 +3045,16 @@ function updateCamera(dt){
   camPos.lerp(desired,camSnap?1:Math.min(1,dt*(camMode==="inspect"?7:11)));
   camera.position.copy(camPos);camera.lookAt(target);camSnap=false;setFov(dt,58);return;
  }
- /* chase */
+ /* chase: swings toward the velocity direction in a drift so you
+    can see where the car is actually going, settles at speed */
  var speed=Math.hypot(P.vel.x,P.vel.z);
  var back=(10.5+speed*0.09)*chaseZoom,height=(4.1+speed*0.02)*Math.sqrt(chaseZoom);
- var f2={x:Math.sin(P.yaw),z:Math.cos(P.yaw)};
+ var camYaw=P.yaw;
+ if(speed>8){
+  var velYaw=Math.atan2(P.vel.x,P.vel.z);
+  camYaw=angLerp(P.yaw,velYaw,clamp(Math.abs(P.drive.beta)*0.55,0,0.42));
+ }
+ var f2={x:Math.sin(camYaw),z:Math.cos(camYaw)};
  desired=new THREE.Vector3(P.pos.x-f2.x*back,P.pos.y+height,P.pos.z-f2.z*back);
  var minY=groundH(desired.x,desired.z)+1.1;
  if(desired.y<minY)desired.y=minY;
@@ -2882,17 +3318,45 @@ document.getElementById("btnReset").addEventListener("click",function(){
 /* touch pedals */
 function bindPedal(id,key){
  var el=document.getElementById(id);
- function on(e){e.preventDefault();initAudio();input[key]=1;el.classList.add("held");}
+ function on(e){e.preventDefault();initAudio();input[key]=1;el.classList.add("held");
+  try{el.setPointerCapture(e.pointerId);}catch(err){}}
  function off(e){e.preventDefault();input[key]=0;el.classList.remove("held");}
  el.addEventListener("pointerdown",on);
  el.addEventListener("pointerup",off);
- el.addEventListener("pointerleave",off);
  el.addEventListener("pointercancel",off);
  el.addEventListener("contextmenu",function(e){e.preventDefault();});
 }
 bindPedal("btnGas","gas");bindPedal("btnBrake","brake");
 bindPedal("btnLeft","left");bindPedal("btnRight","right");
 bindPedal("btnHand","hand");
+/* analog steering slider: drag for proportional steering, release and
+   it auto-centers (knob follows the smoothed steering input) */
+(function(){
+ var slider=document.getElementById("steerSlider");
+ var activeId=null;
+ function setFromEvent(e){
+  var rect=slider.getBoundingClientRect();
+  var v=clamp(((e.clientX-rect.left)/rect.width)*2-1,-1,1);
+  if(Math.abs(v)<0.05)v=0;
+  input.steerAnalog=-v; /* drag right = steer right = negative steerIn */
+ }
+ slider.addEventListener("pointerdown",function(e){
+  e.preventDefault();e.stopPropagation();initAudio();
+  activeId=e.pointerId;input.sliderActive=true;setFromEvent(e);
+  try{slider.setPointerCapture(e.pointerId);}catch(err){}
+ });
+ slider.addEventListener("pointermove",function(e){
+  if(activeId!==e.pointerId)return;
+  e.preventDefault();setFromEvent(e);
+ });
+ function end(e){
+  if(activeId!==e.pointerId)return;
+  activeId=null;input.sliderActive=false;input.steerAnalog=0;
+ }
+ slider.addEventListener("pointerup",end);
+ slider.addEventListener("pointercancel",end);
+ slider.addEventListener("contextmenu",function(e){e.preventDefault();});
+})();
 /* look-around: drag on the 3D view orbits the car from any camera,
    pinch or scroll zooms. Pedals are HTML buttons above the canvas, so a
    thumb on GAS plus a finger dragging still works at the same time. */
@@ -3850,9 +4314,9 @@ function aiUpdate(r,dt){
  if(r.finished)target=Math.min(target,17);
  if(RACE.state!=="racing"&&RACE.state!=="finished")target=0;
  if(elapsed<r.launchDelay&&RACE.state==="racing")target=0;
- if(r.speed<target)r.speed=Math.min(target,r.speed+r.spec.power*0.82*dt);
- else r.speed=Math.max(target,r.speed-27*dt);
- var yawRateMax=clamp(11.5/Math.max(r.speed,7),0.55,2.1);
+ if(r.speed<target)r.speed=Math.min(target,r.speed+r.spec.power*0.34*dt);
+ else r.speed=Math.max(target,r.speed-13.5*dt);
+ var yawRateMax=clamp(9.8/Math.max(r.speed,7),0.42,1.9);
  var yawRate=clamp(diff*2.4,-yawRateMax,yawRateMax);
  if(r.speed>0.4)r.yaw+=yawRate*dt*clamp(r.speed/7,0.35,1);
  r.steerVis=lerp(r.steerVis,clamp(diff*1.4,-0.55,0.55),Math.min(1,dt*7));
@@ -4328,11 +4792,28 @@ function frame(now){
     -Math.sin(P.yaw)*2.4+rand(-0.3,0.3),0.7,-Math.cos(P.yaw)*2.4+rand(-0.3,0.3),
     rand(0.4,0.9),0.75,0.77,0.8);
   }
-  var latSlip=Math.abs(P.vel.x*Math.cos(P.yaw)-P.vel.z*Math.sin(P.yaw));
-  if(P.grounded&&speed>9&&(latSlip>4.5||input.hand)&&Math.random()<dt*46){
+  var latSlip=Math.abs(Math.sin(P.drive.beta))*speed;
+  if(P.grounded&&speed>9&&(latSlip>4.2||P.drive.handS>0.5)&&Math.random()<dt*46){
    emit(dust,P.pos.x+rand(-1,1),P.pos.y+0.25,P.pos.z+rand(-1,1),
     rand(-1.5,1.5),rand(0.5,1.8),rand(-1.5,1.5),rand(0.6,1.3),0.8,0.78,0.74);
   }
+  /* roost off-road + tire smoke on a burnout */
+  if(P.grounded&&P.surfName&&speed>8&&Math.random()<dt*40){
+   var sand=P.surfName==="SAND";
+   emit(dust,P.pos.x-Math.sin(P.yaw)*1.6+rand(-0.8,0.8),P.pos.y+0.3,
+    P.pos.z-Math.cos(P.yaw)*1.6+rand(-0.8,0.8),
+    -P.vel.x*0.16+rand(-1,1),rand(1,2.8),-P.vel.z*0.16+rand(-1,1),
+    rand(0.7,1.5),sand?0.86:0.62,sand?0.74:0.56,sand?0.5:0.42);
+  }
+  if(P.grounded&&P.drive.spin>0.35&&P.drive.thr>0.5&&Math.random()<dt*52){
+   emit(smoke,P.pos.x-Math.sin(P.yaw)*1.5+rand(-0.7,0.7),P.pos.y+0.35,
+    P.pos.z-Math.cos(P.yaw)*1.5+rand(-0.7,0.7),
+    rand(-1.2,1.2),rand(0.8,2.2),rand(-1.2,1.2),rand(0.8,1.7),0.82,0.82,0.84);
+  }
+  /* steering knob follows the smoothed input, auto-centering on release */
+  var knobEl=document.getElementById("steerKnob");
+  if(knobEl)knobEl.style.left=(50-(input.sliderActive?
+    input.steerAnalog:P.drive.steerIn)*38)+"%";
   /* sky/sun follow + slow day drift */
   var tt=TIMES[timeIdx];
   var sunDir=new THREE.Vector3(Math.cos(tt.az)*Math.cos(tt.sun),Math.max(0.14,Math.sin(tt.sun)),Math.sin(tt.az)*Math.cos(tt.sun));
@@ -4363,20 +4844,36 @@ function frame(now){
   }
   /* audio */
   if(AC&&engineOsc){
-   var vf=P.vel.x*Math.sin(P.yaw)+P.vel.z*Math.cos(P.yaw);
-   var rpm=52+Math.abs(vf)*2.1+(input.gas?26:0);
-   engineOsc.frequency.setTargetAtTime(rpm,AC.currentTime,0.05);
-   engineOsc._sub.frequency.setTargetAtTime(rpm*0.5+1,AC.currentTime,0.05);
-   engineFilter.frequency.setTargetAtTime(420+Math.abs(vf)*26+(input.gas?500:0),AC.currentTime,0.08);
-   engineGain.gain.setTargetAtTime(playerCar.stats.engine<10?0.012:0.045+(input.gas?0.035:0),AC.currentTime,0.09);
-   skidGain.gain.setTargetAtTime(P.grounded&&latSlip>5&&speed>10?clamp(latSlip*0.008,0,0.09):0,AC.currentTime,0.06);
+   /* engine note follows the gearbox: revs climb, drop on the shift */
+   var rpmHz=44+P.drive.rpm*122+P.drive.thr*12;
+   engineOsc.frequency.setTargetAtTime(rpmHz,AC.currentTime,0.045);
+   engineOsc._sub.frequency.setTargetAtTime(rpmHz*0.5+1,AC.currentTime,0.045);
+   engineFilter.frequency.setTargetAtTime(380+P.drive.rpm*1500+P.drive.thr*420,AC.currentTime,0.07);
+   engineGain.gain.setTargetAtTime(playerCar.stats.engine<10?0.012:0.04+P.drive.thr*0.04,AC.currentTime,0.09);
+   skidGain.gain.setTargetAtTime(P.grounded&&latSlip>4.2&&speed>10?clamp(latSlip*0.009,0,0.1):0,AC.currentTime,0.06);
   }
   /* HUD at ~8Hz */
   hudT+=rawDt;
   if(hudT>0.12){hudT=0;
    var vf2=P.vel.x*Math.sin(P.yaw)+P.vel.z*Math.cos(P.yaw);
    speedEl.textContent=Math.round(Math.abs(vf2)*3.6);
-   gearEl.textContent=vf2>0.6?"D":(vf2<-0.6?"R":"N");
+   gearEl.textContent=vf2<-0.6?"R":(Math.abs(vf2)<=0.6&&P.drive.thr<0.1?"N":String(P.drive.gear));
+   var rpmFill=document.getElementById("rpmFill");
+   if(rpmFill){rpmFill.style.width=Math.round(P.drive.rpm*100)+"%";
+    rpmFill.style.background=P.drive.rpm>0.88?"#ff5347":(P.drive.rpm>0.68?"#f5c542":"#43d17c");}
+   var driftTag=document.getElementById("driftTag");
+   if(driftTag)driftTag.style.display=P.drive.drifting?"block":"none";
+   var surfTag=document.getElementById("surfaceTag");
+   if(surfTag){
+    surfTag.style.display=(P.surfName&&speed>4)?"block":"none";
+    surfTag.textContent=P.surfName==="SAND"?"🏖 SAND — low grip":
+      P.surfName==="OFF-ROAD"?"🌿 OFF-ROAD — low grip":
+      P.surfName==="ROCK"?"🪨 ROCK — low grip":
+      P.surfName==="DIRT TRAIL"?"🛤 DIRT TRAIL":P.surfName;
+   }
+   var sliderEl=document.getElementById("steerSlider");
+   if(sliderEl)sliderEl.setAttribute("aria-valuenow",
+    String(Math.round(-P.drive.steerIn*100)));
    zoneEl.textContent=nearestZone();
    updateDamageHUD();
    drawMinimap();
@@ -4402,6 +4899,11 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 window.CD={P:P,input:input,teleport:teleport,setTraffic:setTraffic,
+ driveState:function(){var d=P.drive;return{gear:d.gear,rpm:+d.rpm.toFixed(2),
+  steerIn:+d.steerIn.toFixed(2),steer:+d.steer.toFixed(3),lock:+d.lockNow.toFixed(3),
+  beta:+(d.beta*57.3).toFixed(1),drifting:d.drifting,spin:+d.spin.toFixed(2),
+  ay:+d.ay.toFixed(1),surface:P.surfName,grip:+P.surfGrip.toFixed(2),
+  grounded:P.grounded,vy:+P.vy.toFixed(1)};},
  getCar:function(){return playerCar;},setSlow:setSlow,repair:repairPlayer,
  carImpact:carImpact,crushDepthFor:crushDepthFor,VEHICLES:VEHICLES,
  terrainH:terrainH,groundH:groundH,setCam:setCam,
