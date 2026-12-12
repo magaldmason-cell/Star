@@ -1036,14 +1036,16 @@ function updateDebris(dt){
 var GRAVITY_SCALE=1;
 
 /* ================= vehicles ================= */
+/* tough = structural toughness: >1 shrugs off hits that fold a lighter car.
+   A body-on-frame pickup / van is a tank next to a lightweight sports car. */
 var VEHICLES=[
- {id:"sedan", name:"Sedan",      icon:"🚗", L:4.7,W:1.86,bodyH:0.62,cabinH:0.58,cabinL:2.3,cabinZ:-0.15,wheelR:0.34,power:17,top:52,grip:8.5,mass:1},
- {id:"sports",name:"Sports Car", icon:"🏎️", L:4.5,W:1.95,bodyH:0.5, cabinH:0.46,cabinL:1.9,cabinZ:-0.35,wheelR:0.35,power:26,top:74,grip:10,mass:0.9},
- {id:"muscle",name:"Muscle Car", icon:"🔥", L:5.0,W:1.95,bodyH:0.64,cabinH:0.54,cabinL:2.0,cabinZ:-0.55,wheelR:0.37,power:24,top:64,grip:7.2,mass:1.15},
- {id:"pickup",name:"Pickup",     icon:"🛻", L:5.3,W:2.0, bodyH:0.78,cabinH:0.72,cabinL:1.9,cabinZ:0.75, wheelR:0.42,power:18,top:50,grip:7.6,mass:1.35},
- {id:"police",name:"Police Car", icon:"🚓", L:4.8,W:1.88,bodyH:0.62,cabinH:0.58,cabinL:2.3,cabinZ:-0.15,wheelR:0.34,power:21,top:60,grip:9,mass:1.05},
- {id:"van",   name:"Van",        icon:"🚐", L:5.1,W:2.02,bodyH:0.8, cabinH:0.95,cabinL:3.9,cabinZ:0.1,  wheelR:0.38,power:15,top:46,grip:7,mass:1.4},
- {id:"buggy", name:"Off-Road Buggy",icon:"🏜️",L:4.1,W:2.05,bodyH:0.55,cabinH:0.62,cabinL:1.7,cabinZ:-0.2,wheelR:0.48,power:19,top:48,grip:6.4,mass:0.8}
+ {id:"sedan", name:"Sedan",      icon:"🚗", L:4.7,W:1.86,bodyH:0.62,cabinH:0.58,cabinL:2.3,cabinZ:-0.15,wheelR:0.34,power:17,top:52,grip:8.5,mass:1,tough:1.0},
+ {id:"sports",name:"Sports Car", icon:"🏎️", L:4.5,W:1.95,bodyH:0.5, cabinH:0.46,cabinL:1.9,cabinZ:-0.35,wheelR:0.35,power:26,top:74,grip:10,mass:0.9,tough:0.82},
+ {id:"muscle",name:"Muscle Car", icon:"🔥", L:5.0,W:1.95,bodyH:0.64,cabinH:0.54,cabinL:2.0,cabinZ:-0.55,wheelR:0.37,power:24,top:64,grip:7.2,mass:1.15,tough:1.1},
+ {id:"pickup",name:"Pickup",     icon:"🛻", L:5.3,W:2.0, bodyH:0.78,cabinH:0.72,cabinL:1.9,cabinZ:0.75, wheelR:0.42,power:18,top:50,grip:7.6,mass:1.35,tough:1.3},
+ {id:"police",name:"Police Car", icon:"🚓", L:4.8,W:1.88,bodyH:0.62,cabinH:0.58,cabinL:2.3,cabinZ:-0.15,wheelR:0.34,power:21,top:60,grip:9,mass:1.05,tough:1.06},
+ {id:"van",   name:"Van",        icon:"🚐", L:5.1,W:2.02,bodyH:0.8, cabinH:0.95,cabinL:3.9,cabinZ:0.1,  wheelR:0.38,power:15,top:46,grip:7,mass:1.4,tough:1.24},
+ {id:"buggy", name:"Off-Road Buggy",icon:"🏜️",L:4.1,W:2.05,bodyH:0.55,cabinH:0.62,cabinL:1.7,cabinZ:-0.2,wheelR:0.48,power:19,top:48,grip:6.4,mass:0.8,tough:0.96}
 ];
 var PAINTS=[0xc62f2f,0x1d5fb8,0xf5c542,0x1faa59,0xff7a1a,0x8e44ad,0xf2f2ee,0x22262b,0xff5fa2,0x17b6c9];
 
@@ -1102,15 +1104,19 @@ function makeCar(spec,color,detail){
   var rest=car.nodes[a].p.distanceTo(car.nodes[b].p);
   car.beams.push({a:a,b:b,rest:rest,rest0:rest,k:stiff,broken:false});
  }
+ var tough=spec.tough||1;
  for(var xi=0;xi<5;xi++)for(var yi=0;yi<4;yi++)for(var zi3=0;zi3<11;zi3++){
-  if(zi3<10)addBeam(nodeIdx(xi,yi,zi3),nodeIdx(xi,yi,zi3+1),980);
-  if(xi<4)addBeam(nodeIdx(xi,yi,zi3),nodeIdx(xi+1,yi,zi3),980);
-  if(yi<3)addBeam(nodeIdx(xi,yi,zi3),nodeIdx(xi,yi+1,zi3),880);
+  /* safety cell: beams around the cabin are far stiffer than crumple zones */
+  var zHere=zs[zi3];
+  var cell=(Math.abs(zHere-spec.cabinZ)<spec.cabinL*0.62&&yi>=1)?1.9:1;
+  if(zi3<10)addBeam(nodeIdx(xi,yi,zi3),nodeIdx(xi,yi,zi3+1),1350*tough*cell);
+  if(xi<4)addBeam(nodeIdx(xi,yi,zi3),nodeIdx(xi+1,yi,zi3),1350*tough*cell);
+  if(yi<3)addBeam(nodeIdx(xi,yi,zi3),nodeIdx(xi,yi+1,zi3),1220*tough*cell);
   if(zi3<10&&xi<4){
-   addBeam(nodeIdx(xi,yi,zi3),nodeIdx(xi+1,yi,zi3+1),540);
-   addBeam(nodeIdx(xi+1,yi,zi3),nodeIdx(xi,yi,zi3+1),540);
+   addBeam(nodeIdx(xi,yi,zi3),nodeIdx(xi+1,yi,zi3+1),750*tough*cell);
+   addBeam(nodeIdx(xi+1,yi,zi3),nodeIdx(xi,yi,zi3+1),750*tough*cell);
   }
-  if(zi3<10&&yi<3)addBeam(nodeIdx(xi,yi,zi3),nodeIdx(xi,yi+1,zi3+1),540);
+  if(zi3<10&&yi<3)addBeam(nodeIdx(xi,yi,zi3),nodeIdx(xi,yi+1,zi3+1),750*tough*cell);
  }
  /* every vertex is skinned to its 4 nearest nodes (inverse-distance weights),
     so panels fold smoothly instead of moving in chunky blocks.
@@ -1251,7 +1257,7 @@ function makeCar(spec,color,detail){
   mesh.position.sub(pivotPos);pivot.add(mesh);body.add(pivot);
   registerDeformable(mesh,origin);
   mesh.castShadow=true;
-  var part={name:name,pivot:pivot,mesh:mesh,angle:0,vel:0,state:"closed",dmg:0,ajar:0,
+  var part={name:name,pivot:pivot,mesh:mesh,angle:0,vel:0,flex:0,state:"closed",dmg:0,ajar:0,
    axis:openAxis,openAngle:openAngle,homePos:pivotPos.clone(),offset:new THREE.Vector3()};
   car.parts[name]=part;return part;
  }
@@ -1320,7 +1326,7 @@ function repairCar(car){
  Object.keys(car.parts).forEach(function(k){var p=car.parts[k];
   if(p.state==="gone"){car.bodyGroup.add(p.pivot);p.pivot.position.copy(p.homePos);
    p.pivot.rotation.set(0,0,0);p.pivot.visible=true;}
-  p.state="closed";p.angle=0;p.vel=0;p.dmg=0;p.ajar=0;p.offset.set(0,0,0);
+  p.state="closed";p.angle=0;p.vel=0;p.flex=0;p.dmg=0;p.ajar=0;p.offset.set(0,0,0);
   p.pivot.position.copy(p.homePos);p.pivot.rotation.set(0,0,0);p.mesh.scale.set(1,1,1);});
  car.wheels.forEach(function(w){
   if(w.gone){car.bodyGroup.add(w.steerG);w.steerG.visible=true;}
@@ -1331,23 +1337,37 @@ function repairCar(car){
 }
 
 /* ---- soft-body impact + deformation ----
-   Staged real-car crush model. dirLocal = direction the struck surface is
-   pushed (into the car). Crush depth grows sub-linearly with closing speed
-   (structure stiffens as it folds): ~0.66 m at 30 mph, ~1.33 m at 60,
-   ~2.0 m at 100. The crush wave only travels as far as the depth earns:
-   bumper/grille first, then hood + fenders, then wheel/engine, and only
-   past ~1 m do the A-pillars bend, doors misalign and the cabin intrude.
+   Staged real-car crush model, tuned to crash-test reality (power = closing
+   speed in m/s; the wall-test buttons run ~1.12x label speed):
+     under ~15 mph  bumper flex + paint scuffs only, NO permanent fold
+     30 mph wall    ~0.58 m crumple-zone fold, cabin untouched, still drives
+     60 mph wall    ~1.18 m heavy fold, cabin mostly intact, engine hurt
+     100 mph wall   ~1.92 m — nose to the cabin, destroyed
+   The curve is anchored at those points (smoothstep between) instead of a
+   power law, so low-speed taps can't fold metal and the structure stiffens
+   hard as it crushes. Vehicle toughness divides the effective power first:
+   a pickup at 30 mph folds like a sedan at ~23. The crush wave only travels
+   as far as the depth earns: bumper/grille, then hood + fenders, then
+   wheel/engine, and only past ~1.3 m do the A-pillars bend and doors hang.
    Displacement is a hinged profile (slope breaks at fold bands) so panels
    crease along lines like real sheet metal instead of squashing smooth.
    It is applied per-vertex (perm) at mesh resolution for crisp folds,
    while the node-beam lattice carries the same field for spring wobble. */
-function crushDepthFor(power,kind){
- if(power<2.4)return 0;
- var d;
- if(kind==="end")d=0.105*Math.pow(power,0.82)-0.22;
- else if(kind==="side")d=0.09*Math.pow(power,0.82)-0.18;
- else d=0.075*Math.pow(power,0.82)-0.14;
- return clamp(d,0,kind==="end"?2.05:(kind==="side"?1.18:0.9));
+var CRUSH_CURVES={
+ end: [[7,0],[10,0.14],[15,0.58],[20,0.82],[30,1.18],[40,1.52],[50,1.92],[62,2.05]],
+ side:[[8,0],[12,0.12],[18,0.38],[26,0.64],[36,0.9],[50,1.14],[62,1.18]],
+ roof:[[9,0],[14,0.16],[22,0.4],[34,0.66],[48,0.85],[62,0.9]]
+};
+function crushDepthFor(power,kind,tough){
+ var p=power/(tough||1),curve=CRUSH_CURVES[kind]||CRUSH_CURVES.end;
+ if(p<=curve[0][0])return 0;
+ for(var i=1;i<curve.length;i++){
+  if(p<=curve[i][0]){
+   var a=curve[i-1],b=curve[i];
+   return lerp(a[1],b[1],sstep(a[0],b[0],p));
+  }
+ }
+ return curve[curve.length-1][1];
 }
 /* hinged accordion profile: 1 at the struck face, 0 at reach, with slope
    breaks (fold lines) at fractions of reach */
@@ -1383,7 +1403,7 @@ function crushField(car,ctx,x,y,z,out){
   /* height: rails take it full, deck folds up instead, cabin resists */
   var deckness=sstep(bodyTop-0.22,bodyTop+0.05,y)*(1-sstep(bodyTop+0.22,bodyTop+spec.cabinH*0.8,y));
   var cabinness=sstep(bodyTop+0.05,bodyTop+spec.cabinH*0.7,y);
-  var hFac=1-deckness*0.16-cabinness*0.48;
+  var hFac=1-deckness*0.16-cabinness*0.74; /* safety cell barely moves */
   out.z=-s*delta*prof*wLat*hFac;
   /* hood / trunk lid tents up into a V peak mid-deck */
   var deckLen=s>0?Math.max(0.8,spec.L/2-(spec.cabinZ+spec.cabinL/2)+0.25)
@@ -1406,7 +1426,7 @@ function crushField(car,ctx,x,y,z,out){
   /* lower rails kink down and under */
   out.y-=delta*0.11*prof*(1-sstep(0.32,0.72,y))*wLat;
   /* only a deep crush reaches the pillars: they bend, roof wrinkles */
-  var excess=clamp((total-0.95)/0.75,0,1);
+  var excess=clamp((total-1.3)/0.65,0,1);
   if(excess>0&&cabinness>0){
    out.y-=delta*0.34*excess*cabinness*prof*wLat;
    var roofness=sstep(bodyTop+spec.cabinH*0.62,bodyTop+spec.cabinH,y);
@@ -1423,7 +1443,7 @@ function crushField(car,ctx,x,y,z,out){
   var zProx=Math.exp(-Math.pow(z-ctx.oz,2)/(2*sigZ*sigZ));
   var w=0.28+0.72*zProx;
   var cab2=sstep(bodyTop+0.05,bodyTop+spec.cabinH*0.7,y);
-  out.x=-ss*delta*prof2*w*(1-cab2*0.42);
+  out.x=-ss*delta*prof2*w*(1-cab2*0.66); /* door beams + B-pillar resist */
   /* beltline crease: door skin folds hardest along one horizontal line */
   var belt=Math.exp(-Math.pow(y-bodyTop,2)/0.018);
   out.x+=-ss*delta*0.22*belt*w*prof2;
@@ -1455,13 +1475,13 @@ function crushField(car,ctx,x,y,z,out){
 }
 function carImpact(car,localPoint,dirLocal,power,worldVel){
  if(power<1.2)return;
- var spec=car.spec,d=dirLocal.clone().normalize();
+ var spec=car.spec,tough=spec.tough||1,d=dirLocal.clone().normalize();
  var radius=Math.min(3.0,1.3+power*0.058);
  /* build crush contexts from the impact direction + contact point.
     Repeated hits on an already-folded zone add only a little more. */
  var ctxs=[];
  function addCtx(kind,key,scale){
-  var target=crushDepthFor(power,kind==="side"?"side":(kind==="roof"?"roof":"end"))*scale;
+  var target=crushDepthFor(power,kind==="side"?"side":(kind==="roof"?"roof":"end"),tough)*scale;
   if(target<0.02)return;
   var before=car.crush[key];
   var delta=Math.max(0,target-before*0.94);
@@ -1495,8 +1515,9 @@ function carImpact(car,localPoint,dirLocal,power,worldVel){
   if(dist<radius){
    var f=Math.pow(1-dist/radius,1.25);
    var az=Math.abs(n.p.z)/(spec.L/2);
-   var soft=0.58+0.78*sstep(0.32,0.95,az);
-   n.vel.addScaledVector(d,power*0.62*f*soft);
+   var soft=(0.42+0.62*sstep(0.32,0.95,az))/tough;
+   if(Math.abs(n.p.z-spec.cabinZ)<spec.cabinL*0.62&&n.p.y>car.bodyTop)soft*=0.4;
+   n.vel.addScaledVector(d,power*0.5*f*soft);
   }
   for(var ci=0;ci<ctxs.length;ci++){
    crushField(car,ctxs[ci],n.p.x,n.p.y,n.p.z,fld);
@@ -1520,7 +1541,7 @@ function carImpact(car,localPoint,dirLocal,power,worldVel){
        dy=(c.p.y+c.rest.y)-(a.p.y+a.rest.y),
        dz=(c.p.z+c.rest.z)-(a.p.z+a.rest.z);
    var defLen=Math.sqrt(dx*dx+dy*dy+dz*dz);
-   if(Math.abs(defLen-b.rest0)/b.rest0>0.62&&power>21){b.broken=true;return;}
+   if(Math.abs(defLen-b.rest0)/b.rest0>0.85&&power>34*tough){b.broken=true;return;}
    b.rest=clamp(lerp(b.rest,defLen,lockK),b.rest0*0.4,b.rest0*1.95);
   });
  }
@@ -1541,7 +1562,8 @@ function carImpact(car,localPoint,dirLocal,power,worldVel){
    dm.perm[i*3+1]=clamp(dm.perm[i*3+1],-(vy-0.05),1.0);
    var dd=Math.hypot(vx-localPoint.x,vy-localPoint.y,vz-localPoint.z);
    if(dd<radius*0.92||crease>0.25){
-    var k=dd<radius*0.92?(1-dd/(radius*0.92))*clamp(power/15,0.3,1):0;
+    /* low speed = light scuff; bare-metal scrape only on real folds */
+    var k=dd<radius*0.92?(1-dd/(radius*0.92))*clamp((power-2.5)/20,0.1,1):0;
     k=Math.max(k,crease*clamp(maxDelta*1.5,0,0.85));
     var dark=1-0.62*k;
     dm.cols[i*3]*=dark;dm.cols[i*3+1]*=dark;dm.cols[i*3+2]*=dark*1.03;
@@ -1555,24 +1577,32 @@ function carImpact(car,localPoint,dirLocal,power,worldVel){
   }
   if(changed)dm.mesh.geometry.attributes.color.needsUpdate=true;
  });
- /* damage stats by zone — staged with crush depth */
- var dmg=clamp(power*2.6,0,78);
- car.stats.body=clamp(car.stats.body-dmg*0.95,0,100);
- if(localPoint.z>spec.L*0.08)car.stats.engine=clamp(car.stats.engine-dmg*(localPoint.y>0.45?1.25:0.7),0,100);
- if(car.crush.front>0.5)car.stats.engine=Math.min(car.stats.engine,
-  clamp(100-(car.crush.front-0.5)*95,0,100));
- if(Math.abs(localPoint.x)>spec.W*0.26&&localPoint.z>spec.L*0.12)
-  car.stats.steering=clamp(car.stats.steering-dmg*0.6,0,100);
- if(car.crush.front>0.85)car.stats.steering=Math.min(car.stats.steering,
-  clamp(100-(car.crush.front-0.85)*110,0,100));
- /* glass: cracks white, then shatters out entirely. A deep frontal fold
-    bends the windshield frame even though the hit was at the nose. */
+ /* damage stats by zone — staged with crush depth, so the mechanicals
+    survive until the fold actually reaches them:
+    engine is safe behind the crumple zone until ~0.6 m of front crush,
+    steering until ~0.95 m. A 30 mph wall fold (~0.58 m) leaves both
+    basically fine; 60 mph hurts the engine; 100 mph kills both. */
+ var dmg=clamp((power-5)*2.0,0,72)/tough;
+ car.stats.body=clamp(car.stats.body-dmg,0,100);
+ if(localPoint.z>spec.L*0.08&&power>16*tough)
+  car.stats.engine=clamp(car.stats.engine-dmg*0.35,0,100);
+ if(car.crush.front>0.6)car.stats.engine=Math.min(car.stats.engine,
+  clamp(100-(car.crush.front-0.6)*82,4,100));
+ if(Math.abs(localPoint.x)>spec.W*0.26&&localPoint.z>spec.L*0.12&&power>14*tough)
+  car.stats.steering=clamp(car.stats.steering-dmg*0.3,0,100);
+ if(car.crush.front>0.95)car.stats.steering=Math.min(car.stats.steering,
+  clamp(100-(car.crush.front-0.95)*105,0,100));
+ /* glass: cracks white, then shatters out entirely. The windshield frame
+    only bends once the fold is deep (~1.15 m+), so a 60 mph wall hit
+    cracks it at most; 100 mph shatters it. */
  var nearCabin=Math.abs(localPoint.z-spec.cabinZ)<spec.cabinL*0.75;
  var sideHit=Math.abs(d.x)>0.62,roofHit=d.y<-0.55;
- if(!car.glassGone&&(localPoint.y>car.bodyTop-0.05||(nearCabin&&sideHit)||roofHit
-    ||car.crush.front>0.88||car.crush.rear>0.95||car.crush.left>0.5||car.crush.right>0.5)){
-  car.glassCrack=clamp(car.glassCrack+power*0.045
-   +Math.max(0,car.crush.front-0.88)*0.9,0,1.2);
+ if(!car.glassGone&&(localPoint.y>car.bodyTop+0.12||(nearCabin&&sideHit&&power>11*tough)||roofHit
+    ||car.crush.front>1.15||car.crush.rear>1.25||car.crush.left>0.62||car.crush.right>0.62)){
+  car.glassCrack=clamp(car.glassCrack
+   +(nearCabin||roofHit?power*0.02/tough:0)
+   +Math.max(0,car.crush.front-1.15)*1.35
+   +Math.max(0,Math.max(car.crush.left,car.crush.right)-0.62)*0.9,0,1.2);
   car.glassMat.opacity=0.42+Math.min(1,car.glassCrack)*0.45;
   car.glassMat.color.setRGB(0.62+Math.min(1,car.glassCrack)*0.36,0.83,0.91);
   if(car.glassCrack>0.85){
@@ -1590,8 +1620,10 @@ function carImpact(car,localPoint,dirLocal,power,worldVel){
     crooked that will not shut again. */
  function hitPart(name,popAt,tearAt){
   var p=car.parts[name];if(!p||p.state==="gone")return;
-  p.dmg+=power;
-  if(p.dmg>tearAt&&power>13){
+  p.dmg+=power/tough;
+  /* elastic flex: a tap bends the panel and it springs back */
+  if(p.state==="closed")p.flex=clamp(power*0.016,0,0.22)*(p.openAngle>0?1:-1);
+  if(p.dmg>tearAt&&power>20*tough){
    p.state="gone";
    var v=worldVel?worldVel.clone().multiplyScalar(0.55):new THREE.Vector3();
    v.x+=rand(-3.5,3.5);v.y+=rand(2.5,6);v.z+=rand(-3.5,3.5);
@@ -1609,46 +1641,47 @@ function carImpact(car,localPoint,dirLocal,power,worldVel){
   if(offZ)p.offset.z=offZ;
   p.pivot.position.copy(p.homePos).add(p.offset);
  }
- if(localPoint.z>spec.L*0.16){hitPart("hood",30,46);hitPart("bumperF",16,27);}
- if(localPoint.z<-spec.L*0.16){hitPart("trunk",28,44);hitPart("bumperR",16,27);}
- if(localPoint.x<-spec.W*0.24)hitPart("doorL",26,42);
- if(localPoint.x>spec.W*0.24)hitPart("doorR",26,42);
- if(car.crush.front>0.32)misalign("hood",-0.1-clamp((car.crush.front-0.32)*0.14,0,0.16),0,0);
- if(car.crush.front>0.22)misalign("bumperF",0.38,-0.09,0);
- if(car.crush.rear>0.32)misalign("trunk",0.14,0,0);
- if(car.crush.rear>0.22)misalign("bumperR",-0.38,-0.09,0);
- if(car.crush.front>0.98){ /* pillars bent: both doors hang crooked */
-  var ex=clamp((car.crush.front-0.98)*0.5,0,0.42);
+ /* staged: 30 mph wall = nothing pops; 60 = hood/bumper pop; 100 = they tear */
+ if(localPoint.z>spec.L*0.16){hitPart("hood",28,48);hitPart("bumperF",20,34);}
+ if(localPoint.z<-spec.L*0.16){hitPart("trunk",27,46);hitPart("bumperR",20,34);}
+ if(localPoint.x<-spec.W*0.24)hitPart("doorL",30,55);
+ if(localPoint.x>spec.W*0.24)hitPart("doorR",30,55);
+ if(car.crush.front>0.45)misalign("hood",-0.1-clamp((car.crush.front-0.45)*0.14,0,0.16),0,0);
+ if(car.crush.front>0.3)misalign("bumperF",0.38,-0.09,0);
+ if(car.crush.rear>0.45)misalign("trunk",0.14,0,0);
+ if(car.crush.rear>0.3)misalign("bumperR",-0.38,-0.09,0);
+ if(car.crush.front>1.3){ /* pillars bent: both doors hang crooked */
+  var ex=clamp((car.crush.front-1.3)*0.5,0,0.42);
   misalign("doorL",0.14+ex,-0.05,0);misalign("doorR",-(0.14+ex),-0.05,0);
  }
- if(car.crush.left>0.34)misalign("doorL",0.2+clamp((car.crush.left-0.34)*0.55,0,0.4),-0.06,0);
- if(car.crush.right>0.34)misalign("doorR",-(0.2+clamp((car.crush.right-0.34)*0.55,0,0.4)),-0.06,0);
+ if(car.crush.left>0.45)misalign("doorL",0.2+clamp((car.crush.left-0.45)*0.55,0,0.4),-0.06,0);
+ if(car.crush.right>0.45)misalign("doorR",-(0.2+clamp((car.crush.right-0.45)*0.55,0,0.4)),-0.06,0);
  /* wheels: bend (camber/toe/oval rim), get shoved back into the arch by a
     deep fold, deflate, then rip off */
  car.wheels.forEach(function(w){
   if(w.gone)return;
   var wd=Math.hypot(w.x-localPoint.x,w.z-localPoint.z);
   var endCrush=w.front?car.crush.front:car.crush.rear;
-  if(endCrush>0.52){
-   var shove=clamp((endCrush-0.52)*0.5,0,0.62);
+  if(endCrush>0.8){
+   var shove=clamp((endCrush-0.8)*0.45,0,0.55);
    var latW=0.45+0.55*Math.exp(-Math.pow(w.x-localPoint.x,2)/1.4);
    w.pushZ=(w.front?-1:1)*shove*latW;
    w.pushX=w.side*shove*0.34*latW;
    w.camber=clamp(Math.max(Math.abs(w.camber),shove*0.55),0,0.68)*w.side;
    w.toe=clamp(Math.max(Math.abs(w.toe),shove*0.3),0,0.34)*(w.side>0?-1:1);
    if(w.front)car.stats.steering=Math.min(car.stats.steering,
-    clamp(100-shove*130,0,100));
+    clamp(100-shove*95,0,100));
   }
-  if(wd<1.45&&localPoint.y<1.0){
-   var wInc=power*Math.max(0.12,1.25-wd*0.45);
+  if(wd<1.45&&localPoint.y<1.0&&power>6){
+   var wInc=power*Math.max(0.12,1.25-wd*0.45)/tough;
    w.dmg+=wInc;
-   w.camber=clamp(w.dmg*0.016,0,0.68)*w.side;
-   w.toe=clamp(w.dmg*0.008,0,0.34)*(w.side>0?-1:1);
-   w.bend=clamp(w.dmg/160,0,0.34);
+   w.camber=clamp(w.dmg*0.01,0,0.68)*w.side;
+   w.toe=clamp(w.dmg*0.005,0,0.34)*(w.side>0?-1:1);
+   w.bend=clamp(w.dmg/240,0,0.34);
    w.spinG.scale.set(1,1-w.bend,1+w.bend*0.55);
-   car.stats.wheels=clamp(car.stats.wheels-wInc*0.9,0,100);
-   if(w.front)car.stats.steering=clamp(car.stats.steering-wInc*1.1,0,100);
-   if(w.dmg>40&&power>9){
+   car.stats.wheels=clamp(car.stats.wheels-wInc*0.55,0,100);
+   if(w.front)car.stats.steering=clamp(car.stats.steering-wInc*0.6,0,100);
+   if(w.dmg>62&&power>16*tough){
     w.gone=true;car.stats.wheels=clamp(car.stats.wheels-30,0,100);
     var v=worldVel?worldVel.clone().multiplyScalar(0.6):new THREE.Vector3();
     v.x+=rand(-4,4)+w.side*3.5;v.y+=rand(2.5,6.5);v.z+=rand(-4,4);
@@ -1683,8 +1716,8 @@ function updateCarDeform(car,dt){
     a.vel.x+=ux*force*sdt;a.vel.y+=uy*force*sdt;a.vel.z+=uz*force*sdt;
     c.vel.x-=ux*force*sdt;c.vel.y-=uy*force*sdt;c.vel.z-=uz*force*sdt;
     var astrain=Math.abs(strain);
-    if(astrain>0.62){b.broken=true;}
-    else if(astrain>0.13){
+    if(astrain>0.85){b.broken=true;}
+    else if(astrain>0.19){
      /* plastic yield: rest length creeps toward the deformed length */
      b.rest+=(len-b.rest)*Math.min(1,sdt*10);
      b.rest=clamp(b.rest,b.rest0*0.42,b.rest0*1.9);
@@ -1729,7 +1762,8 @@ function updateCarDeform(car,dt){
    var tgt=p.ajar||0;
    p.angle+=(tgt-p.angle)*Math.min(1,dt*7);
    if(Math.abs(p.angle-tgt)<0.002)p.angle=tgt;
-   p.pivot.rotation[p.axis]=p.angle;
+   p.flex*=Math.exp(-dt*9); /* bumper/panel flex springs back */
+   p.pivot.rotation[p.axis]=p.angle+p.flex*Math.sin(performance.now()*0.045);
   }
  });
  if(car.lightbar){
@@ -2228,7 +2262,7 @@ function collideWorld(dt){
    if(Math.random()<dt*7){
     var side=Math.random()<0.5?-1:1;
     carImpact(playerCar,new THREE.Vector3(side*spec.W/2,0.8,rand(-1.4,1.4)),
-     new THREE.Vector3(-side,0,0),rand(6,10),P.vel);
+     new THREE.Vector3(-side,0,0),rand(11,16),P.vel);
     crashSound(7);P.shake=Math.min(1,P.shake+0.35);updateDamageHUD();
     burstSparks(new THREE.Vector3(P.pos.x+side, P.pos.y+0.8,P.pos.z),10,6);
    }
@@ -2331,7 +2365,7 @@ function damageZones(){
  add("Right side / door",Math.max(cr.right/1.05,
   car.parts.doorR.state==="gone"?1:Math.abs(car.parts.doorR.ajar)*1.6),
   spec.W/2-cr.right*0.6,car.bodyTop+0.15,spec.cabinZ);
- add("Roof / A-pillars",Math.max(cr.roof/0.85,clamp((cr.front-0.95)/0.9,0,1)*0.9),
+ add("Roof / A-pillars",Math.max(cr.roof/0.85,clamp((cr.front-1.3)/0.7,0,1)*0.9),
   0,car.bodyTop+spec.cabinH+0.12,spec.cabinZ+spec.cabinL*0.28);
  if(car.glassGone)add("Glass shattered",0.85,0,car.bodyTop+spec.cabinH*0.62,spec.cabinZ);
  else if(car.glassCrack>0.25)add("Glass cracked",car.glassCrack*0.7,
@@ -2339,7 +2373,7 @@ function damageZones(){
  car.wheels.forEach(function(w,i){
   var nm=(w.front?"Front ":"Rear ")+(w.side<0?"left":"right")+" wheel";
   add(w.gone?nm+" ripped off":nm+" bent / shoved back",
-   w.gone?1:Math.max(w.dmg/42,Math.abs(w.pushZ||0)*1.15),
+   w.gone?1:Math.max(w.dmg/62,Math.abs(w.pushZ||0)*1.15),
    w.homePos.x+(w.pushX||0),spec.wheelR+0.25,w.homePos.z+(w.pushZ||0));
  });
  zones.sort(function(a,b){return b.sev-a.sev;});
@@ -2913,7 +2947,8 @@ function frame(now){
 requestAnimationFrame(frame);
 window.CD={P:P,input:input,teleport:teleport,setTraffic:setTraffic,
  getCar:function(){return playerCar;},setSlow:setSlow,repair:repairPlayer,
- carImpact:carImpact,terrainH:terrainH,groundH:groundH,setCam:setCam,
+ carImpact:carImpact,crushDepthFor:crushDepthFor,VEHICLES:VEHICLES,
+ terrainH:terrainH,groundH:groundH,setCam:setCam,
  crashTest:function(){teleport(0,-10,0);P.vel.set(0,0,34);},LOOP:LOOP,
  inspect:function(){setCam("inspect");},
  getCrush:function(){return playerCar.crush;},
