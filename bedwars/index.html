@@ -401,7 +401,7 @@ var TEAMS=[
   {name:"GREEN", color:0x388e3c, css:"#66bb6a", wool:"wool2", bed:"bed2", dir:[0,1]},
   {name:"YELLOW",color:0xf9a825, css:"#ffee58", wool:"wool3", bed:"bed3", dir:[-1,0]}
 ];
-var BASE_R=38, DIA_R=25;
+var BASE_R=32, DIA_R=21;
 var SWORD_DMG=[4,5,6,7], SWORD_NAME=["Wooden Sword","Stone Sword","Iron Sword","Diamond Sword"];
 var ARMOR_RED=[0,0.15,0.3,0.45,0.6], ARMOR_NAME=["No Armor","Leather Armor","Chainmail","Iron Armor","Diamond Armor"];
 var TOOL_NAME=["Wooden","Stone","Iron","Diamond"];
@@ -898,6 +898,7 @@ function heldItemMesh(kind,team){
     box(0.2,0.05,0.05,0x6d4c41,0,0.02,0);box(0.05,0.16,0.05,0x4e342e,0,-0.08,0);
   }else if(kind==="wool"){box(0.3,0.3,0.3,TEAMS[team].color,0,0.08,0);}
   else if(kind==="endstone"){box(0.3,0.3,0.3,0xdde3a1,0,0.08,0);}
+  else if(kind==="planks"){box(0.3,0.3,0.3,0xb08a4f,0,0.08,0);}
   else if(kind==="pick"||kind==="axe"){
     box(0.05,0.5,0.05,0x8d6e63,0,0.12,0);
     if(kind==="pick"){box(0.44,0.07,0.07,0x9e9e9e,0,0.38,0);}
@@ -916,7 +917,8 @@ function heldItemMesh(kind,team){
 }
 function slotKind(p,slot){
   switch(slot){
-    case 0:return "sword"+p.inv.sword;case 1:return "wool";case 2:return "endstone";
+    case 0:return "sword"+p.inv.sword;case 1:return "wool";
+    case 2:return p.inv.endstone>0?"endstone":"planks";
     case 3:return "pick";case 4:return "axe";case 5:return "bow";case 6:return "tnt";
     case 7:return "fireball";case 8:return "gapple";
   }return "wool";
@@ -932,9 +934,9 @@ function makePlayer(name,team,isBot,isLocal,role){
     x:sp.x+rand(-0.6,0.6),y:sp.y,z:sp.z+rand(-0.6,0.6),vx:0,vy:0,vz:0,
     yaw:Math.atan2(-teamBase[team].inward.x,-teamBase[team].inward.z)+Math.PI,pitch:0,
     hp:20,maxHp:20,alive:true,respawnT:0,onGround:false,swingT:0,swingCd:0,hurtT:0,
-    slot:0,dead:false,finalDead:false,kills:0,deaths:0,bedsBroken:0,
+    slot:0,dead:false,finalDead:false,kills:0,deaths:0,bedsBroken:0,voidDeaths:0,
     res:{iron:0,gold:0,diamond:0,emerald:0},
-    inv:{sword:0,armor:0,pick:-1,axe:-1,shears:false,bow:false,arrows:0,wool:0,endstone:0,tnt:0,fireball:0,gapple:0},
+    inv:{sword:0,armor:0,pick:-1,axe:-1,shears:false,bow:false,arrows:0,wool:0,endstone:0,planks:0,tnt:0,fireball:0,gapple:0},
     input:{mx:0,mz:0,jump:false,sprint:false,attack:false,sneak:false},
     mineTarget:null,mineProg:0,placeCd:0,eatCd:0,regenT:0,fallStart:0,lastAttacker:null,lastAttackT:-99,
     coyote:0,jumpBuf:0,prevJump:false,kbT:0,yOff:0,
@@ -1195,17 +1197,17 @@ function blockAtFeetAhead(p,dx,dz){
 /* ================= game state ================= */
 var G={mode:"menu", /* menu | solo | host | guest */
   running:false,paused:false,time:0,players:[],me:null,bedAlive:[true,true,true,true],
-  upgrades:[null,null,null,null],items:[],projectiles:[],tnts:[],feed:[],winner:-1,
+  upgrades:[null,null,null,null],items:[],projectiles:[],tnts:[],feed:[],winner:-1,bedThreat:[-99,-99,-99,-99],
   eventsDone:{},diff:1,myTeam:0,stats:{kills:0,beds:0},shake:0,slowmo:0};
 function freshUpgrades(){return [{sharp:0,prot:0,forge:0,heal:0},{sharp:0,prot:0,forge:0,heal:0},
   {sharp:0,prot:0,forge:0,heal:0},{sharp:0,prot:0,forge:0,heal:0}];}
 G.upgrades=freshUpgrades();
-var GEN_RATES={iron:1.15,gold:6.5,diamond:24,emerald:42};
+var GEN_RATES={iron:0.95,gold:5.5,diamond:15,emerald:24};
 function genRate(gen){
   var r=GEN_RATES[gen.type];
   if(gen.type==="iron"||gen.type==="gold")r/= (1+G.upgrades[gen.team].forge*0.45);
-  if(gen.type==="diamond"&&G.eventsDone.dia2)r=14;
-  if(gen.type==="emerald"&&G.eventsDone.eme2)r=24;
+  if(gen.type==="diamond"&&G.eventsDone.dia2)r=9;
+  if(gen.type==="emerald"&&G.eventsDone.eme2)r=14;
   return r;
 }
 var itemMeshes={};
@@ -1398,7 +1400,7 @@ function damagePlayer(victim,amount,attacker,cause,kx,kz,kbPow){
 function hurtFlash(){var v=$("hurtVin");v.style.opacity=1;
   setTimeout(function(){v.style.opacity=0;},130);}
 function killPlayer(victim,attacker,cause){
-  victim.hp=0;victim.alive=false;victim.deaths++;
+  victim.hp=0;victim.alive=false;victim.deaths++;if(cause==="void")victim.voidDeaths++;
   burst(victim.x,victim.y+1,victim.z,TEAMS[victim.team].color,26,3.4,0.8,7);
   var finalKill=!G.bedAlive[victim.team];
   if(attacker&&attacker!==victim){attacker.kills++;
@@ -1425,6 +1427,7 @@ function respawnPlayer(p){
   if(p.inv.sword>0)p.inv.sword--;
   burst(p.x,p.y+1,p.z,0xffffff,16,2.4,0.6,3);
   if(p.isLocal){$("respawn").classList.add("hidden");SFX.level();}
+  if(p.isBot&&p.ai){p.ai.state="gather";p.ai.stateT=0;p.ai.route=null;p.ai.routeKey="";p.ai.targetId=0;}
   updateHeld(p);
 }
 function teamAlive(t){
@@ -1476,13 +1479,13 @@ function enemyInFront(p,range){
 }
 function swing(p){
   if(p.swingCd>0||!p.alive)return;
-  p.swingCd=p.isBot?rand(0.42,0.6)/ (0.8+G.diff*0.25):0.4; /* sword cooldown feel */
+  p.swingCd=p.isBot?[0.68,0.46,0.36][G.diff]*rand(0.9,1.1)/((p.ai&&p.ai.skill)||1):0.4;
   p.swingT=0.28;
   if(p.isLocal||dist2(p.x,p.z,G.me.x,G.me.z)<400)SFX.swing();
   var slot=p.slot;
-  if(slot===5){shootBow(p);return;}
-  if(slot===7){throwFireball(p);return;}
-  if(slot===8){eatGapple(p);return;}
+  if(slot===5){shootBow(p);return true;}
+  if(slot===7){throwFireball(p);return true;}
+  if(slot===8){eatGapple(p);return true;}
   /* melee */
   var victim=enemyInFront(p,3.4);
   if(victim){
@@ -1494,9 +1497,9 @@ function swing(p){
     var crit=!p.onGround&&p.vy<-1.5;
     if(crit){dmg*=1.5;burst(victim.x,victim.y+1.3,victim.z,0xffd740,16,2.6,0.5,5);
       if(p.isLocal)SFX.crit();}
-    damagePlayer(victim,dmg,p,"melee",d.x,d.z,sprintHit?10.5:7.0);
+    damagePlayer(victim,dmg,p,"melee",d.x,d.z,sprintHit?8.6:5.6);
     if(sprintHit&&p.isLocal){sprintLatch=false;} /* sprint resets on hit, like Minecraft */
-    return;
+    return victim;
   }
 }
 function mineSpeed(p,type){
@@ -1540,13 +1543,20 @@ function breakBlock(p,x,y,z,type){
     return;
   }
   setBlock(x,y,z,null);
+  if(p&&G.bedThreat){ /* mining near a bed alerts its defenders */
+    for(var bt=0;bt<4;bt++){
+      if(bt===p.team||!G.bedAlive[bt])continue;
+      var bc=teamBase[bt].bedCenter;
+      if(Math.abs(x+0.5-bc.x)<3.4&&Math.abs(z+0.5-bc.z)<3.4)G.bedThreat[bt]=G.time;
+    }
+  }
 }
 function placeBlock(p){
   if(!p.alive||p.placeCd>0)return;
   var slot=p.slot;
   if(slot===6){placeTnt(p);return;}
   if(slot!==1&&slot!==2)return;
-  var kind=slot===1?"wool":"endstone";
+  var kind=slot===1?"wool":(p.inv.endstone>0?"endstone":"planks");
   if(p.inv[kind]<=0){if(p.isLocal)SFX.deny();return;}
   var hit=playerReachTarget(p);
   if(hit&&hit.face){
@@ -1573,7 +1583,7 @@ function tryPlaceAt(p,x,y,z,kind){
     y+1>q.y+0.001&&y<q.y+P_HEIGHT-0.001;});
   if(blocked)return false;
   p.inv[kind]--;
-  setBlock(x,y,z,kind==="wool"?TEAMS[p.team].wool:"endstone");
+  setBlock(x,y,z,kind==="wool"?TEAMS[p.team].wool:kind);
   p.placeCd=0.12;
   if(p.isLocal){SFX.place();p.swingT=0.25;}
   return true;
@@ -1688,6 +1698,7 @@ var SHOP=[
  {sec:"BLOCKS"},
  {id:"wool",icon:"🧶",name:"Wool ×16",cost:{iron:4},give:function(p){p.inv.wool+=16;}},
  {id:"endstone",icon:"🪨",name:"End Stone ×12",cost:{iron:24},give:function(p){p.inv.endstone+=12;}},
+ {id:"wood",icon:"🪵",name:"Wood Planks ×16",cost:{gold:4},give:function(p){p.inv.planks+=16;}},
  {sec:"WEAPONS"},
  {id:"sword1",icon:"🗡️",name:"Stone Sword",cost:{iron:10},cond:function(p){return p.inv.sword<1;},give:function(p){p.inv.sword=1;}},
  {id:"sword2",icon:"⚔️",name:"Iron Sword",cost:{gold:7},cond:function(p){return p.inv.sword<2;},give:function(p){p.inv.sword=2;}},
@@ -1782,27 +1793,119 @@ function renderShop(){
   });
 }
 
-/* ================= bot AI ================= */
-function botBuy(p){
-  var wants=[];
-  if(p.inv.sword<1)wants.push("sword1");
-  if(p.inv.armor<2)wants.push("armor2");
-  if(p.inv.wool<64)wants.push("wool","wool");
-  if(p.inv.pick<2)wants.push("pick","pick");
-  if(!p.inv.shears)wants.push("shears");
-  if(p.role==="defend"&&p.inv.endstone<12)wants.push("endstone");
-  if(p.inv.gapple<2)wants.push("gapple");
-  if(p.inv.tnt<1)wants.push("tnt");
-  if(p.inv.fireball<1)wants.push("fireball");
-  if(p.inv.sword<2)wants.push("sword2");
-  if(p.inv.armor<3)wants.push("armor3");
-  if(!p.inv.bow)wants.push("bow");
-  if(p.inv.arrows<16)wants.push("arrows");
-  if(p.inv.axe<1)wants.push("axe");
-  if(p.res.emerald>=4&&p.inv.sword<3)wants.push("sword3");
-  if(p.res.emerald>=6&&p.inv.armor<4)wants.push("armor4");
-  if(p.res.diamond>=1)wants.push("upHeal","upForge","upProt","upSharp","upProt");
-  wants.forEach(function(id){buyItem(p,id);});
+/* ================= bot AI =================
+   Bots play like Bed Wars players, not wanderers:
+   - committed state machine (no re-rolling a random goal every think tick)
+   - staged opening: wool + stone sword, defender layers the bed, rusher
+     bridges via the diamond island into the nearest/weakest bed
+   - route planning over islands that prefers existing bridges, speed-
+     bridging with edge guards and void clutches (no dumb void deaths)
+   - combat: strafing, sprint-hit knockback, W-tap combos, jump crits,
+     edge-aware positioning (knock them off, don't strafe off yourself),
+     bow/fireball at range, retreat + golden apple when losing
+   - strategy: weakest-bed targeting, teammate coordination, diamond
+     upgrades, emerald gear, TNT/fireball breaching, defense repair
+   Difficulty is real: Easy is slow and passive, Normal plays solid
+   Hypixel-style Bed Wars, Hard rushes fast with combos and crits. */
+function botCfg(){
+  return [
+    {speed:0.74,think:[0.55,0.9],face:4.2,swing:0.68,aimErr:0.45,retreatHp:6,
+     crit:0.05,combo:0.1,fireball:0.1,clutch:0.25,rushWool:64,rushDelay:58,bridgeCd:0.22},
+    {speed:0.98,think:[0.2,0.34],face:7.5,swing:0.46,aimErr:0.17,retreatHp:8,
+     crit:0.35,combo:0.65,fireball:0.65,clutch:0.7,rushWool:48,rushDelay:0,bridgeCd:0.15},
+    {speed:1.06,think:[0.11,0.2],face:10.5,swing:0.38,aimErr:0.07,retreatHp:9,
+     crit:0.6,combo:0.9,fireball:0.9,clutch:0.95,rushWool:48,rushDelay:0,bridgeCd:0.12}
+  ][G.diff];
+}
+function botInit(p){
+  var ai=p.ai;
+  if(ai.ready)return;ai.ready=true;
+  ai.skill=rand(0.92,1.09);ai.stateT=0;ai.route=null;ai.routeI=0;ai.routeKey="";
+  ai.replanT=0;ai.comboT=0;ai.critT=0;ai.bowCd=rand(0,2);ai.fireCd=rand(2,6);
+  ai.attacks=0;ai.lastDiaRun=-99;ai.lastEmeRun=-99;ai.collectT=0;ai.afterCollect="return";
+  ai.viaDia=false;ai.diaPaused=false;ai.patrol=null;ai.patrolT=0;ai.sidestepT=0;
+  ai.sidestepDir=1;ai.pillar=null;ai.fallTried=false;ai.buildCell=null;ai.resumeT=0;
+  ai.homeOffset=rand(-0.9,0.9);
+}
+function setBotState(p,s){
+  var ai=p.ai;
+  if(ai.state===s)return;
+  ai.state=s;ai.stateT=0;ai.route=null;ai.routeKey="";ai.replanT=0;ai.pillar=null;
+}
+function supportAt(x,z,feetY){
+  return !!getBlock(Math.floor(x),Math.floor((feetY===undefined?1:feetY)-0.5),Math.floor(z));
+}
+function outerCells(base){
+  if(base._outer)return base._outer;
+  var seen={},cells=[];
+  base.defCells.forEach(function(c){seen[c.x+","+c.y+","+c.z]=1;});
+  seen[base.bedBack.x+",1,"+base.bedBack.z]=1;
+  seen[base.bedFront.x+",1,"+base.bedFront.z]=1;
+  base.defCells.forEach(function(c){
+    if(c.y!==1)return;
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(o){
+      var x=c.x+o[0],z=c.z+o[1],k=x+",1,"+z;
+      if(seen[k])return;seen[k]=1;
+      if(!getBlock(x,0,z))return; /* only where the island supports it */
+      cells.push({x:x,y:1,z:z,outer:true});
+    });
+  });
+  base._outer=cells;return cells;
+}
+function defenseCellsAll(team){
+  var base=teamBase[team];
+  return base.defCells.concat(outerCells(base));
+}
+function matValue(type){
+  if(!type)return 0;
+  if(isWool(type))return 1;
+  if(type==="planks"||type==="log")return 2.6;
+  if(type==="endstone")return 4.2;
+  if(type==="obsidian")return 9;
+  return 1.6;
+}
+function defenseStrength(team){
+  var s=0;
+  defenseCellsAll(team).forEach(function(c){s+=matValue(getBlock(c.x,c.y,c.z));});
+  return s;
+}
+function missingDefense(team){
+  return defenseCellsAll(team).filter(function(c){return !getBlock(c.x,c.y,c.z);});
+}
+function teamPower(team){
+  var s=G.upgrades[team].sharp*1.5+G.upgrades[team].prot;
+  G.players.forEach(function(q){
+    if(q.team!==team||q.finalDead)return;
+    s+=q.hp/20+q.inv.armor*0.55+q.inv.sword*0.45;
+  });
+  return s;
+}
+function teammateOf(p){
+  var best=null;
+  G.players.forEach(function(q){if(q!==p&&q.team===p.team&&!q.finalDead)best=q;});
+  return best;
+}
+function pickTargetTeam(p){
+  var ai=p.ai,cfg=botCfg();
+  /* coordinate: both bots hit the same bed (Normal/Hard) */
+  var mate=teammateOf(p);
+  if(G.diff>0&&mate&&mate.isBot&&mate.ai.goalTeam>=0&&mate.ai.goalTeam!==p.team&&
+     teamAlive(mate.ai.goalTeam)&&(mate.ai.state==="attack"||mate.ai.state==="bedbreak")){
+    ai.goalTeam=mate.ai.goalTeam;return ai.goalTeam;
+  }
+  var best=-1,bs=1e9;
+  for(var t=0;t<4;t++){
+    if(t===p.team||!teamAlive(t))continue;
+    var d=Math.hypot(p.x-teamBase[t].cx,p.z-teamBase[t].cz);
+    var score=d*0.55+defenseStrength(t)*1.9+teamPower(t)*2.6;
+    if(!G.bedAlive[t])score-=20;               /* finish bedless teams */
+    if(G.bedAlive[t]&&!enemyNearBase(t,18))score-=9; /* defender away: free bed */
+    if(t===G.myTeam&&G.mode!=="host")score-=G.diff===2?4:2; /* pressure the human */
+    if(t===ai.goalTeam)score-=6;               /* stick with the plan */
+    score+=rand(0,G.diff===0?26:G.diff===1?7:3);
+    if(score<bs){bs=score;best=t;}
+  }
+  ai.goalTeam=best;return best;
 }
 function nearestEnemy(p,maxDist){
   var best=null,bd=maxDist*maxDist;
@@ -1813,191 +1916,753 @@ function nearestEnemy(p,maxDist){
   });
   return best;
 }
-function botThink(p){
-  var ai=p.ai,base=teamBase[p.team];
-  var myBed=G.bedAlive[p.team];
-  /* emergency: heal */
-  if(p.hp<9&&p.inv.gapple>0&&p.eatCd<=0){eatGapple(p);}
-  /* fight nearby enemy */
-  var foe=nearestEnemy(p,p.role==="defend"?26:11);
-  if(foe&&p.role==="defend"&&dist2(foe.x,foe.z,base.cx,base.cz)>240)foe=null; /* only react near home */
-  if(ai.state==="attack"&&ai.goalTeam>=0&&G.bedAlive[ai.goalTeam]&&p.hp>9&&
-     dist2(p.x,p.z,teamBase[ai.goalTeam].bedCenter.x,teamBase[ai.goalTeam].bedCenter.z)<42)foe=null;
-  var foeNearBase=foe&&dist2(foe.x,foe.z,base.cx,base.cz)<260;
-  if(foe&&(foeNearBase||dist2(p.x,p.z,foe.x,foe.z)<130||ai.state==="attack")){
-    ai.state="fight";ai.targetId=foe.id;return;
+function enemyNearBase(team,radius){
+  var base=teamBase[team],best=null,bd=radius*radius;
+  G.players.forEach(function(q){
+    if(q.team===team||!q.alive)return;
+    var d=dist2(q.x,q.z,base.cx,base.cz);
+    if(d<bd){bd=d;best=q;}
+  });
+  return best;
+}
+/* ---------- shopping: staged priorities, no trap purchases ---------- */
+function botBuy(p){
+  var ai=p.ai;botInit(p);
+  var rush=p.role!=="defend";
+  var up=G.upgrades[p.team];
+  var rules=[
+    /* emeralds: diamond gear */
+    [function(){return p.inv.sword<3&&p.res.emerald>=4&&(p.inv.armor>=3||p.res.emerald>=10);},"sword3"],
+    [function(){return p.inv.armor<4&&p.res.emerald>=6;},"armor4"],
+    [function(){return p.inv.sword<3&&p.res.emerald>=4;},"sword3"],
+    /* diamonds: sharpness first, then the rest */
+    [function(){return up.sharp<1&&p.res.diamond>=4;},"upSharp"],
+    [function(){return up.sharp>=1&&up.prot<2&&p.res.diamond>=2;},"upProt"],
+    [function(){return up.heal<1&&p.res.diamond>=1&&(up.sharp>=1||G.time>130);},"upHeal"],
+    [function(){return up.forge<1&&p.res.diamond>=2&&up.sharp>=1;},"upForge"],
+    [function(){return up.prot<2&&p.res.diamond>=4;},"upProt"],
+    /* defender wood layer (gold) before anything fancy */
+    [function(){return !rush&&p.inv.planks<12&&missingDefense(p.team).length>2&&G.time<200;},"wood"],
+    /* iron opening: wool, sword, wool */
+    [function(){return p.inv.wool<32;},"wool"],
+    [function(){return !rush&&p.inv.endstone<12&&G.time<240;},"endstone"],
+    [function(){return p.inv.sword<1;},"sword1"],
+    [function(){return rush&&p.inv.wool<64;},"wool"],
+    [function(){return rush&&p.inv.pick<1;},"pick"],
+    [function(){return rush&&ai.attacks>=1&&!p.inv.shears;},"shears"],
+    [function(){return rush&&p.inv.axe<1&&ai.attacks>=1;},"axe"],
+    /* gold: iron sword, then consumables, save for iron armor */
+    [function(){return rush&&p.inv.tnt<1&&p.res.gold>=4&&ai.attacks>=1;},"tnt"],
+    [function(){return !rush&&p.inv.armor<3&&p.res.gold>=12;},"armor3"],
+    [function(){return p.inv.sword<2&&p.res.gold>=7;},"sword2"],
+    [function(){return p.inv.gapple<1&&p.res.gold>=3&&(p.inv.sword>=2||p.res.gold>=10);},"gapple"],
+    [function(){return rush&&p.inv.tnt<1&&p.res.gold>=4&&ai.attacks>=1&&(p.inv.sword>=2||p.res.gold>=8);},"tnt"],
+    [function(){return p.inv.armor<3&&p.res.gold>=12;},"armor3"],
+    [function(){return !rush&&!p.inv.bow&&p.res.gold>=12&&G.time>70&&(p.inv.armor>=3||p.res.gold>=24);},"bow"],
+    [function(){return p.inv.bow&&p.inv.arrows<24&&p.res.gold>=2&&(p.inv.armor>=3||p.res.gold>=14);},"arrows"],
+    [function(){return p.inv.pick<3&&p.inv.pick>=1&&G.time>110&&(p.inv.armor>=3||p.res.gold>=18);},"pick"],
+    [function(){return p.inv.axe<3&&p.inv.axe>=1&&G.time>110&&(p.inv.armor>=3||p.res.gold>=18);},"axe"],
+    /* late iron sinks */
+    [function(){return p.inv.armor<2&&p.res.iron>=40&&G.time>70&&p.inv.wool>=48;},"armor2"],
+    [function(){return !rush&&p.inv.wool<48&&G.time>55;},"wool"],
+    [function(){return p.inv.fireball<1&&p.res.iron>=40&&G.time>55&&ai.attacks>=1;},"fireball"],
+    [function(){return !p.inv.shears&&G.time>90;},"shears"],
+    [function(){return p.inv.pick<1;},"pick"],
+    [function(){return p.inv.axe<1;},"axe"],
+    [function(){return !rush&&p.inv.armor<1&&p.res.iron>=20&&G.time>60&&p.inv.endstone>=0;},"armor1"],
+    [function(){return p.inv.gapple<3&&p.res.gold>=3&&(p.inv.armor>=3||p.res.gold>=15);},"gapple"],
+    [function(){return p.inv.tnt<2&&p.res.gold>=4&&p.inv.armor>=3;},"tnt"]
+  ];
+  for(var n=0;n<18;n++){
+    var bought=false;
+    for(var i=0;i<rules.length;i++){
+      if(rules[i][0]()&&buyItem(p,rules[i][1])){bought=true;break;}
+    }
+    if(!bought)break;
   }
-  if(ai.state==="fight")ai.state="gather";
-  /* repair bed defense if defender or bed exposed */
-  if(myBed&&(p.role==="defend"||Math.random()<0.3)){
-    var missing=base.defCells.filter(function(c){return !getBlock(c.x,c.y,c.z);});
-    if(missing.length&&dist2(p.x,p.z,base.cx,base.cz)<160){
-      ai.state="repair";ai.repairCell=missing[0];return;
+}
+function loadoutReady(p){
+  var cfg=botCfg(),ai=p.ai;
+  if(p.inv.sword<1)return false;
+  if(ai.attacks===0)return p.inv.wool>=cfg.rushWool&&G.time>=cfg.rushDelay;
+  if(p.inv.wool<48)return false;
+  if(G.time>70&&ai.stateT<38&&!(p.inv.pick>=0&&p.inv.shears&&p.inv.axe>=0))return false;
+  if(ai.attacks>=3&&G.time>150&&ai.stateT<38&&p.inv.tnt<1&&p.inv.fireball<1)return false;
+  return true;
+}
+/* ---------- route planning over islands/bridges ---------- */
+function segSupport(ax,az,bx,bz){
+  var d=Math.hypot(bx-ax,bz-az),steps=Math.max(2,Math.floor(d/1.3)),hit=0;
+  for(var i=1;i<steps;i++){
+    var t=i/steps;
+    if(getBlock(Math.floor(ax+(bx-ax)*t),0,Math.floor(az+(bz-az)*t)))hit++;
+  }
+  return hit/(steps-1);
+}
+function segCost(ax,az,bx,bz){
+  var d=Math.hypot(bx-ax,bz-az);
+  if(d<3)return d*0.8;
+  var sup=segSupport(ax,az,bx,bz);
+  return d*(1.5-0.72*sup)+(sup<0.25?5:0);
+}
+function planRoute(p,dest,destKey){
+  var ai=p.ai;
+  var nodes=[];
+  for(var t=0;t<4;t++)nodes.push({key:"base"+t,x:teamBase[t].cx,z:teamBase[t].cz});
+  diaIslands.forEach(function(d,i){nodes.push({key:"dia"+i,x:d.x,z:d.z});});
+  nodes.push({key:"mid",x:0.5,z:0.5});
+  var N=nodes.length,START=N,DEST=N+1;
+  var pts=nodes.concat([{x:p.x,z:p.z},{x:dest.x,z:dest.z}]);
+  var dist=[],prev=[],done=[];
+  for(var i=0;i<N+2;i++){dist.push(1e18);prev.push(-1);done.push(false);}
+  dist[START]=0;
+  function edge(a,b){
+    var c=segCost(pts[a].x,pts[a].z,pts[b].x,pts[b].z);
+    if(b<N&&nodes[b].key.indexOf("dia")===0&&ai.wantDiamond)c-=6;
+    if(b<N&&nodes[b].key==="mid"&&ai.wantEmerald)c-=6;
+    return c;
+  }
+  for(var iter=0;iter<N+2;iter++){
+    var u=-1,bd=1e18;
+    for(var j=0;j<N+2;j++)if(!done[j]&&dist[j]<bd){bd=dist[j];u=j;}
+    if(u<0||u===DEST)break;
+    done[u]=true;
+    for(var v=0;v<N+2;v++){
+      if(done[v]||v===u)continue;
+      if(u===START&&v===DEST&&Math.hypot(dest.x-p.x,dest.z-p.z)>30)continue;
+      var nd=dist[u]+edge(u,v);
+      if(nd<dist[v]){dist[v]=nd;prev[v]=u;}
     }
   }
-  /* decide by role & gear */
-  var geared=(p.inv.wool>=32&&p.inv.sword>=1)||(G.time>80&&p.inv.wool>=24);
-  var atBase=dist2(p.x,p.z,base.cx,base.cz)<90;
-  if(atBase)botBuy(p);
-  if(!myBed){ /* all-in attack */
-    ai.state="attack";pickTargetTeam(p);return;
-  }
-  if(p.role==="defend"&&G.time<150){
-    /* early: guard + gather, quick diamond run sometimes */
-    if(p.res.diamond<2&&Math.random()<0.25&&p.inv.wool>=40){ai.state="diamond";return;}
-    ai.state=atBase?"guard":"return";return;
-  }
-  if(p.hp<7&&p.inv.gapple===0&&myBed&&!atBase){ai.state="return";return;} /* limp home to heal */
-  if(!geared){ai.state=atBase?"gather":"return";return;}
-  /* geared rusher: sometimes diamonds/emeralds, mostly raid */
-  var r=Math.random();
-  if(p.res.diamond<2&&r<0.3){ai.state="diamond";}
-  else if(G.time>170&&p.res.emerald<4&&r<0.45){ai.state="emerald";}
-  else{ai.state="attack";pickTargetTeam(p);}
+  var route=[],cur=DEST;
+  while(cur>0&&cur!==START){route.unshift({x:pts[cur].x,z:pts[cur].z});cur=prev[cur];}
+  if(!route.length)route=[{x:dest.x,z:dest.z}];
+  ai.route=route;ai.routeI=0;ai.routeKey=destKey;ai.replanT=4;
 }
-function pickTargetTeam(p){
-  var ai=p.ai,best=-1,bd=1e9;
-  for(var t=0;t<4;t++){
-    if(t===p.team||!teamAlive(t))continue;
-    var d=dist2(p.x,p.z,teamBase[t].cx,teamBase[t].cz);
-    if(!G.bedAlive[t])d*=0.55; /* finish bedless teams */
-    if(t===G.myTeam&&G.mode!=="host")d*=0.85; /* slight aggression to human */
-    d*=rand(0.8,1.25);
-    if(d<bd){bd=d;best=t;}
+function routeWaypoint(p,dest,destKey,dt){
+  var ai=p.ai;
+  ai.replanT-=dt;
+  if(!ai.route||ai.routeKey!==destKey||ai.replanT<=0)planRoute(p,dest,destKey);
+  while(ai.routeI<ai.route.length-1){
+    var wp=ai.route[ai.routeI];
+    if(Math.hypot(wp.x-p.x,wp.z-p.z)<2.1)ai.routeI++;
+    else break;
   }
-  ai.goalTeam=best;
+  return ai.route[Math.min(ai.routeI,ai.route.length-1)];
+}
+/* BFS over supported cells: following an existing bridge exactly is how
+   bots get home with no wool and never walk off a diagonal bridge. */
+function supportTopY(x,z){
+  for(var y=4;y>=0;y--){
+    if(getBlock(x,y,z)&&!getBlock(x,y+1,z)&&!getBlock(x,y+2,z))return y+1;
+  }
+  return -1;
+}
+function findSupportPath(p,dest){
+  var sx=Math.floor(p.x),sz=Math.floor(p.z);
+  if(supportTopY(sx,sz)<0){
+    var found=null;
+    for(var r=1;r<=3&&!found;r++)
+      for(var dx=-r;dx<=r&&!found;dx++)for(var dz=-r;dz<=r;dz++)
+        if(supportTopY(sx+dx,sz+dz)>=0){found={x:sx+dx,z:sz+dz};break;}
+    if(!found)return null;
+    sx=found.x;sz=found.z;
+  }
+  var gx=Math.floor(dest.x),gz=Math.floor(dest.z);
+  if(supportTopY(gx,gz)<0){
+    var best=null,bd=1e18;
+    for(var dx2=-4;dx2<=4;dx2++)for(var dz2=-4;dz2<=4;dz2++){
+      if(supportTopY(gx+dx2,gz+dz2)<0)continue;
+      var dd=dx2*dx2+dz2*dz2;
+      if(dd<bd){bd=dd;best={x:gx+dx2,z:gz+dz2};}
+    }
+    if(!best)return null;
+    gx=best.x;gz=best.z;
+  }
+  var key=function(x,z){return (x+64)*160+(z+64);};
+  var parent={},feet={},cost={},heap=[{x:sx,z:sz,c:0}];
+  parent[key(sx,sz)]=null;feet[key(sx,sz)]=supportTopY(sx,sz);cost[key(sx,sz)]=0;
+  var dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  var goalKey=key(gx,gz);
+  function heapPush(n){heap.push(n);var i=heap.length-1;
+    while(i>0){var par=(i-1)>>1;if(heap[par].c<=heap[i].c)break;
+      var tmp=heap[par];heap[par]=heap[i];heap[i]=tmp;i=par;}}
+  function heapPop(){var top=heap[0],last=heap.pop();
+    if(heap.length){heap[0]=last;var i=0;
+      for(;;){var l=i*2+1,r=l+1,m=i;
+        if(l<heap.length&&heap[l].c<heap[m].c)m=l;
+        if(r<heap.length&&heap[r].c<heap[m].c)m=r;
+        if(m===i)break;var tmp=heap[m];heap[m]=heap[i];heap[i]=tmp;i=m;}}
+    return top;}
+  while(heap.length){
+    var cur=heapPop();
+    if(cur.c>cost[key(cur.x,cur.z)]+0.001)continue;
+    if(cur.x===gx&&cur.z===gz)break;
+    var cf=feet[key(cur.x,cur.z)];
+    for(var di=0;di<8;di++){
+      var nx=cur.x+dirs[di][0],nz=cur.z+dirs[di][1];
+      if(nx<-58||nx>58||nz<-58||nz>58)continue;
+      var nf=supportTopY(nx,nz);
+      if(nf<0||Math.abs(nf-cf)>1.01)continue;
+      var nc=cur.c+(di<4?1:1.42)+Math.max(0,nf-cf)*2.6+(nf>1.01?0.9:0);
+      var nk=key(nx,nz);
+      if(nk in cost&&cost[nk]<=nc)continue;
+      cost[nk]=nc;parent[nk]=cur;feet[nk]=nf;heapPush({x:nx,z:nz,c:nc});
+    }
+  }
+  if(!(goalKey in parent))return null;
+  var path=[],node={x:gx,z:gz};
+  while(node){path.unshift({x:node.x+0.5,z:node.z+0.5});node=parent[key(node.x,node.z)];}
+  return path;
+}
+/* travel toward dest via planned route; returns distance to dest */
+function travelTo(p,dt,dest,destKey,speedMul,opts){
+  opts=opts||{};
+  var ai=p.ai,cfg=botCfg();
+  var wp=null;
+  if(!opts.direct){
+    ai.pathT=(ai.pathT||0)-dt;
+    if(ai.pathKey!==destKey||ai.pathT<=0){
+      ai.path=findSupportPath(p,dest);ai.pathI=0;ai.pathKey=destKey;ai.pathT=5;
+    }
+    if(ai.path&&ai.path.length){
+      var pathLen=ai.path.length;
+      var directD=Math.hypot(dest.x-p.x,dest.z-p.z);
+      if(p.inv.wool<24||pathLen<directD*1.6){
+        while(ai.pathI<ai.path.length-1&&
+              Math.hypot(ai.path[ai.pathI].x-p.x,ai.path[ai.pathI].z-p.z)<0.8)ai.pathI++;
+        wp=ai.path[ai.pathI];
+        var cand=ai.path[Math.min(ai.pathI+1,ai.path.length-1)];
+        if(supportAt((p.x+cand.x)/2,(p.z+cand.z)/2,p.y))wp=cand;
+      }
+    }
+  }
+  if(!wp)wp=opts.direct?dest:routeWaypoint(p,dest,destKey,dt);
+  var distDest=Math.hypot(dest.x-p.x,dest.z-p.z);
+  faceToward(p,wp.x,p.y+1.1,wp.z,dt,cfg.face);
+  var fwdX=-Math.sin(p.yaw),fwdZ=-Math.cos(p.yaw);
+  var bridging=p.onGround&&(!supportAt(p.x+fwdX*1.5,p.z+fwdZ*1.5,p.y)||
+    !supportAt(p.x+fwdX*0.9,p.z+fwdZ*0.9,p.y));
+  p.pitch=bridging?-0.38:0;
+  p.input.mz=opts.slow?0.68:1;
+  p.input.sprint=!bridging&&distDest>9&&
+    supportAt(p.x+fwdX*3,p.z+fwdZ*3,p.y)&&supportAt(p.x+fwdX*5,p.z+fwdZ*5,p.y)&&
+    supportAt(p.x+fwdZ*1.3,p.z-fwdX*1.3,p.y)&&supportAt(p.x-fwdZ*1.3,p.z+fwdX*1.3,p.y);
+  if(p.inv.wool>0&&p.slot!==1){p.slot=1;updateHeld(p);}
+  moveBot(p,dt,speedMul);
+  return distDest;
+}
+function genStandPoint(p){
+  var base=teamBase[p.team];
+  var side={x:Math.abs(base.inward.z),z:Math.abs(base.inward.x)};
+  var off=p.role==="defend"?0.75:-0.5;
+  return {x:base.gen.x+side.x*0.85+base.inward.x*off,
+          z:base.gen.z+side.z*0.85+base.inward.z*off};
+}
+/* ---------- decision making ---------- */
+function decideNext(p){
+  var ai=p.ai,up=G.upgrades[p.team];
+  if(!G.bedAlive[p.team]){ /* bed gone: hunt with the team */
+    pickTargetTeam(p);setBotState(p,"attack");return;
+  }
+  if(p.role==="defend"){
+    if(missingDefense(p.team).length>0&&(p.inv.planks>0||p.inv.endstone>0||p.inv.wool>=8)){
+      setBotState(p,"build");return;
+    }
+    var mate=teammateOf(p);
+    var mateAway=mate&&dist2(mate.x,mate.z,teamBase[p.team].cx,teamBase[p.team].cz)>500;
+    if(G.diff>0&&G.time>50&&G.time-ai.lastDiaRun>75&&p.inv.wool>=32&&
+       (up.sharp<1||up.prot<2)&&(mateAway||G.time>150)){
+      ai.lastDiaRun=G.time;ai.afterCollect="return";ai.collectT=15;
+      setBotState(p,"diamond");return;
+    }
+    if(G.time>200||(mate&&mate.isBot&&(mate.ai.state==="bedbreak"||(mate.ai.state==="attack"&&G.time>130)))){
+      pickTargetTeam(p);setBotState(p,"attack");return;
+    }
+    setBotState(p,"guard");return;
+  }
+  /* rusher */
+  if(p.hp<11||!loadoutReady(p)){setBotState(p,"gather");return;}
+  if(G.diff>0&&G.time>140&&G.time-ai.lastEmeRun>100&&(p.inv.sword<3||p.inv.armor<4)&&p.inv.wool>=48){
+    ai.lastEmeRun=G.time;ai.afterCollect="return";ai.collectT=20;
+    setBotState(p,"emerald");return;
+  }
+  if(G.diff>0&&G.time>95&&G.time<230&&up.sharp<1&&ai.attacks>=1&&Math.random()<0.4){
+    ai.lastDiaRun=G.time;ai.afterCollect="return";ai.collectT=14;
+    setBotState(p,"diamond");return;
+  }
+  pickTargetTeam(p);
+  ai.attacks++;
+  ai.wantDiamond=ai.attacks===1;
+  ai.viaDia=ai.attacks===1;ai.sky=0;ai.skyT=0;
+  ai.diaPaused=false;
+  setBotState(p,"attack");
+}
+function botThink(p){
+  var ai=p.ai,cfg=botCfg(),base=teamBase[p.team];
+  botInit(p);
+  var atBase=dist2(p.x,p.z,base.cx,base.cz)<110;
+  if(atBase&&nearShop(p))botBuy(p);
+  var foe=nearestEnemy(p,30);
+  var foeDist=foe?Math.hypot(foe.x-p.x,foe.z-p.z):1e9;
+  /* golden apple: eat when hurt and not mid-swing-trade */
+  if(p.hp<=9&&p.inv.gapple>0&&p.eatCd<=0&&(foeDist>5.5||p.hp<=8))eatGapple(p);
+  /* bed defense emergency */
+  var raider=G.bedAlive[p.team]?enemyNearBase(p.team,12.5):null;
+  var threatFresh=G.bedThreat&&G.time-G.bedThreat[p.team]<9;
+  if(raider&&(p.role==="defend"||atBase||dist2(p.x,p.z,base.cx,base.cz)<700)){
+    if(ai.state!=="fight"||ai.targetId!==raider.id){
+      ai.targetId=raider.id;setBotState(p,"fight");
+    }
+    return;
+  }
+  if(threatFresh&&p.role==="defend"&&ai.state!=="fight"&&dist2(p.x,p.z,base.cx,base.cz)>160){
+    setBotState(p,"return");return;
+  }
+  /* retreat when losing a fight */
+  if(foe&&foeDist<12&&p.hp<=cfg.retreatHp&&foe.hp>p.hp-4&&
+     (p.inv.gapple>0||G.bedAlive[p.team])&&ai.state!=="retreat"){
+    ai.targetId=foe.id;setBotState(p,"retreat");return;
+  }
+  /* engage nearby foes (but finish an exposed bed instead of trading) */
+  var bedExposed=ai.state==="bedbreak"&&ai.goalTeam>=0&&G.bedAlive[ai.goalTeam]&&
+    missingDefense(ai.goalTeam).length>=defenseCellsAll(ai.goalTeam).length-1;
+  var engageR=ai.state==="guard"||ai.state==="build"||ai.state==="gather"?11:
+              ai.state==="diamond"||ai.state==="emerald"?8:
+              ai.state==="bedbreak"?5.5:
+              ai.state==="attack"?3.4:9;
+  if(G.diff===0)engageR*=0.75;
+  var attackedUs=foe&&p.lastAttacker===foe&&G.time-p.lastAttackT<3&&
+    !(ai.state==="attack"&&p.hp>10&&ai.goalTeam>=0&&
+      Math.hypot(p.x-teamBase[ai.goalTeam].bedCenter.x,p.z-teamBase[ai.goalTeam].bedCenter.z)<24);
+  if(foe&&(foeDist<engageR||attackedUs)&&!(bedExposed&&p.hp>8&&foeDist>2.4)){
+    if(ai.state!=="fight"||ai.targetId!==foe.id){
+      /* don't abandon a bedbreak for a far defender on Hard */
+      if(!(ai.state==="bedbreak"&&G.diff===2&&foeDist>5&&p.hp>12)){
+        ai.targetId=foe.id;setBotState(p,"fight");return;
+      }
+    }else return;
+  }
+  if(ai.state==="fight"){ /* foe gone/dead/far: back to the plan */
+    var cur=null;G.players.forEach(function(q){if(q.id===ai.targetId)cur=q;});
+    if(!cur||!cur.alive||Math.hypot(cur.x-p.x,cur.z-p.z)>20){
+      if(p.hp<15&&p.inv.gapple>0&&p.eatCd<=0)eatGapple(p);
+      if(p.role==="defend"&&G.bedAlive[p.team]&&G.time<260)setBotState(p,atBase?"guard":"return");
+      else if(p.hp<9&&G.bedAlive[p.team])setBotState(p,"return");
+      else decideNext(p);
+    }
+    return;
+  }
+  switch(ai.state){
+    case "gather":
+      if(p.role==="defend"){
+        if(missingDefense(p.team).length>0&&(p.inv.planks>=4||p.inv.endstone>=4||
+           (G.time>42&&p.inv.wool>=12))){setBotState(p,"build");return;}
+        if(G.time>50&&missingDefense(p.team).length===0){decideNext(p);return;}
+      }else if(loadoutReady(p)&&p.hp>=13){decideNext(p);return;}
+      else if(ai.stateT>55&&p.inv.wool>=32&&p.inv.sword>=1){decideNext(p);return;}
+      return;
+    case "guard":case "build":
+      if(p.role!=="defend"){decideNext(p);return;}
+      var mate2=teammateOf(p);
+      if(mate2&&mate2.isBot&&(mate2.ai.state==="bedbreak"||
+         (mate2.ai.state==="attack"&&G.time>130&&missingDefense(p.team).length===0))){
+        decideNext(p);return;}
+      if(ai.state==="guard"&&missingDefense(p.team).length>0&&
+         (p.inv.planks>0||p.inv.endstone>0||p.inv.wool>=8)){setBotState(p,"build");return;}
+      if(ai.stateT>28)decideNext(p);
+      return;
+    case "diamond":case "emerald":
+      if(p.inv.wool<6&&ai.stateT>8){setBotState(p,"return");return;}
+      return;
+    case "attack":
+      if(ai.goalTeam<0||!teamAlive(ai.goalTeam)){decideNext(p);return;}
+      if(p.inv.wool<6&&dist2(p.x,p.z,teamBase[ai.goalTeam].cx,teamBase[ai.goalTeam].cz)>260){
+        setBotState(p,"return");return;
+      }
+      if(ai.stateT>95){setBotState(p,"return");return;} /* regroup, re-gear */
+      return;
+    case "bedbreak":
+      if(ai.goalTeam<0||!G.bedAlive[ai.goalTeam]){
+        if(p.hp>12){pickTargetTeam(p);setBotState(p,"attack");}
+        else setBotState(p,"return");
+      }
+      return;
+    case "return":
+      if(atBase&&dist2(p.x,p.z,base.cx,base.cz)<36){
+        if(p.hp<15&&p.inv.gapple>0&&p.eatCd<=0)eatGapple(p);
+        decideNext(p);
+      }
+      return;
+    case "retreat":
+      if(foeDist>15||!foe){
+        if(p.hp>=14)decideNext(p);
+        else setBotState(p,atBase?"gather":"return");
+      }
+      return;
+    default:
+      decideNext(p);
+  }
 }
 function botGoalPos(p){
   var ai=p.ai,base=teamBase[p.team];
-  switch(ai.state){
-    case "gather":case "guard":return {x:base.genStand.x,z:base.genStand.z};
-    case "return":return {x:base.cx,z:base.cz};
-    case "repair":return ai.repairCell?{x:ai.repairCell.x+0.5,z:ai.repairCell.z+0.5}:{x:base.cx,z:base.cz};
-    case "diamond":{
-      var best=diaIslands[0],bd=1e9;
-      diaIslands.forEach(function(d){var dd=dist2(p.x,p.z,d.x,d.z);if(dd<bd){bd=dd;best=d;}});
-      return {x:best.x,z:best.z};}
-    case "emerald":return {x:0.5,z:0.5};
-    case "attack":{
-      if(ai.goalTeam<0||!teamAlive(ai.goalTeam))pickTargetTeam(p);
-      if(ai.goalTeam<0)return {x:base.cx,z:base.cz};
-      var tb=teamBase[ai.goalTeam];
-      return G.bedAlive[ai.goalTeam]?{x:tb.bedCenter.x,z:tb.bedCenter.z}:{x:tb.cx,z:tb.cz};}
-    case "fight":{
-      var foe=null;G.players.forEach(function(q){if(q.id===ai.targetId)foe=q;});
-      if(foe&&foe.alive)return {x:foe.x,z:foe.z,y:foe.y};
-      ai.state="gather";return {x:base.gen.x,z:base.gen.z};}
+  if(ai.state==="attack"||ai.state==="bedbreak"){
+    if(ai.goalTeam>=0)return {x:teamBase[ai.goalTeam].bedCenter.x,z:teamBase[ai.goalTeam].bedCenter.z};
   }
+  if(ai.state==="diamond"){
+    var best=diaIslands[0],bd=1e18;
+    diaIslands.forEach(function(d){var dd=dist2(p.x,p.z,d.x,d.z);if(dd<bd){bd=dd;best=d;}});
+    return {x:best.x,z:best.z};
+  }
+  if(ai.state==="emerald")return {x:0.5,z:0.5};
+  if(ai.state==="gather"||ai.state==="guard")return genStandPoint(p);
   return {x:base.cx,z:base.cz};
 }
-function updateBot(p,dt){
-  var ai=p.ai;
-  p.input.mx=0;p.input.mz=0;p.input.jump=false;p.input.attack=false;p.input.sprint=false;p.input.sneak=false;
-  if(!p.alive)return;
-  ai.think-=dt;
-  if(ai.think<=0){ai.think=rand(0.35,0.7)/(0.7+G.diff*0.3);botThink(p);}
-  var goal=botGoalPos(p);
-  var dx=goal.x-p.x,dz=goal.z-p.z,dist=Math.hypot(dx,dz);
-  var speedMul=0.82+G.diff*0.14;
-  /* ---- special state actions ---- */
-  if(ai.state==="fight"){
-    var foe=null;G.players.forEach(function(q){if(q.id===ai.targetId)foe=q;});
-    if(foe&&foe.alive){
-      faceToward(p,foe.x,foe.y+1.1,foe.z,dt,7+G.diff*2.5);
-      ai.strafeT-=dt;if(ai.strafeT<=0){ai.strafeT=rand(0.4,1);ai.strafe=Math.random()<0.5?-1:1;}
-      if(dist>2.1){p.input.mz=1;p.input.sprint=dist>6;}
-      else{p.input.mz=0.35;p.input.mx=ai.strafe*0.8;
-        if(Math.random()<dt*(1.6+G.diff))p.input.jump=true;}
-      p.slot=0;updateHeld(p);
-      if(dist<3.6&&Math.abs(foe.y-p.y)<2.2){
-        p.input.attack=true;
-        if(p.swingCd<=0)swing(p);
-      }
-      /* bow at range */
-      if(dist>9&&dist<26&&p.inv.bow&&p.inv.arrows>0&&p.swingCd<=0&&Math.random()<0.5){
-        p.slot=5;updateHeld(p);
-        p.pitch=Math.atan2((foe.y+1)-(p.y+EYE),dist)+dist*0.012;
-        swing(p);p.slot=0;updateHeld(p);
-      }
-      moveBot(p,dt,speedMul);return;
-    }
+/* ---------- combat ---------- */
+function botFight(p,foe,dt,speedMul){
+  var ai=p.ai,cfg=botCfg();
+  var dx=foe.x-p.x,dz=foe.z-p.z,dist=Math.hypot(dx,dz);
+  var aimOff=Math.sin(G.time*3.1+p.id*2.7)*cfg.aimErr*Math.min(1,dist/9);
+  var px=dist>0.01?-dz/dist:0,pz=dist>0.01?dx/dist:0;
+  faceToward(p,foe.x+px*aimOff,foe.y+1.05,foe.z+pz*aimOff,dt,cfg.face*1.25);
+  ai.strafeT-=dt;
+  if(ai.strafeT<=0){ai.strafeT=rand(0.35,0.9)/(0.6+G.diff*0.35);
+    if(Math.random()<0.72)ai.strafe=-ai.strafe;}
+  /* edge awareness: never strafe/back off a ledge; push foes toward void */
+  var rightX=Math.cos(p.yaw),rightZ=-Math.sin(p.yaw);
+  var strafeDir=ai.strafe;
+  if(p.onGround&&!supportAt(p.x+rightX*strafeDir*1.25,p.z+rightZ*strafeDir*1.25,p.y)&&
+     supportAt(p.x-rightX*strafeDir*1.25,p.z-rightZ*strafeDir*1.25,p.y))strafeDir=-strafeDir;
+  var foeNearVoid=dist>0.01&&!supportAt(foe.x+dx/dist*1.7,foe.z+dz/dist*1.7,foe.y);
+  var selfBackVoid=p.onGround&&dist>0.01&&!supportAt(p.x-dx/dist*1.25,p.z-dz/dist*1.25,p.y);
+  ai.comboT-=dt;ai.bowCd-=dt;ai.fireCd-=dt;
+  /* ranged: fireball bridge campers / edge foes, bow at distance */
+  if(dist>7.5&&dist<21&&p.inv.fireball>0&&ai.fireCd<=0&&
+     (foeNearVoid||!supportAt(foe.x,foe.z,foe.y)||foe.hp<=8)&&Math.random()<cfg.fireball+0.3){
+    ai.fireCd=rand(5,9);p.slot=7;updateHeld(p);
+    var lead=dist/26;
+    faceToward(p,foe.x+foe.vx*lead,foe.y+0.25,foe.z+foe.vz*lead,dt,20);
+    swing(p);p.slot=0;updateHeld(p);
+    p.input.mz=0.4;moveBot(p,dt,speedMul);return;
   }
-  if(ai.state==="attack"&&ai.goalTeam>=0&&G.bedAlive[ai.goalTeam]){
-    var tb=teamBase[ai.goalTeam];
-    var bedDist=Math.hypot(p.x-tb.bedCenter.x,p.z-tb.bedCenter.z);
-    if(bedDist<5.2&&Math.abs(p.y-1)<3){
-      /* mine through defense, then bed */
-      faceToward(p,tb.bedCenter.x,tb.bedCenter.y,tb.bedCenter.z,dt,9);
-      var blockers=tb.defCells.filter(function(c){return getBlock(c.x,c.y,c.z);});
-      p.slot=p.inv.pick>=0?3:0;
-      if(blockers.length&&bedDist>2.6){
-        var bc=blockers[0],bbd=1e9;
-        blockers.forEach(function(c){var d=dist2(p.x,p.z,c.x+0.5,c.z+0.5);if(d<bbd){bbd=d;bc=c;}});
-        faceToward(p,bc.x+0.5,bc.y+0.5,bc.z+0.5,dt,9);
-        if(bbd<16)p.input.attack=true;
-        else p.input.mz=1;
-      }else{
-        p.input.attack=true;
-        if(bedDist>2.4)p.input.mz=1;
-      }
-      /* TNT the defense sometimes */
-      if(p.inv.tnt>0&&blockers.length>3&&bedDist<4&&Math.random()<dt*0.5){
-        p.slot=6;updateHeld(p);placeBlock(p);p.slot=0;updateHeld(p);
-        ai.state="retreat";ai.retreatT=2.2;
-      }
-      moveBot(p,dt,speedMul);return;
-    }
-  }
-  if(ai.state==="retreat"){
-    ai.retreatT-=dt;
-    var away=Math.atan2(p.x-teamBase[ai.goalTeam].cx,p.z-teamBase[ai.goalTeam].cz);
-    p.yaw=away;p.input.mz=1;p.input.sprint=true;
-    if(ai.retreatT<=0)ai.state="attack";
+  if(dist>8.5&&dist<27&&p.inv.bow&&p.inv.arrows>0&&ai.bowCd<=0&&p.swingCd<=0){
+    ai.bowCd=rand(1.4,2.4)/(0.7+G.diff*0.3);p.slot=5;updateHeld(p);
+    var lead2=dist/34;
+    faceToward(p,foe.x+foe.vx*lead2,foe.y+1.1+dist*dist*0.0075,foe.z+foe.vz*lead2,dt,20);
+    swing(p);p.slot=0;updateHeld(p);
+    p.input.mz=dist<11?-0.5:0.25;p.input.mx=strafeDir*0.7;
     moveBot(p,dt,speedMul);return;
   }
-  if(ai.state==="repair"&&ai.repairCell){
-    var c=ai.repairCell;
-    if(!getBlock(c.x,c.y,c.z)){
-      faceToward(p,c.x+0.5,c.y+0.5,c.z+0.5,dt,8);
-      if(dist<3.4){
-        p.slot=p.inv.endstone>0?2:1;updateHeld(p);
-        if(p.placeCd<=0){
-          var kind=p.inv.endstone>0?"endstone":"wool";
-          if(tryPlaceAt(p,c.x,c.y,c.z,kind))ai.state="guard";
-          else if(p.inv.wool<=0)ai.state="gather";
+  p.slot=0;updateHeld(p);
+  if(foe.y-p.y>1.6&&dist<4.5&&p.inv.wool>0){
+    if(p.onGround){ai.pillar={baseY:p.y};p.input.jump=true;}
+    p.input.mz=0.55;moveBot(p,dt,speedMul);return;
+  }
+  var onBridge=p.onGround&&!supportAt(p.x+rightX*1.2,p.z+rightZ*1.2,p.y)&&
+    !supportAt(p.x-rightX*1.2,p.z-rightZ*1.2,p.y);
+  if(onBridge)strafeDir=0;
+  if(foeNearVoid&&dist<6){
+    /* line up the knockback toward the void and sprint-hit */
+    p.input.mz=1;p.input.mx=strafeDir*0.35;p.input.sprint=dist>2.4;
+  }else if(ai.comboT>0){
+    p.input.mz=0.12;p.input.mx=strafeDir*0.9;p.input.sprint=false; /* W-tap reset */
+  }else{
+    p.input.mz=clamp((dist-2.55)*0.85,-0.55,1);
+    if(selfBackVoid)p.input.mz=Math.max(p.input.mz,0.25);
+    p.input.mx=dist<5?strafeDir*0.88:strafeDir*0.3;
+    p.input.sprint=dist>3.1;
+  }
+  /* jump crit: hop, swing on the way down */
+  if(ai.critT>0){
+    ai.critT-=dt;
+    if((p.vy<-0.6||ai.critT<=0)&&dist<3.5&&p.swingCd<=0){
+      if(swing(p)){ai.comboT=Math.random()<cfg.combo?0.15:0;
+        if(Math.random()<0.55)ai.strafe=-ai.strafe;}
+      ai.critT=0;
+    }
+  }else if(dist<3.45&&Math.abs(foe.y-p.y)<2.1&&p.swingCd<=0){
+    var canCrit=p.onGround&&supportAt(p.x,p.z,p.y)&&
+      supportAt(p.x+rightX*1.1,p.z+rightZ*1.1,p.y)&&supportAt(p.x-rightX*1.1,p.z-rightZ*1.1,p.y);
+    if(canCrit&&Math.random()<cfg.crit){
+      p.input.jump=true;ai.critT=0.55;
+    }else if(swing(p)){
+      ai.comboT=Math.random()<cfg.combo?0.15:0;
+      if(Math.random()<0.5)ai.strafe=-ai.strafe;
+    }
+  }
+  if(p.input.attack!==true&&dist<3.6)p.input.attack=false;
+  moveBot(p,dt,speedMul);
+}
+/* ---------- bed breaking ---------- */
+function bedExposed(team){
+  var base=teamBase[team],exposed=false;
+  [base.bedBack,base.bedFront].forEach(function(b){
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(o){
+      if(!getBlock(b.x+o[0],1,b.z+o[1]))exposed=true;
+    });
+    if(!getBlock(b.x,2,b.z))exposed=true;
+  });
+  return exposed;
+}
+function breachCell(p,team){
+  var best=null,bs=1e18,bc=teamBase[team].bedCenter;
+  defenseCellsAll(team).forEach(function(c){
+    var t=getBlock(c.x,c.y,c.z);if(!t)return;
+    var mineTime=1/Math.max(0.05,mineSpeed(p,t));
+    var d=Math.hypot(c.x+0.5-p.x,c.z+0.5-p.z);
+    var bedD=Math.hypot(c.x+0.5-bc.x,c.z+0.5-bc.z);
+    var score=mineTime*1.6+d*0.35+bedD*0.85+(c.outer?2.2:0)+(c.y===2&&p.y<2.4?0.7:0);
+    if(score<bs){bs=score;best={x:c.x,y:c.y,z:c.z,type:t};}
+  });
+  return best;
+}
+function botBedbreak(p,dt,speedMul){
+  var ai=p.ai,cfg=botCfg(),tb=teamBase[ai.goalTeam];
+  var bedDist=Math.hypot(p.x-tb.bedCenter.x,p.z-tb.bedCenter.z);
+  if(p.y>2.6&&bedDist>1.9){
+    travelTo(p,dt,{x:tb.bedCenter.x,z:tb.bedCenter.z},"sky"+ai.goalTeam,speedMul,{direct:true});
+    return;
+  }
+  var cell=breachCell(p,ai.goalTeam);
+  var defenders=enemyNearBase(ai.goalTeam,9);
+  /* TNT a strong defense, then back off and rush the hole */
+  if(cell&&p.inv.tnt>0&&defenseStrength(ai.goalTeam)>7&&bedDist<5.4&&
+     (!defenders||Math.hypot(defenders.x-p.x,defenders.z-p.z)>1.8)){
+    p.slot=6;updateHeld(p);
+    faceToward(p,cell.x+0.5,cell.y+0.5,cell.z+0.5,dt,20);
+    var before=p.inv.tnt;placeBlock(p);
+    if(p.inv.tnt<before){ai.resumeT=3.1;setBotState(p,"tntWait");moveBot(p,dt,speedMul);return;}
+    p.slot=0;updateHeld(p);
+  }
+  if(!cell||bedExposed(ai.goalTeam)){
+    /* bed exposed: mine it */
+    faceToward(p,tb.bedCenter.x,tb.bedCenter.y,tb.bedCenter.z,dt,cfg.face*1.3);
+    p.slot=0;updateHeld(p);
+    p.input.attack=true;
+    p.input.mz=bedDist>2.3?1:0.25;
+    p.input.sprint=bedDist>4;
+    moveBot(p,dt,speedMul);return;
+  }
+  /* stand outside the breach cell, mine with the right tool */
+  var cx=cell.x+0.5,cz=cell.z+0.5;
+  var awayX=cx-tb.bedCenter.x,awayZ=cz-tb.bedCenter.z;
+  var al=Math.hypot(awayX,awayZ)||1;awayX/=al;awayZ/=al;
+  var standX=cx+awayX*1.55,standZ=cz+awayZ*1.55;
+  var standDist=Math.hypot(standX-p.x,standZ-p.z);
+  faceToward(p,cx,cell.y+0.5,cz,dt,cfg.face*1.3);
+  p.slot=cell.type==="planks"||cell.type==="log"?(p.inv.axe>=0?4:0):
+         isWool(cell.type)?0:(p.inv.pick>=0?3:0);
+  updateHeld(p);
+  var hit=playerReachTarget(p);
+  var onCell=hit&&hit.x===cell.x&&hit.y===cell.y&&hit.z===cell.z;
+  if(onCell&&(standDist<2.6||Math.hypot(cx-p.x,cz-p.z)<3.3)){
+    p.input.attack=true;p.input.mz=standDist>1.2?0.45:0.1;
+  }else{
+    faceToward(p,standX,p.y+1.1,standZ,dt,cfg.face);
+    p.input.mz=standDist>0.7?1:0.2;
+    p.input.sprint=standDist>5;
+    if(cell.y===2&&Math.hypot(cx-p.x,cz-p.z)<2.2&&p.onGround)p.input.jump=true;
+  }
+  moveBot(p,dt,speedMul);
+}
+/* ---------- defense building / repair ---------- */
+function botBuild(p,dt,speedMul){
+  var ai=p.ai,cfg=botCfg(),base=teamBase[p.team];
+  var missing=missingDefense(p.team);
+  if(!missing.length){setBotState(p,"guard");moveBot(p,dt,speedMul);return;}
+  /* shell first, then outer ring, nearest first */
+  missing.sort(function(a,b){
+    var ao=a.outer?1:0,bo=b.outer?1:0;
+    if(ao!==bo)return ao-bo;
+    return dist2(p.x,p.z,a.x+0.5,a.z+0.5)-dist2(p.x,p.z,b.x+0.5,b.z+0.5);
+  });
+  var c=missing[0];
+  var kind=c.outer?(p.inv.planks>0?"planks":p.inv.endstone>0?"endstone":"wool"):
+                   (p.inv.endstone>0?"endstone":p.inv.planks>0?"planks":"wool");
+  if(p.inv[kind]<=0){setBotState(p,"gather");moveBot(p,dt,speedMul);return;}
+  var cx=c.x+0.5,cz=c.z+0.5;
+  var inX=base.cx-cx,inZ=base.cz-cz,il=Math.hypot(inX,inZ)||1;
+  var standX=cx+inX/il*1.7,standZ=cz+inZ/il*1.7;
+  var cellDist=Math.hypot(cx-p.x,cz-p.z);
+  if(cellDist<3.5&&p.placeCd<=0){
+    faceToward(p,cx,c.y+0.5,cz,dt,cfg.face*1.4);
+    p.slot=kind==="wool"?1:2;updateHeld(p);
+    if(tryPlaceAt(p,c.x,c.y,c.z,kind)){moveBot(p,dt,speedMul);return;}
+  }
+  travelTo(p,dt,{x:standX,z:standZ},"build"+c.x+","+c.z,speedMul,{slow:true});
+}
+/* ---------- main bot update ---------- */
+function updateBot(p,dt){
+  var ai=p.ai;botInit(p);
+  var cfg=botCfg();
+  p.input.mx=0;p.input.mz=0;p.input.jump=false;p.input.attack=false;
+  p.input.sprint=false;p.input.sneak=false;
+  if(!p.alive)return;
+  ai.stateT+=dt;ai.bowCd-=dt;ai.fireCd-=dt;
+  ai.think-=dt;
+  if(ai.think<=0){ai.think=rand(cfg.think[0],cfg.think[1])/ai.skill;botThink(p);}
+  var speedMul=cfg.speed*(0.97+ai.skill*0.03);
+  var base=teamBase[p.team];
+  switch(ai.state){
+    case "fight":{
+      var foe=null;G.players.forEach(function(q){if(q.id===ai.targetId)foe=q;});
+      if(foe&&foe.alive){
+        var fd=Math.hypot(foe.x-p.x,foe.z-p.z);
+        if(fd>13&&!(p.inv.bow&&fd<27)){
+          /* chase: route if far, direct if close */
+          if(fd>20)travelTo(p,dt,{x:foe.x,z:foe.z},"chase"+foe.team,speedMul);
+          else{faceToward(p,foe.x,foe.y+1.1,foe.z,dt,cfg.face);
+            p.input.mz=1;p.input.sprint=true;p.slot=0;updateHeld(p);moveBot(p,dt,speedMul);}
+        }else botFight(p,foe,dt,speedMul);
+      }else moveBot(p,dt,speedMul);
+      return;
+    }
+    case "retreat":{
+      var rf=null;G.players.forEach(function(q){if(q.id===ai.targetId)rf=q;});
+      var rd=rf&&rf.alive?Math.hypot(rf.x-p.x,rf.z-p.z):1e9;
+      if(p.inv.gapple>0&&p.eatCd<=0&&(rd>6.5||p.hp<=5.5))eatGapple(p);
+      /* wall off a close chaser with wool */
+      if(rf&&rd<3&&p.inv.wool>0&&p.placeCd<=0&&p.onGround){
+        var bx=Math.floor(p.x+(p.x-rf.x)/Math.max(rd,0.01)*0.9);
+        var bz=Math.floor(p.z+(p.z-rf.z)/Math.max(rd,0.01)*0.9);
+        tryPlaceAt(p,bx,Math.floor(p.y),bz,"wool");
+      }
+      var mate3=teammateOf(p);
+      var safe=(mate3&&mate3.alive&&dist2(mate3.x,mate3.z,base.cx,base.cz)<400)?
+        {x:mate3.x,z:mate3.z}:{x:base.cx,z:base.cz};
+      travelTo(p,dt,safe,"home",speedMul);
+      p.input.sprint=true;
+      return;
+    }
+    case "tntWait":{
+      ai.resumeT-=dt;
+      var tb2=teamBase[ai.goalTeam];
+      var ax=p.x-tb2.bedCenter.x,az=p.z-tb2.bedCenter.z,al2=Math.hypot(ax,az)||1;
+      travelTo(p,dt,{x:tb2.bedCenter.x+ax/al2*6,z:tb2.bedCenter.z+az/al2*6},
+        "tntback",speedMul,{direct:true});
+      if(ai.resumeT<=0)setBotState(p,"bedbreak");
+      return;
+    }
+    case "bedbreak":{
+      if(ai.goalTeam<0||!G.bedAlive[ai.goalTeam]){decideNext(p);moveBot(p,dt,speedMul);return;}
+      botBedbreak(p,dt,speedMul);return;
+    }
+    case "attack":{
+      if(ai.goalTeam<0||!teamAlive(ai.goalTeam)){decideNext(p);moveBot(p,dt,speedMul);return;}
+      var tb=teamBase[ai.goalTeam];
+      var bedDist=Math.hypot(p.x-tb.bedCenter.x,p.z-tb.bedCenter.z);
+      if(G.bedAlive[ai.goalTeam]&&G.diff>0&&bedDist>4.5&&bedDist<18&&p.inv.wool>=10&&
+         enemyNearBase(ai.goalTeam,15)&&p.y<4.2&&ai.sky!==2){
+        ai.sky=1;ai.skyT=(ai.skyT||0)+dt;
+        if(ai.skyT>8){ai.sky=2;ai.skyT=0;}
+        faceToward(p,tb.bedCenter.x,p.y+1.1,tb.bedCenter.z,dt,cfg.face);
+        if(p.y<3.85){
+          p.input.mz=0.3;
+          if(p.onGround){ai.pillar={baseY:p.y};p.input.jump=true;}
+        }else{
+          travelTo(p,dt,{x:tb.bedCenter.x,z:tb.bedCenter.z},"sky"+ai.goalTeam,speedMul,{direct:true});
+          return;
         }
         moveBot(p,dt,speedMul);return;
       }
-    }else ai.state="guard";
-  }
-  if((ai.state==="gather"||ai.state==="guard")&&dist<1.5){
-    /* idle at generator, look around, buy */
-    if(Math.random()<dt*0.6)botBuy(p);
-    p.yaw+=Math.sin(G.time*0.7+p.id)*dt*0.8;p.pitch=0;
-    if(ai.state==="guard"){
-      var bc2=teamBase[p.team].bedCenter;
-      var gx=bc2.x+rand(-2,2),gz=bc2.z+rand(-2,2);
-      if(Math.random()<dt*0.25){ai.patrol={x:gx,z:gz};}
-      if(ai.patrol&&dist2(p.x,p.z,ai.patrol.x,ai.patrol.z)>2){
-        faceToward(p,ai.patrol.x,p.y+1.4,ai.patrol.z,dt,6);p.input.mz=0.7;
+      if(ai.sky===1&&bedDist<=4.5)ai.sky=2;
+      if(G.bedAlive[ai.goalTeam]&&bedDist<9.2&&(p.y<2.6||bedDist<2.2)){
+        ai.wantDiamond=false;setBotState(p,"bedbreak");
+        botBedbreak(p,dt,speedMul);return;
       }
+      if(!G.bedAlive[ai.goalTeam]){
+        var prey=nearestEnemy(p,60);
+        if(prey&&prey.team===ai.goalTeam){
+          ai.targetId=prey.id;setBotState(p,"fight");moveBot(p,dt,speedMul);return;
+        }
+      }
+      /* opening rush: grab diamonds on the way through */
+      if(ai.viaDia&&!ai.diaPaused&&G.diff>0){
+        for(var di=0;di<diaIslands.length;di++){
+          if(Math.hypot(p.x-diaIslands[di].x,p.z-diaIslands[di].z)<3.6){
+            ai.diaPaused=true;ai.afterCollect="attack";ai.collectT=3.2;
+            ai.lastDiaRun=G.time;setBotState(p,"diamond");
+            moveBot(p,dt,speedMul);return;
+          }
+        }
+      }
+      if(p.inv.fireball>0&&bedDist>8&&bedDist<16&&defenseStrength(ai.goalTeam)>9&&
+         ai.fireCd<=0&&Math.random()<botCfg().fireball){
+        ai.fireCd=rand(6,10);p.slot=7;updateHeld(p);
+        faceToward(p,tb.bedCenter.x,tb.bedCenter.y+0.4,tb.bedCenter.z,dt,20);
+        swing(p);p.slot=1;updateHeld(p);
+      }
+      travelTo(p,dt,{x:tb.cx,z:tb.cz},"base"+ai.goalTeam,speedMul);
+      return;
     }
-    moveBot(p,dt,speedMul);return;
+    case "diamond":case "emerald":{
+      var isDia=ai.state==="diamond";
+      var dest=isDia?botGoalPos(p):{x:0.5,z:0.5};
+      var dd=Math.hypot(dest.x-p.x,dest.z-p.z);
+      if(dd>3.4){
+        travelTo(p,dt,dest,isDia?"dia":"mid",speedMul);
+        return;
+      }
+      /* collect: patrol the generator, fight off contesters (think handles) */
+      ai.collectT-=dt;
+      var want=isDia?(G.upgrades[p.team].sharp<1?4:2):(6-p.res.emerald);
+      var have=isDia?p.res.diamond:p.res.emerald;
+      var orbit=G.time*0.9+p.id;
+      var gx=dest.x+Math.cos(orbit)*1.7,gz=dest.z+Math.sin(orbit)*1.7;
+      faceToward(p,gx,p.y+1.1,gz,dt,cfg.face);
+      p.input.mz=0.55;p.slot=0;updateHeld(p);
+      moveBot(p,dt,speedMul);
+      if(ai.collectT<=0||have>=want||(isDia&&ai.afterCollect==="attack"&&have>=1)){
+        if(ai.afterCollect==="attack"){pickTargetTeam(p);setBotState(p,"attack");}
+        else setBotState(p,"return");
+      }
+      return;
+    }
+    case "build":{
+      botBuild(p,dt,speedMul);return;
+    }
+    case "guard":{
+      if(nearShop(p)&&Math.random()<dt*0.8)botBuy(p);
+      ai.patrolT-=dt;
+      if(ai.patrolT<=0||!ai.patrol){
+        ai.patrolT=rand(2.5,5);
+        var spots=[genStandPoint(p),
+          {x:base.bedCenter.x+base.inward.x*4.4,z:base.bedCenter.z+base.inward.z*4.4},
+          {x:base.cx+base.inward.x*4.6,z:base.cz+base.inward.z*4.6},
+          {x:base.shop.x+base.inward.x*1.9,z:base.shop.z+base.inward.z*1.9}];
+        ai.patrol=spots[randi(0,spots.length-1)];
+      }
+      var pd=Math.hypot(ai.patrol.x-p.x,ai.patrol.z-p.z);
+      if(pd>1.1){
+        p.slot=0;updateHeld(p);
+        travelTo(p,dt,ai.patrol,"patrol"+Math.round(ai.patrol.x)+","+Math.round(ai.patrol.z),speedMul,{slow:true});
+        return;
+      }else{
+        /* watch the bridge approach */
+        faceToward(p,base.cx+base.inward.x*20,p.y+1.2,base.cz+base.inward.z*20,dt,3);
+        p.slot=0;updateHeld(p);
+      }
+      moveBot(p,dt,speedMul);return;
+    }
+    case "return":{
+      travelTo(p,dt,{x:base.cx,z:base.cz},"home",speedMul);
+      return;
+    }
+    case "gather":default:{
+      var gs=genStandPoint(p);
+      var gd=Math.hypot(gs.x-p.x,gs.z-p.z);
+      if(gd>0.55){
+        travelTo(p,dt,gs,"gen",speedMul);
+      }else{
+        if(Math.random()<dt*1.6)botBuy(p);
+        /* face the shop / runway while resources tick in */
+        faceToward(p,base.shop.x,p.y+1.3,base.shop.z,dt,4);
+        p.slot=p.inv.wool>0?1:0;updateHeld(p);
+        moveBot(p,dt,speedMul);
+      }
+      return;
+    }
   }
-  if(ai.state==="diamond"&&dist<2.4){p.input.mz=0;moveBot(p,dt,speedMul);return;}
-  if(ai.state==="emerald"&&dist<3){p.input.mz=0;moveBot(p,dt,speedMul);return;}
-  /* ---- travel toward goal (with bridging) ---- */
-  var myBase=teamBase[p.team];
-  if((ai.state==="attack"||ai.state==="diamond"||ai.state==="emerald")&&
-     dist2(p.x,p.z,myBase.cx,myBase.cz)<64&&dist>22){
-    var gd=Math.hypot(goal.x-myBase.cx,goal.z-myBase.cz)||1;
-    goal={x:myBase.cx+(goal.x-myBase.cx)/gd*8.5,z:myBase.cz+(goal.z-myBase.cz)/gd*8.5};
-    dx=goal.x-p.x;dz=goal.z-p.z;dist=Math.hypot(dx,dz);
-  }
-  faceToward(p,goal.x,(goal.y!==undefined?goal.y+1:p.y+1.2),goal.z,dt,6.5);
-  p.input.mz=1;p.input.sprint=dist>14;
-  if(p.slot!==1&&p.inv.wool>0){p.slot=1;updateHeld(p);}
-  moveBot(p,dt,speedMul);
 }
 function faceToward(p,tx,ty,tz,dt,rate){
   var dx=tx-p.x,dz=tz-p.z;
@@ -2011,42 +2676,117 @@ function faceToward(p,tx,ty,tz,dt,rate){
   p.pitch+=clamp(targetPitch-p.pitch,-rate*dt,rate*dt);
 }
 function moveBot(p,dt,speedMul){
-  var ai=p.ai;
-  /* bridging: if floor ahead is void, place wool */
+  var ai=p.ai;botInit(p);
+  var cfg=botCfg();
   var fwd={x:-Math.sin(p.yaw),z:-Math.cos(p.yaw)};
   var aheadX=p.x+fwd.x*0.85,aheadZ=p.z+fwd.z*0.85;
   var floorAhead=getBlock(Math.floor(aheadX),Math.floor(p.y-0.6),Math.floor(aheadZ));
   var wallAhead=getBlock(Math.floor(aheadX),Math.floor(p.y+0.4),Math.floor(aheadZ));
   var wallHead=getBlock(Math.floor(aheadX),Math.floor(p.y+1.5),Math.floor(aheadZ));
   ai.bridgeCd-=dt;
-  if(p.onGround&&!floorAhead&&!wallAhead){
-    if(p.inv.wool>0&&ai.bridgeCd<=0){
-      var bx=Math.floor(aheadX),bz=Math.floor(aheadZ),by=Math.floor(p.y-0.6);
-      if(tryPlaceAt(p,bx,by,bz,"wool"))ai.bridgeCd=0.16;
-    }else if(p.inv.wool<=0&&ai.state!=="return"&&ai.state!=="gather"){
-      ai.state="return"; /* out of blocks: head home along bridge */
-      p.input.mz=0;
+  if(p.onGround)ai.fallTried=false;
+  /* void clutch: place wool under yourself while falling past bridge level.
+     Direct setBlock (not tryPlaceAt): the cell overlaps your feet, and
+     depenetration lifts you onto it — that's the save. */
+  ai.clutchT=(ai.clutchT||0)-dt;
+  if(!p.onGround&&p.vy<-1.2&&p.y<2.4&&p.y>-3&&p.inv.wool>0&&ai.clutchT<=0&&
+     groundTopBelow(p,3.2)===null){
+    ai.clutchT=0.16;
+    if(Math.random()<cfg.clutch){
+      var lvl=clamp(Math.floor(p.y-0.9),0,2);
+      var spots=[[Math.floor(p.x+p.vx*0.28),Math.floor(p.z+p.vz*0.28)],
+                 [Math.floor(p.x),Math.floor(p.z)],
+                 [Math.floor(p.x+p.vx*0.45),Math.floor(p.z+p.vz*0.45)]];
+      for(var si=0;si<spots.length&&p.inv.wool>0;si++){
+        if(!getBlock(spots[si][0],lvl,spots[si][1])){
+          p.inv.wool--;p.placeCd=0.12;
+          setBlock(spots[si][0],lvl,spots[si][1],TEAMS[p.team].wool);
+        }
+      }
     }
   }
-  if(wallAhead&&!wallHead&&p.onGround)p.input.jump=true;
-  /* stuck detection */
-  ai.stuckT=(ai.stuckT||0)+dt;
-  if(ai.stuckT>0.8){
-    var moved=Math.hypot(p.x-ai.lx,p.z-ai.lz);
-    if(moved<0.25&&p.input.mz>0&&p.onGround){
-      p.input.jump=true;
-      ai.strafeT=0.7;ai.strafe=Math.random()<0.5?-1:1;
-      /* pillar up if truly boxed */
-      if(wallAhead&&wallHead&&p.inv.wool>0&&
-         dist2(p.x,p.z,teamBase[p.team].cx,teamBase[p.team].cz)>150){
-        var under={x:Math.floor(p.x),y:Math.floor(p.y-0.6),z:Math.floor(p.z)};
-        if(!getBlock(under.x,under.y+1,under.z)){p.input.jump=true;
-          setTimeout(function(){tryPlaceAt(p,under.x,under.y+1,under.z,"wool");},180);}
+  /* bridging: place the floor before stepping onto it */
+  if(p.onGround&&!floorAhead&&!wallAhead&&p.input.mz>0.05){
+    if(p.inv.wool>0){
+      p.input.sprint=false;
+      p.input.mz=Math.min(p.input.mz,G.diff===0?0.6:0.8);
+      if(Math.hypot(p.vx,p.vz)>3.9)p.input.mz=Math.min(p.input.mz,0.25); /* brake at gaps */
+      ai.bridgeCd=Math.min(ai.bridgeCd,0.02);
+      if(ai.bridgeCd<=0){
+        var bx=Math.floor(aheadX),bz=Math.floor(aheadZ);
+        var by=Math.floor(p.y-0.6)-(p.y>1.45?1:0); /* bridges live at y=0 */
+        if(by<0)by=0;
+        if(tryPlaceAt(p,bx,by,bz,"wool"))ai.bridgeCd=cfg.bridgeCd;
+        else if(!getBlock(bx,by,bz))p.input.mz=0; /* wait for the block */
       }
+    }else if(ai.state!=="fight"&&ai.state!=="retreat"){
+      /* no blocks: never walk into the void — head home along the bridge,
+         but stepping onto support just ahead is fine */
+      if(!supportAt(p.x+fwd.x*1.75,p.z+fwd.z*1.75,p.y))p.input.mz=0;
+      if(ai.state!=="return"&&ai.state!=="gather")setBotState(p,"return");
+    }
+  }
+  /* lateral edge guard while strafing on bridges */
+  if(p.onGround&&Math.abs(p.input.mx)>0.05&&ai.state!=="fight"){
+    var rx=Math.cos(p.yaw),rz=-Math.sin(p.yaw);
+    if(!supportAt(p.x+rx*p.input.mx*1.1,p.z+rz*p.input.mx*1.1,p.y)&&p.inv.wool<=0)
+      p.input.mx=0;
+  }
+  /* one-block obstacles: climb only when fighting/breaching or when the
+     far side is void; otherwise walk around (shop, generator, trees) so
+     travel never turns into elevated bridges. */
+  if(wallAhead&&!wallHead&&p.onGround&&p.input.mz>0.05){
+    var climb=ai.state==="bedbreak"||ai.state==="fight"||
+      !supportAt(p.x+fwd.x*2.1,p.z+fwd.z*2.1,p.y);
+    if(climb)p.input.jump=true;
+    else if(ai.sidestepT<=0){
+      var rx2=Math.cos(p.yaw),rz2=-Math.sin(p.yaw);
+      var leftOk=!getBlock(Math.floor(p.x+rx2*1.1),Math.floor(p.y+0.4),Math.floor(p.z+rz2*1.1))&&
+        supportAt(p.x+rx2*1.15,p.z+rz2*1.15,p.y);
+      var rightOk=!getBlock(Math.floor(p.x-rx2*1.1),Math.floor(p.y+0.4),Math.floor(p.z-rz2*1.1))&&
+        supportAt(p.x-rx2*1.15,p.z-rz2*1.15,p.y);
+      if(leftOk||rightOk){ai.sidestepDir=leftOk?1:-1;ai.sidestepT=0.55;}
+      else p.input.jump=true; /* boxed on a bridge: climb, don't strafe off */
+    }
+  }
+  ai.pillarCd=(ai.pillarCd||0)-dt;
+  if(wallAhead&&wallHead&&p.onGround&&p.input.mz>0.05&&p.inv.wool>0&&p.y<4.5&&
+     ai.pillarCd<=0&&
+     (ai.state==="bedbreak"||
+      (ai.state==="attack"&&dist2(p.x,p.z,teamBase[p.team].cx,teamBase[p.team].cz)>180))){
+    ai.pillar={baseY:p.y};ai.pillarCd=3.5;
+    p.input.jump=true;
+  }
+  if(ai.pillar){
+    if(p.y>ai.pillar.baseY+0.92&&p.vy<2.2){
+      if(tryPlaceAt(p,Math.floor(p.x),Math.floor(ai.pillar.baseY-0.6)+1,Math.floor(p.z),"wool"))
+        ai.pillar=null;
+    }
+    if(ai.pillar&&p.onGround&&p.y<=ai.pillar.baseY+0.05&&p.vy<=0)ai.pillar=null;
+  }
+  /* stuck detection: sidestep, jump, replan — never stand still */
+  ai.stuckT=(ai.stuckT||0)+dt;
+  if(ai.stuckT>0.75){
+    var moved=Math.hypot(p.x-(ai.lx||p.x),p.z-(ai.lz||p.z));
+    if(moved<0.22&&p.input.mz>0.25&&p.onGround&&!ai.pillar){
+      p.input.jump=true;
+      var rx3=Math.cos(p.yaw),rz3=-Math.sin(p.yaw);
+      var dir3=Math.random()<0.5?-1:1;
+      if(!supportAt(p.x+rx3*dir3*1.15,p.z+rz3*dir3*1.15,p.y))dir3=-dir3;
+      if(supportAt(p.x+rx3*dir3*1.15,p.z+rz3*dir3*1.15,p.y)){
+        ai.sidestepT=0.65;ai.sidestepDir=dir3;
+      }
+      ai.replanT=0;
     }
     ai.lx=p.x;ai.lz=p.z;ai.stuckT=0;
   }
-  if(ai.strafeT>0){ai.strafeT-=dt;p.input.mx=ai.strafe*0.9;}
+  if(ai.sidestepT>0){
+    ai.sidestepT-=dt;
+    var rx4=Math.cos(p.yaw),rz4=-Math.sin(p.yaw);
+    if(p.onGround&&!supportAt(p.x+rx4*ai.sidestepDir*1.05,p.z+rz4*ai.sidestepDir*1.05,p.y))
+      ai.sidestepT=0;
+    else p.input.mx=ai.sidestepDir*0.9;
+  }
   applyInput(p,dt,speedMul);
 }
 function applyInput(p,dt,speedMul){
@@ -2090,7 +2830,7 @@ function startMatch(config){
   genWorld();
   G.mode=config.mode;G.myTeam=config.myTeam;G.diff=config.diff!==undefined?config.diff:G.diff;
   G.running=true;G.paused=false;G.time=0;G.winner=-1;G.bedAlive=[true,true,true,true];
-  G.upgrades=freshUpgrades();G.feed=[];G.eventsDone={};G.stats={kills:0,beds:0};
+  G.upgrades=freshUpgrades();G.feed=[];G.eventsDone={};G.stats={kills:0,beds:0};G.bedThreat=[-99,-99,-99,-99];
   G.players=[];nextId=1;
   var usedNames={};
   function botName(){var n;do{n=BOT_NAMES[randi(0,BOT_NAMES.length-1)];}while(usedNames[n]);usedNames[n]=1;return n;}
@@ -2260,13 +3000,13 @@ function renderTeams(){
   }).join("");
 }
 function slotCount(p,slot){
-  return [null,p.inv.wool,p.inv.endstone,null,null,p.inv.arrows,p.inv.tnt,p.inv.fireball,p.inv.gapple][slot];
+  return [null,p.inv.wool,p.inv.endstone+p.inv.planks,null,null,p.inv.arrows,p.inv.tnt,p.inv.fireball,p.inv.gapple][slot];
 }
 function slotName(p,slot){
   switch(slot){
     case 0:return SWORD_NAME[p.inv.sword];
     case 1:return TEAMS[p.team].name.charAt(0)+TEAMS[p.team].name.slice(1).toLowerCase()+" Wool";
-    case 2:return "Endstone";
+    case 2:return p.inv.endstone>0?"Endstone":"Wood Planks";
     case 3:return p.inv.pick>=0?TOOL_NAME[p.inv.pick]+" Pickaxe":"Pickaxe";
     case 4:return p.inv.axe>=0?TOOL_NAME[p.inv.axe]+" Axe":"Axe";
     case 5:return "Bow";case 6:return "TNT";case 7:return "Fireball";case 8:return "Golden Apple";
@@ -2686,7 +3426,7 @@ function checkLookHold(){
     if(now-t.downT<HOLD_COMMIT_MS)return;
     if(Math.hypot(t.x-t.startX,t.y-t.startY)>11){t.lookOnly=true;return;}
     var p=G.me;
-    var blockSlot=p&&((p.slot===1&&p.inv.wool>0)||(p.slot===2&&p.inv.endstone>0));
+    var blockSlot=p&&((p.slot===1&&p.inv.wool>0)||(p.slot===2&&(p.inv.endstone>0||p.inv.planks>0)));
     if(blockSlot&&!enemyInFront(p,3.4)){
       t.committed="place";t.nextPlace=now+PLACE_REPEAT_S*1000;
       localPlacePress();
@@ -3188,7 +3928,7 @@ function mpSendSnapshot(){
       kills:p.kills,beds:p.bedsBroken,
       res:p.res,inv:{sword:p.inv.sword,armor:p.inv.armor,pick:p.inv.pick,axe:p.inv.axe,
         shears:p.inv.shears?1:0,bow:p.inv.bow?1:0,arrows:p.inv.arrows,wool:p.inv.wool,
-        endstone:p.inv.endstone,tnt:p.inv.tnt,fireball:p.inv.fireball,gapple:p.inv.gapple}
+        endstone:p.inv.endstone,planks:p.inv.planks||0,tnt:p.inv.tnt,fireball:p.inv.fireball,gapple:p.inv.gapple}
     };}),
     items:G.items.map(function(it){return [it.id,+it.x.toFixed(1),+it.y.toFixed(1),+it.z.toFixed(1),it.type];}),
     diffs:blockDiffs.slice(-160),
@@ -3249,7 +3989,7 @@ function mpApplySnapshot(snap){
     var inv=sp.inv;
     if(inv.armor!==p.inv.armor&&p.model)p.model.setArmor(inv.armor);
     p.inv={sword:inv.sword,armor:inv.armor,pick:inv.pick,axe:inv.axe,shears:!!inv.shears,
-      bow:!!inv.bow,arrows:inv.arrows,wool:inv.wool,endstone:inv.endstone,tnt:inv.tnt,
+      bow:!!inv.bow,arrows:inv.arrows,wool:inv.wool,endstone:inv.endstone,planks:inv.planks||0,tnt:inv.tnt,
       fireball:inv.fireball,gapple:inv.gapple};
     if(p===G.me){
       if(wasAlive&&!p.alive)showRespawn(p.finalDead);
