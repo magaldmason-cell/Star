@@ -937,7 +937,7 @@ function makePlayer(name,team,isBot,isLocal,role){
     inv:{sword:0,armor:0,pick:-1,axe:-1,shears:false,bow:false,arrows:0,wool:0,endstone:0,tnt:0,fireball:0,gapple:0},
     input:{mx:0,mz:0,jump:false,sprint:false,attack:false,sneak:false},
     mineTarget:null,mineProg:0,placeCd:0,eatCd:0,regenT:0,fallStart:0,lastAttacker:null,lastAttackT:-99,
-    coyote:0,jumpBuf:0,prevJump:false,kbT:0,
+    coyote:0,jumpBuf:0,prevJump:false,kbT:0,yOff:0,
     ai:{state:"gather",tx:0,tz:0,think:rand(0,0.4),bridgeCd:0,stuck:0,lx:0,lz:0,strafe:1,strafeT:0,targetId:0,goalTeam:-1,waypoint:null},
     model:null,nameTag:null,walkPhase:0,remoteId:null,interp:null};
   p.yaw=Math.atan2(teamBase[team].inward.x,teamBase[team].inward.z)+Math.PI;
@@ -990,6 +990,21 @@ function solidAt(x,y,z){return !!getBlock(Math.floor(x),Math.floor(y),Math.floor
    per substep is capped, and any residual overlap is resolved along the
    smallest penetration axis. */
 function cellTop(t,by){return by+(isBed(t)?0.55:1);}
+/* Minecraft step height: half-height beds step up smoothly, full blocks
+   need a jump. The old 1-block auto-step teleported you on top of any
+   block you brushed against — the "glitch on top of blocks". */
+var STEP_H=0.6;
+/* When physics y snaps (step down, depenetration lift), keep the rendered
+   y where it was and let yOff decay, so the camera glides to the new
+   height instead of popping. py is pinned so render interpolation does
+   not spread the same snap a second time. */
+function noteYShift(p,fromY,toY){
+  var d=fromY-toY;
+  if(Math.abs(d)>0.001&&Math.abs(d)<=1.05){
+    p.yOff=clamp((p.yOff||0)+d,-1.05,1.05);
+    p.py=toY;
+  }
+}
 function overlapsAny(p){
   var x0=Math.floor(p.x-P_HALF+0.001),x1=Math.floor(p.x+P_HALF-0.001),
       y0=Math.floor(p.y+0.001),y1=Math.floor(p.y+P_HEIGHT-0.001),
@@ -1030,7 +1045,9 @@ function depenetrate(p){
     }
     if(!best)return;
     var pushingUp=best.axis==="y"&&best.to>p.y;
+    var fromY=p.y;
     p[best.axis]=best.to;
+    if(best.axis==="y")noteYShift(p,fromY,p.y);
     if(best.axis==="y"){
       if(pushingUp&&p.vy<0){p.vy=0;p.onGround=true;}
       if(!pushingUp&&p.vy>0)p.vy=0;
@@ -1089,16 +1106,17 @@ function moveHorizontal(p,axis,delta,canStep){
   var moved=sweptMove(p,axis,delta);
   var blocked=Math.abs(moved)<Math.abs(delta)-0.0001;
   if(blocked&&canStep){
-    /* step-up: 1-block ledges (Minecraft auto-step) if there's headroom
-       and solid ground at the stepped height */
+    /* step-up: only ledges up to STEP_H (the half-height bed), like
+       Minecraft. A full block stops you until you jump — no more
+       teleporting on top of blocks you walk into. */
     var saveX=p.x,saveY=p.y,saveZ=p.z;
-    p[axis]=start;p.y=saveY+1.01;
+    p[axis]=start;p.y=saveY+STEP_H+0.01;
     if(!overlapsAny(p)){
       var moved2=sweptMove(p,axis,delta);
       if(Math.abs(moved2)>Math.abs(moved)+0.001){
-        var top=groundTopBelow(p,1.02);
-        if(top!==null&&top>saveY+0.01){
-          p.y=top;p.onGround=true;
+        var top=groundTopBelow(p,STEP_H+0.02);
+        if(top!==null&&top>saveY+0.01&&top-saveY<=STEP_H+0.001){
+          p.y=top;p.onGround=true;noteYShift(p,saveY,top);
           return true; /* stepped up, keep horizontal velocity */
         }
       }
@@ -1115,8 +1133,11 @@ function movePhysics(p,dt){
   var sdt=dt/steps;
   depenetrate(p);
   for(var i=0;i<steps;i++){
-    var wasGround=p.onGround;
-    if(!p.onGround){p.vy-=32*sdt;p.vy*=Math.exp(-0.2*sdt);}else if(p.vy<0)p.vy=-1;
+    var wasGround=p.onGround,yStart=p.y;
+    /* grounded: press into the floor every substep so onGround comes
+       from a real collision each step and can never flicker on flat
+       ground (jump/knockback clear onGround before this runs) */
+    if(!p.onGround){p.vy-=32*sdt;p.vy*=Math.exp(-0.2*sdt);}else p.vy=-1;
     p.vy=Math.max(p.vy,-60);
     if(!moveHorizontal(p,"x",p.vx*sdt,wasGround&&p.vy<=0.1))p.vx=0;
     if(!moveHorizontal(p,"z",p.vz*sdt,wasGround&&p.vy<=0.1))p.vz=0;
@@ -1127,10 +1148,12 @@ function movePhysics(p,dt){
       if(p.vy<0)p.onGround=true;
       p.vy=0;
     }
-    /* step-down snap: walking down a 1-block drop stays grounded */
+    /* step-down: walking down a 1-block drop stays grounded (stairs,
+       bridges) instead of falling/bouncing each step; noteYShift makes
+       the camera glide down rather than teleport */
     if(!p.onGround&&wasGround&&p.vy<=0){
       var top=groundTopBelow(p,1.02);
-      if(top!==null){p.y=top;p.onGround=true;p.vy=0;}
+      if(top!==null){p.y=top;p.onGround=true;p.vy=0;noteYShift(p,yStart,top);}
     }
   }
 }
@@ -1397,7 +1420,7 @@ function showRespawn(finalKill){
 function respawnPlayer(p){
   var sp=teamBase[p.team].spawn;
   p.x=p.px=p.rx=sp.x;p.y=p.py=p.ry=sp.y;p.z=p.pz=p.rz=sp.z;
-  p.vx=p.vy=p.vz=0;p.hp=p.maxHp;p.alive=true;p.mineTarget=null;
+  p.vx=p.vy=p.vz=0;p.yOff=0;p.hp=p.maxHp;p.alive=true;p.mineTarget=null;
   p.yaw=Math.atan2(teamBase[p.team].inward.x,teamBase[p.team].inward.z)+Math.PI;p.pitch=0;
   if(p.inv.sword>0)p.inv.sword--;
   burst(p.x,p.y+1,p.z,0xffffff,16,2.4,0.6,3);
@@ -2853,7 +2876,7 @@ function updateHeldView(){
   m.scale.set(0.82,0.82,0.82);m.rotation.set(0.15,0.5,0.1);
   viewModel.add(m);
 }
-var menuAngle=0,bobPhase=0;
+var menuAngle=0,bobPhase=0,bobAmtSm=0;
 function updateCamera(dt){
   cloudGroup.children.forEach(function(c){c.position.x+=dt*0.7;if(c.position.x>125)c.position.x=-125;});
   if(!G.running||!G.me){
@@ -2867,8 +2890,11 @@ function updateCamera(dt){
   viewModel.visible=p.alive;
   var sp=Math.hypot(p.vx,p.vz);
   if(p.onGround&&sp>0.5)bobPhase+=dt*sp*1.55;
+  /* bob amount eases in/out: toggling it with onGround made the camera
+     jump a few cm on every landing and edge */
   var bobAmt=clamp(sp/5.6,0,1)*(p.onGround?1:0.25);
-  var bobY=Math.sin(bobPhase*2)*0.045*bobAmt;
+  bobAmtSm+=(bobAmt-bobAmtSm)*Math.min(1,dt*9);
+  var bobY=Math.sin(bobPhase*2)*0.045*bobAmtSm;
   G.shake=Math.max(0,G.shake-dt*1.8);
   var shx=(Math.random()-0.5)*G.shake*0.14,shy=(Math.random()-0.5)*G.shake*0.14;
   if(!p.alive&&p.finalDead){
@@ -2887,11 +2913,11 @@ function updateCamera(dt){
   camera.position.set(rx+shx,ry+EYE-sneakEye+bobY+shy,rz);
   var d=lookDir(p,_dir);
   camera.lookAt(rx+d.x,ry+EYE-sneakEye+bobY+d.y,rz+d.z);
-  camera.rotation.z+=Math.sin(bobPhase)*0.007*bobAmt; /* slight Minecraft head tilt */
+  camera.rotation.z+=Math.sin(bobPhase)*0.007*bobAmtSm; /* slight Minecraft head tilt */
   /* viewmodel swing/bob */
   var sw=p.swingT>0?Math.sin((1-p.swingT/0.28)*Math.PI):0;
   var vmX=camera.aspect<1?0.23:0.52;
-  viewModel.position.set(vmX-Math.sin(bobPhase)*0.02*bobAmt,-0.46+Math.abs(Math.cos(bobPhase))*0.022*bobAmt-sw*0.14,-0.85-sw*0.28);
+  viewModel.position.set(vmX-Math.sin(bobPhase)*0.02*bobAmtSm,-0.46+Math.abs(Math.cos(bobPhase))*0.022*bobAmtSm-sw*0.14,-0.85-sw*0.28);
   viewModel.rotation.set(0.15-sw*1.15,-0.3,-0.5);
   /* highlight targeted block */
   updateHighlight(p);
@@ -3208,7 +3234,7 @@ function mpApplySnapshot(snap){
     if(p===G.me){
       /* reconcile prediction */
       var dx=sp.x-p.x,dy=sp.y-p.y,dz=sp.z-p.z;
-      if(Math.hypot(dx,dy,dz)>3){p.x=sp.x;p.y=sp.y;p.z=sp.z;}
+      if(Math.hypot(dx,dy,dz)>3){p.x=sp.x;p.y=sp.y;p.z=sp.z;p.yOff=0;}
       else{p.x+=dx*0.35;p.y+=dy*0.35;p.z+=dz*0.35;}
       p.interp=null;
     }
@@ -3349,8 +3375,10 @@ function frame(ts){
         G.time+=dt;
         var p=G.me;
         if(p&&p.alive){readLocalInput(p);applyInput(p,dt,1);
-          if(p.y<-24){p.y=teamBase[p.team].spawn.y;p.vy=0;}}
-        if(p){p.rx=p.x;p.ry=p.y;p.rz=p.z;}
+          if(p.y<-24){p.y=teamBase[p.team].spawn.y;p.vy=0;p.yOff=0;}}
+        if(p){if(p.yOff){p.yOff*=Math.exp(-(p.onGround?13:24)*dt);
+            if(Math.abs(p.yOff)<0.002)p.yOff=0;}
+          p.rx=p.x;p.ry=p.y+(p.yOff||0);p.rz=p.z;}
         /* interpolate remote players */
         G.players.forEach(function(q){
           if(q.interp){q.interp.t+=dt*9;var t=Math.min(1,q.interp.t);
@@ -3377,10 +3405,14 @@ function frame(ts){
         var alpha=clamp(accum/step,0,1);
         for(var pj=0;pj<G.players.length;pj++){
           var pq=G.players[pj];
+          /* step glide: rendered y eases to physics y after a step
+             up/down instead of popping in one frame */
+          if(pq.yOff){pq.yOff*=Math.exp(-(pq.onGround?13:24)*dt);
+            if(Math.abs(pq.yOff)<0.002)pq.yOff=0;}
           if(Math.abs(pq.x-pq.px)>3||Math.abs(pq.y-pq.py)>3||Math.abs(pq.z-pq.pz)>3){
-            pq.rx=pq.x;pq.ry=pq.y;pq.rz=pq.z; /* teleport/respawn: snap */
+            pq.rx=pq.x;pq.ry=pq.y;pq.rz=pq.z;pq.yOff=0; /* teleport/respawn: snap */
           }else{
-            pq.rx=lerp(pq.px,pq.x,alpha);pq.ry=lerp(pq.py,pq.y,alpha);pq.rz=lerp(pq.pz,pq.z,alpha);
+            pq.rx=lerp(pq.px,pq.x,alpha);pq.ry=lerp(pq.py,pq.y,alpha)+(pq.yOff||0);pq.rz=lerp(pq.pz,pq.z,alpha);
           }
         }
         if(worldDirty)rebuildWorldMesh();
