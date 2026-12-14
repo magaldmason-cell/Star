@@ -76,21 +76,36 @@
   .res{display:flex;align-items:center;gap:6px}
   .res i{width:16px;height:16px;display:inline-block;border:2px solid rgba(0,0,0,.7)}
   /* Minecraft PE vitals: hearts left, hunger right, directly above the hotbar */
-  #vitals{position:absolute;left:50%;transform:translateX(-50%);width:min(486px,94vw);
-    bottom:calc(58px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
+  #vitals{position:absolute;left:50%;transform:translateX(-50%);width:min(540px,97vw);
+    bottom:calc(70px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
     display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
   #hearts,#hunger{font-size:15px;letter-spacing:0;text-shadow:2px 2px 0 #000;white-space:nowrap;line-height:1.25}
   #hunger{text-align:right}
   #armorBar{height:17px;font-size:12px;font-weight:800;color:#cfd8dc;text-shadow:1px 1px 0 #000;white-space:nowrap}
+  /* Minecraft PE hotbar: 9 chunky slots, dark translucent with light borders,
+     selected slot pops with a thick white frame. Slots are built once and
+     updated in place so a count change can never eat a thumb tap. */
   #hotbar{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:3px;pointer-events:auto;
-    width:min(486px,94vw);touch-action:none;
+    width:min(540px,97vw);height:56px;touch-action:none;
     bottom:calc(8px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
-  .slot{flex:1;aspect-ratio:1;background:rgba(0,0,0,.45);border:3px solid #8b8b8b;touch-action:none;
-    box-shadow:inset 0 0 0 2px rgba(0,0,0,.55);
-    position:relative;display:flex;align-items:center;justify-content:center;font-size:min(24px,5.6vw)}
-  .slot.on{border-color:#fff;background:rgba(70,74,82,.8);box-shadow:inset 0 0 0 2px #fff;z-index:1}
-  .slot .cnt{position:absolute;right:2px;bottom:0;font-size:14px;font-weight:900;text-shadow:1px 1px 0 #000}
-  .slot .key{position:absolute;left:3px;top:0;font-size:10px;font-weight:800;color:#b0bec5}
+  .slot{flex:1;min-width:0;background:rgba(18,18,22,.58);border:2px solid #bdbdbd;touch-action:none;
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.65),inset 0 2px 0 rgba(255,255,255,.18);
+    position:relative;display:flex;align-items:center;justify-content:center;
+    transition:transform .07s ease-out}
+  .slot .icwrap{width:38px;height:38px;pointer-events:none;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.45))}
+  .slot .icwrap svg{width:100%;height:100%;display:block}
+  .slot.on{border:3px solid #fff;background:rgba(96,100,110,.78);
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.5),0 0 0 2px rgba(0,0,0,.55),0 6px 14px rgba(0,0,0,.45);
+    transform:scale(1.14) translateY(-5px);z-index:2}
+  .slot .cnt{position:absolute;right:3px;bottom:1px;font-size:16px;font-weight:900;color:#fff;
+    text-shadow:2px 2px 0 #000;pointer-events:none;line-height:1}
+  .slot.dim .icwrap{opacity:.3}
+  #slotName{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;
+    bottom:calc(104px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
+    font-size:19px;font-weight:900;color:#fff;text-shadow:2px 2px 0 #000;white-space:nowrap;
+    opacity:0;transition:opacity .18s ease-out}
+  input[type=range]{flex:1;min-width:0;height:34px;accent-color:#43a047;touch-action:pan-y}
+  .setVal{font-size:14px;font-weight:900;color:#ffe082;flex:0 0 52px;text-align:right}
   #objective{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 66px);left:50%;transform:translateX(-50%);
     display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.55);border:2px solid rgba(255,213,79,.75);
     padding:6px 12px;font-size:14px;font-weight:900;color:#ffe082;text-shadow:1px 1px 0 #000;
@@ -103,8 +118,9 @@
     font-weight:800;text-align:center;max-width:94vw;text-shadow:1px 1px 0 #000;pointer-events:none}
   /* Minecraft PE touch controls. The stick is PURELY VISUAL (pointer-events:none):
      touches are tracked on the window, so the stick can never eat its own input. */
-  #stick{position:absolute;left:14px;bottom:calc(104px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
-    width:150px;height:150px;border-radius:50%;background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.45);
+  #stick{position:absolute;left:14px;bottom:calc(118px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
+    width:var(--stick-size,150px);height:var(--stick-size,150px);border-radius:50%;
+    background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.45);
     pointer-events:none;touch-action:none}
   #stick.active{background:rgba(0,0,0,.34)}
   #stick.sprint{border-color:#ffb300;box-shadow:0 0 0 3px rgba(255,179,0,.45)}
@@ -113,15 +129,18 @@
   #chD{left:50%;bottom:7px;transform:translateX(-50%)}
   #chL{left:9px;top:50%;transform:translateY(-50%)}
   #chR{right:9px;top:50%;transform:translateY(-50%)}
-  #nub{position:absolute;left:50%;top:50%;width:62px;height:62px;border-radius:38%;transform:translate(-50%,-50%);
+  #nub{position:absolute;left:50%;top:50%;width:42%;height:42%;border-radius:38%;transform:translate(-50%,-50%);
     background:rgba(255,255,255,.38);border:2px solid rgba(255,255,255,.65);pointer-events:none}
-  .tbtn{position:absolute;pointer-events:auto;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,255,255,.55);
+  .tbtn{position:absolute;pointer-events:auto;width:78px;height:78px;border-radius:50%;border:2px solid rgba(255,255,255,.55);
     background:rgba(0,0,0,.35);color:#fff;font-size:12px;font-weight:900;text-shadow:1px 1px 0 #000;
     touch-action:none;line-height:1.15;padding:0}
-  .tbtn .ic{display:block;font-size:24px;line-height:1}
-  .tbtn.active{background:rgba(255,255,255,.4)}
-  #btnJump{right:16px;bottom:calc(96px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));width:88px;height:88px;font-size:13px}
-  #btnSneak{right:116px;bottom:calc(84px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
+  /* invisible thumb margin: near-misses still register */
+  .tbtn:after{content:"";position:absolute;inset:-15px;border-radius:50%}
+  .tbtn .ic{display:block;font-size:26px;line-height:1}
+  .tbtn.active{background:rgba(255,255,255,.45)}
+  #btnJump{right:14px;bottom:calc(112px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
+    width:98px;height:98px;font-size:14px;z-index:2}
+  #btnSneak{right:128px;bottom:calc(100px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
   #btnSneak.on{background:rgba(251,140,0,.65);border-color:#ffe082}
   #btnShop{position:absolute;right:10px;top:calc(max(8px,env(safe-area-inset-top)) + 92px);pointer-events:auto;touch-action:none;
     padding:12px 16px;font-size:16px;font-weight:900;color:#fff;background:#fb8c00;border:3px solid #000;
@@ -165,7 +184,15 @@
     #ctrlHint{top:calc(max(8px,env(safe-area-inset-top)) + 208px)}
     #btnShop{top:calc(max(8px,env(safe-area-inset-top)) + 142px);padding:14px 18px}
     #hearts,#hunger{font-size:12.5px}
-    #stick{width:140px;height:140px}
+    .slot .icwrap{width:34px;height:34px}
+  }
+  @media (max-height:520px) and (min-width:561px){
+    #hotbar{height:52px}
+    #vitals{bottom:calc(64px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
+    #slotName{bottom:calc(96px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
+    #stick{bottom:calc(84px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
+    #btnJump{width:86px;height:86px;bottom:calc(84px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
+    #btnSneak{width:68px;height:68px;right:112px;bottom:calc(76px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
   }
   @media (max-height:520px){
     #menu{gap:7px;justify-content:flex-start;overflow-y:auto;touch-action:pan-y;padding-top:8px}
@@ -190,7 +217,8 @@
   <div id="subAnnounce"></div>
   <div id="objective" class="hidden"><span id="objArrow">⬆</span><span id="objText"></span></div>
   <div id="hitmark">+</div>
-  <div id="ctrlHint" class="hidden">Left stick: move (double-tap &#8593; to sprint) &bull; Drag: look &bull; Tap: place &bull; Hold: mine / fight</div>
+  <div id="ctrlHint" class="hidden">Left stick: move (push far / double-tap &#8593; to sprint) &bull; Drag: look &bull; Tap: place &bull; Hold wool: keep placing &bull; Hold sword/tool: mine</div>
+  <div id="slotName"></div>
   <div id="vitals"><div><div id="armorBar"></div><div id="hearts"></div></div><div id="hunger"></div></div>
   <div id="hotbar"></div>
   <div id="stick"><span class="chev" id="chU">&#9650;</span><span class="chev" id="chD">&#9660;</span><span class="chev" id="chL">&#9664;</span><span class="chev" id="chR">&#9654;</span><div id="nub"></div></div>
@@ -229,6 +257,12 @@
         <button data-g="low">Low</button><button data-g="auto" class="on">Auto</button><button data-g="super">Super High</button>
       </div>
     </div>
+    <div class="row"><label>Look speed</label>
+      <input type="range" class="sensSlider" min="40" max="200" step="5" value="100" aria-label="Look sensitivity">
+      <span class="setVal sensVal">100%</span></div>
+    <div class="row"><label>Stick size</label>
+      <input type="range" class="stickSlider" min="115" max="190" step="5" value="150" aria-label="Joystick size">
+      <span class="setVal stickVal">150</span></div>
     <button class="bigbtn" id="btnSolo">PLAY — 2v2v2v2 vs BOTS</button>
     <div class="hint">You + a bot teammate vs 3 bot teams. Gather iron &amp; gold, buy wool, bridge out, smash enemy beds.</div>
   </div>
@@ -256,7 +290,7 @@
       <b>Goal:</b> your bed lets you respawn. Break enemy beds, then knock out their whole team. Last team alive wins.<br><br>
       <b>Resources:</b> iron &amp; gold spawn at your base. Diamonds on the side islands buy team upgrades. Emeralds at mid buy the best gear.<br><br>
       <b>Shop:</b> stand near your base shopkeeper and tap SHOP. Buy wool to bridge, swords, armor, tools, TNT, fireballs, golden apples.<br><br>
-      <b>Phone (like Minecraft):</b> left stick moves — double-tap it forward to sprint. Drag the right side to look, <b>tap</b> to place a block, <b>press and hold</b> to mine or fight. Big button jumps, SNEAK crouches so you don't walk off edges while bridging. Tap the hotbar to switch items.<br><br>
+      <b>Phone (like Minecraft):</b> left stick moves — tilt a little to walk slow, push it far forward (or double-tap forward) to sprint. Drag the right side to look, <b>tap</b> to place a block, <b>hold with wool out</b> to keep placing while you move (bridging!), <b>hold with a sword or tool out</b> to mine or fight. Big button jumps, SNEAK crouches so you don't walk off edges while bridging. Tap the hotbar to switch items. Look speed and stick size are on the play screen and in pause.<br><br>
       <b>Computer:</b> WASD + mouse (click to lock), Space jump, Shift sprint, hold C to sneak, hold click to mine/attack, right-click to place, 1–9 hotbar, E shop.<br><br>
       <b>Watch out:</b> falling into the void kills you. At 9:00 all beds break on their own — finish it before then!
     </div>
@@ -280,6 +314,12 @@
         <button data-g="low">Low</button><button data-g="auto">Auto</button><button data-g="super">Super High</button>
       </div>
     </div>
+    <div class="row"><label>Look speed</label>
+      <input type="range" class="sensSlider" min="40" max="200" step="5" value="100" aria-label="Look sensitivity">
+      <span class="setVal sensVal">100%</span></div>
+    <div class="row"><label>Stick size</label>
+      <input type="range" class="stickSlider" min="115" max="190" step="5" value="150" aria-label="Joystick size">
+      <span class="setVal stickVal">150</span></div>
     <button class="bigbtn" id="btnResume">RESUME</button>
     <button class="bigbtn orange" id="btnRestart">RESTART MATCH</button>
     <button class="bigbtn grey" id="btnQuit">QUIT TO MENU</button>
@@ -334,9 +374,11 @@ var SFX={
   swing:function(){noiseBurst(0.08,0.05,2400);},
   hit:function(){tone(180,0.1,"square",0.09,90);noiseBurst(0.06,0.07,1200);},
   hurt:function(){tone(320,0.12,"sawtooth",0.07,160);},
-  place:function(){tone(120+Math.random()*70,0.07,"square",0.07,85);},
+  place:function(){noiseBurst(0.05,0.1,900);tone(150+Math.random()*60,0.06,"square",0.06,95);},
+  mineTick:function(){noiseBurst(0.04,0.05,1400);},
+  crit:function(){tone(900,0.12,"square",0.08,1500);noiseBurst(0.08,0.08,3000);},
   shop:function(){tone(523,0.09,"square",0.06);setTimeout(function(){tone(784,0.12,"square",0.06);},70);},
-  breakB:function(){noiseBurst(0.16,0.13,700);},
+  breakB:function(){noiseBurst(0.18,0.16,650);tone(90,0.12,"square",0.07,55);},
   pickup:function(){var now=performance.now();
     pickupCombo=(now-pickupComboT<900)?Math.min(pickupCombo+1,10):0;pickupComboT=now;
     var f=760+pickupCombo*60;tone(f,0.09,"sine",0.07,f*1.5);},
@@ -895,7 +937,7 @@ function makePlayer(name,team,isBot,isLocal,role){
     inv:{sword:0,armor:0,pick:-1,axe:-1,shears:false,bow:false,arrows:0,wool:0,endstone:0,tnt:0,fireball:0,gapple:0},
     input:{mx:0,mz:0,jump:false,sprint:false,attack:false,sneak:false},
     mineTarget:null,mineProg:0,placeCd:0,eatCd:0,regenT:0,fallStart:0,lastAttacker:null,lastAttackT:-99,
-    coyote:0,jumpBuf:0,prevJump:false,
+    coyote:0,jumpBuf:0,prevJump:false,kbT:0,
     ai:{state:"gather",tx:0,tz:0,think:rand(0,0.4),bridgeCd:0,stuck:0,lx:0,lz:0,strafe:1,strafeT:0,targetId:0,goalTeam:-1,waypoint:null},
     model:null,nameTag:null,walkPhase:0,remoteId:null,interp:null};
   p.yaw=Math.atan2(teamBase[team].inward.x,teamBase[team].inward.z)+Math.PI;
@@ -1074,8 +1116,8 @@ function movePhysics(p,dt){
   depenetrate(p);
   for(var i=0;i<steps;i++){
     var wasGround=p.onGround;
-    if(!p.onGround)p.vy-=26*sdt;else if(p.vy<0)p.vy=-1;
-    p.vy=Math.max(p.vy,-42);
+    if(!p.onGround){p.vy-=32*sdt;p.vy*=Math.exp(-0.2*sdt);}else if(p.vy<0)p.vy=-1;
+    p.vy=Math.max(p.vy,-60);
     if(!moveHorizontal(p,"x",p.vx*sdt,wasGround&&p.vy<=0.1))p.vx=0;
     if(!moveHorizontal(p,"z",p.vz*sdt,wasGround&&p.vy<=0.1))p.vz=0;
     p.onGround=false;
@@ -1323,7 +1365,7 @@ function damagePlayer(victim,amount,attacker,cause,kx,kz,kbPow){
   if(kbPow){
     var len=Math.hypot(kx,kz)||1;
     victim.vx+=kx/len*kbPow;victim.vz+=kz/len*kbPow;victim.vy=Math.max(victim.vy,4.6);
-    victim.onGround=false;
+    victim.onGround=false;victim.kbT=0.3;
   }
   if(attacker){victim.lastAttacker=attacker;victim.lastAttackT=G.time;}
   if(victim.isLocal){SFX.hurt();hurtFlash();G.shake=Math.min(0.5,G.shake+0.22);}
@@ -1411,7 +1453,7 @@ function enemyInFront(p,range){
 }
 function swing(p){
   if(p.swingCd>0||!p.alive)return;
-  p.swingCd=p.isBot?rand(0.42,0.6)/ (0.8+G.diff*0.25):0.34;
+  p.swingCd=p.isBot?rand(0.42,0.6)/ (0.8+G.diff*0.25):0.4; /* sword cooldown feel */
   p.swingT=0.28;
   if(p.isLocal||dist2(p.x,p.z,G.me.x,G.me.z)<400)SFX.swing();
   var slot=p.slot;
@@ -1424,7 +1466,13 @@ function swing(p){
     var dmg=SWORD_DMG[p.inv.sword]+G.upgrades[p.team].sharp;
     if(slot!==0)dmg=1.5; /* fists / tools */
     var d=lookDir(p);
-    damagePlayer(victim,dmg,p,"melee",d.x,d.z,7.2);
+    /* Minecraft: sprint hits knock much further; hitting while falling crits */
+    var sprintHit=p.input.sprint&&p.input.mz>0.2;
+    var crit=!p.onGround&&p.vy<-1.5;
+    if(crit){dmg*=1.5;burst(victim.x,victim.y+1.3,victim.z,0xffd740,16,2.6,0.5,5);
+      if(p.isLocal)SFX.crit();}
+    damagePlayer(victim,dmg,p,"melee",d.x,d.z,sprintHit?10.5:7.0);
+    if(sprintHit&&p.isLocal){sprintLatch=false;} /* sprint resets on hit, like Minecraft */
     return;
   }
 }
@@ -1444,7 +1492,9 @@ function updateMining(p,dt){
   var key=hit.x+","+hit.y+","+hit.z;
   if(p.mineTarget!==key){p.mineTarget=key;p.mineProg=0;}
   p.mineProg+=mineSpeed(p,hit.type)*dt;
-  if(Math.random()<dt*9)burst(hit.x+0.5,hit.y+0.5,hit.z+0.5,blockColor(hit.type),2,1.4,0.35,7);
+  p.mineSndT=(p.mineSndT||0)-dt;
+  if(p.mineSndT<=0){p.mineSndT=0.24;if(p.isLocal)SFX.mineTick();
+    burst(hit.x+0.5,hit.y+0.5,hit.z+0.5,blockColor(hit.type),3,1.5,0.35,8);}
   if(p.mineProg>=1){
     p.mineTarget=null;p.mineProg=0;
     breakBlock(p,hit.x,hit.y,hit.z,hit.type);
@@ -1458,7 +1508,7 @@ function blockColor(type){
     diaOre:0x4dd0e1,emeOre:0x00c853}[type]||0x999999;
 }
 function breakBlock(p,x,y,z,type){
-  burst(x+0.5,y+0.5,z+0.5,blockColor(type),18,2.6,0.6,9);
+  burst(x+0.5,y+0.5,z+0.5,blockColor(type),26,3.0,0.7,10);
   if(p.isLocal||dist2(p.x,p.z,G.me.x,G.me.z)<500)SFX.breakB();
   if(isBed(type)){
     var team=+type.slice(3);
@@ -1502,7 +1552,7 @@ function tryPlaceAt(p,x,y,z,kind){
   p.inv[kind]--;
   setBlock(x,y,z,kind==="wool"?TEAMS[p.team].wool:"endstone");
   p.placeCd=0.12;
-  if(p.isLocal)SFX.place();
+  if(p.isLocal){SFX.place();p.swingT=0.25;}
   return true;
 }
 function placeTnt(p){
@@ -1547,6 +1597,7 @@ function explode(x,y,z,radius,owner,maxDmg){
 }
 function shootBow(p){
   if(!p.inv.bow||p.inv.arrows<=0){if(p.isLocal)SFX.deny();return;}
+  p.swingT=0.3;
   p.inv.arrows--;
   var e=eyePos(p,_eye),d=lookDir(p,_dir);
   var mesh=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.06,0.7),
@@ -1977,19 +2028,26 @@ function moveBot(p,dt,speedMul){
 }
 function applyInput(p,dt,speedMul){
   var inp=p.input;
-  var speed=(inp.sneak?2.35:inp.sprint?7.9:5.5)*(speedMul||1);
+  /* sprint speed only going forward (Minecraft); analog stick magnitude
+     scales the target velocity, so a small tilt really is a slow walk */
+  var sprinting=inp.sprint&&inp.mz>0.2;
+  /* Minecraft speeds: walk 4.3, sprint 5.6, sneak 1.3 m/s */
+  var speed=(inp.sneak?1.3:sprinting?5.6:4.3)*(speedMul||1);
   var sin=Math.sin(p.yaw),cos=Math.cos(p.yaw);
   var wx=(-sin*inp.mz)+(cos*inp.mx);
   var wz=(-cos*inp.mz)+(-sin*inp.mx);
   var len=Math.hypot(wx,wz);
   if(len>1){wx/=len;wz/=len;}
-  var accel=p.onGround?22:5.2;
+  /* snappy ground response, real air control; knockback gets a brief
+     window where input doesn't instantly cancel it */
+  var accel=p.onGround?30:3.2; /* Minecraft: grippy ground, momentum-y air */
+  if(p.kbT>0){p.kbT-=dt;accel=Math.min(accel,5.5);}
   p.vx+=(wx*speed-p.vx)*Math.min(1,accel*dt);
   p.vz+=(wz*speed-p.vz)*Math.min(1,accel*dt);
   if(p.onGround)p.coyote=0.11;else p.coyote-=dt;
-  if(inp.jump&&!p.prevJump)p.jumpBuf=0.13;else p.jumpBuf-=dt;
+  if(inp.jump&&!p.prevJump)p.jumpBuf=0.15;else p.jumpBuf-=dt;
   p.prevJump=!!inp.jump;
-  if(p.jumpBuf>0&&(p.onGround||p.coyote>0)){p.vy=8.6;p.onGround=false;p.coyote=0;p.jumpBuf=0;}
+  if(p.jumpBuf>0&&(p.onGround||p.coyote>0)){p.vy=9.45; /* measured 1.25-block Minecraft jump with g=32+drag */p.onGround=false;p.coyote=0;p.jumpBuf=0;}
   /* sneak edge-guard (Minecraft bridging): never walk off a ledge while sneaking */
   if(inp.sneak&&p.onGround&&p.vy<=0){
     var nx=p.x+p.vx*dt,nz=p.z+p.vz*dt;
@@ -2178,35 +2236,114 @@ function renderTeams(){
       (G.bedAlive[t]?"":" "+alive)+"</span>";
   }).join("");
 }
-var SLOT_ICONS=["🗡️","🧶","🪨","⛏️","🪓","🏹","🧨","🔥","🍎"];
 function slotCount(p,slot){
   return [null,p.inv.wool,p.inv.endstone,null,null,p.inv.arrows,p.inv.tnt,p.inv.fireball,p.inv.gapple][slot];
 }
-var hotbarSig="";
+function slotName(p,slot){
+  switch(slot){
+    case 0:return SWORD_NAME[p.inv.sword];
+    case 1:return TEAMS[p.team].name.charAt(0)+TEAMS[p.team].name.slice(1).toLowerCase()+" Wool";
+    case 2:return "Endstone";
+    case 3:return p.inv.pick>=0?TOOL_NAME[p.inv.pick]+" Pickaxe":"Pickaxe";
+    case 4:return p.inv.axe>=0?TOOL_NAME[p.inv.axe]+" Axe":"Axe";
+    case 5:return "Bow";case 6:return "TNT";case 7:return "Fireball";case 8:return "Golden Apple";
+  }return "";
+}
+/* hand-drawn Minecraft-style item icons (SVG): isometric blocks, diagonal tools */
+var TIER_COL=["#b08a4f","#9e9e9e","#eceff1","#4dd0e1"];
+var WOOL_SHADES=[["#e53935","#c62828","#8e1414"],["#1e88e5","#1565c0","#0d3f73"],
+  ["#43a047","#2e7d32","#1b4d1e"],["#fdd835","#f9a825","#b26a00"]];
+function cubeIcon(top,left,right,extra){
+  return '<svg viewBox="0 0 48 48"><polygon points="24,5 42,14 24,23 6,14" fill="'+top+'"/>'+
+    '<polygon points="6,14 24,23 24,43 6,34" fill="'+left+'"/>'+
+    '<polygon points="42,14 24,23 24,43 42,34" fill="'+right+'"/>'+(extra||"")+"</svg>";
+}
+function slotIcon(p,slot){
+  var tc=TIER_COL,sh=WOOL_SHADES[p.team];
+  switch(slot){
+    case 0:{var c=tc[p.inv.sword];
+      return '<svg viewBox="0 0 48 48"><polygon points="40,2 46,8 24,34 14,24" fill="'+c+'"/>'+
+        '<polygon points="40,2 43,5 19,29 14,24" fill="rgba(255,255,255,.5)"/>'+
+        '<rect x="10" y="28" width="14" height="5" transform="rotate(45 17 30)" fill="#6d4c41"/>'+
+        '<rect x="6" y="34" width="10" height="5" transform="rotate(45 11 36)" fill="#4e342e"/></svg>';}
+    case 1:return cubeIcon(sh[0],sh[1],sh[2],
+      '<circle cx="15" cy="26" r="2.4" fill="rgba(255,255,255,.25)"/><circle cx="32" cy="30" r="2.4" fill="rgba(0,0,0,.22)"/>'+
+      '<circle cx="24" cy="13" r="2.2" fill="rgba(255,255,255,.3)"/>');
+    case 2:return cubeIcon("#e9eeb5","#dde3a1","#b9c078",
+      '<circle cx="15" cy="28" r="2.2" fill="rgba(120,130,60,.5)"/><circle cx="33" cy="26" r="2.2" fill="rgba(120,130,60,.45)"/>');
+    case 3:{var pc=tc[Math.max(0,p.inv.pick)];
+      return '<svg viewBox="0 0 48 48"><rect x="21" y="14" width="6" height="30" transform="rotate(28 24 29)" fill="#8d6e63"/>'+
+        '<path d="M6 20 Q24 2 42 20 L37 25 Q24 12 11 25 Z" fill="'+pc+'"/></svg>';}
+    case 4:{var ac=tc[Math.max(0,p.inv.axe)];
+      return '<svg viewBox="0 0 48 48"><rect x="21" y="12" width="6" height="32" transform="rotate(24 24 28)" fill="#8d6e63"/>'+
+        '<path d="M26 4 L42 10 Q44 22 34 27 L25 20 Z" fill="'+ac+'"/></svg>';}
+    case 5:return '<svg viewBox="0 0 48 48"><path d="M34 4 Q10 24 34 44" fill="none" stroke="#6d4c41" stroke-width="5"/>'+
+      '<line x1="34" y1="4" x2="34" y2="44" stroke="#eceff1" stroke-width="2"/>'+
+      '<line x1="14" y1="24" x2="40" y2="24" stroke="#bcaaa4" stroke-width="3"/>'+
+      '<polygon points="40,19 47,24 40,29" fill="#eceff1"/></svg>';
+    case 6:return cubeIcon("#e53935","#c62828","#8e1414",
+      '<polygon points="6,24 24,33 24,38 6,29" fill="#f5f5f5"/><polygon points="42,24 24,33 24,38 42,29" fill="#cfd8dc"/>'+
+      '<text x="24" y="17" font-size="8" font-weight="900" text-anchor="middle" fill="#fff">TNT</text>');
+    case 7:return '<svg viewBox="0 0 48 48"><circle cx="24" cy="26" r="15" fill="#e64a19"/>'+
+      '<circle cx="24" cy="26" r="10" fill="#fb8c00"/><circle cx="24" cy="26" r="5.5" fill="#ffee58"/>'+
+      '<path d="M14 14 Q20 6 24 12 Q29 4 33 13 Q27 10 24 16 Q19 10 14 14Z" fill="#ff7043"/></svg>';
+    case 8:return '<svg viewBox="0 0 48 48"><circle cx="24" cy="28" r="14" fill="#ffc400"/>'+
+      '<circle cx="18" cy="22" r="4.5" fill="rgba(255,255,255,.55)"/>'+
+      '<rect x="22.5" y="8" width="3.5" height="9" fill="#4e342e"/>'+
+      '<ellipse cx="31" cy="10" rx="6" ry="3.4" transform="rotate(-24 31 10)" fill="#43a047"/></svg>';
+  }return "";
+}
+/* Slots are built ONCE; counts/selection/icons update in place. Rebuilding
+   innerHTML while a thumb is down (wool count changes every block placed)
+   used to eat hotbar taps mid-bridge. */
+var hotbarBuiltFor=-1,hotbarIconSig=[];
 function renderHotbar(force){
   var p=G.me;if(!p)return;
-  var sig=[p.slot,p.inv.wool,p.inv.endstone,p.inv.pick,p.inv.axe,p.inv.bow?1:0,
-    p.inv.arrows,p.inv.tnt,p.inv.fireball,p.inv.gapple].join(",");
-  if(sig===hotbarSig&&!force)return; /* rebuilding every tick eats taps on phones */
-  hotbarSig=sig;
-  var html="";
-  for(var s=0;s<9;s++){
-    var cnt=slotCount(p,s);
-    var dim=(s===3&&p.inv.pick<0)||(s===4&&p.inv.axe<0)||(s===5&&!p.inv.bow);
-    html+='<div class="slot'+(p.slot===s?" on":"")+'" data-slot="'+s+'" style="'+(dim?"opacity:.35":"")+'">'+
-      '<span class="key">'+(s+1)+"</span>"+SLOT_ICONS[s]+
-      (cnt!==null&&cnt!==undefined?'<span class="cnt">'+cnt+"</span>":"")+"</div>";
+  var bar=$("hotbar");
+  if(hotbarBuiltFor!==p.team||bar.children.length!==9){
+    hotbarBuiltFor=p.team;hotbarIconSig=[];
+    bar.innerHTML="";
+    for(var s=0;s<9;s++){
+      var el=document.createElement("div");
+      el.className="slot";el.setAttribute("data-slot",s);
+      el.innerHTML='<span class="icwrap"></span><span class="cnt"></span>';
+      (function(el){
+        var last=0;
+        var pick=function(e){
+          e.preventDefault();e.stopPropagation();
+          var now=performance.now();if(now-last<350)return;last=now; /* pointer+touch dedupe */
+          audio();selectSlot(+el.getAttribute("data-slot"));
+        };
+        el.addEventListener("pointerdown",pick);
+        el.addEventListener("touchstart",pick,{passive:false});
+      })(el);
+      bar.appendChild(el);
+    }
   }
-  $("hotbar").innerHTML=html;
-  Array.prototype.forEach.call($("hotbar").children,function(el){
-    var pick=function(e){e.preventDefault();e.stopPropagation();audio();selectSlot(+el.getAttribute("data-slot"));};
-    el.addEventListener("pointerdown",pick);
-    el.addEventListener("touchstart",pick,{passive:false});
-  });
+  for(var i=0;i<9;i++){
+    var slotEl=bar.children[i],cnt=slotCount(p,i);
+    slotEl.classList.toggle("on",p.slot===i);
+    slotEl.classList.toggle("dim",(i===3&&p.inv.pick<0)||(i===4&&p.inv.axe<0)||(i===5&&!p.inv.bow));
+    var cntEl=slotEl.children[1],cntTxt=(cnt===null||cnt===undefined)?"":String(cnt);
+    if(cntEl.textContent!==cntTxt)cntEl.textContent=cntTxt;
+    var isig=p.team+","+p.inv.sword+","+p.inv.pick+","+p.inv.axe;
+    if(hotbarIconSig[i]!==isig){hotbarIconSig[i]=isig;slotEl.children[0].innerHTML=slotIcon(p,i);}
+  }
+}
+var slotNameTimer=null;
+function flashSlotName(){
+  if(!G.me||!G.running)return;
+  var el=$("slotName");
+  el.textContent=slotName(G.me,G.me.slot);
+  el.style.opacity=1;
+  clearTimeout(slotNameTimer);
+  slotNameTimer=setTimeout(function(){el.style.opacity=0;},1150);
 }
 function selectSlot(s){
   if(!G.me)return;
+  var changed=G.me.slot!==s;
   G.me.slot=s;updateHeld(G.me);updateHeldView();renderHotbar();
+  if(changed)flashSlotName();
   if(G.mode==="guest")mpSendInput(true);
 }
 function renderRes(){
@@ -2276,11 +2413,38 @@ function updateHud(dt){
    the stick is purely visual (pointer-events:none), and both Pointer Events
    and raw Touch Events feed the same core (deduped), so no overlay, canvas,
    or gesture takeover can swallow movement, look, tap, or hold again. */
-var keys={},joyVec={x:0,y:0},sprintLatch=false,attackHeld=false,placeHeld=false,placeRepeat=0;
+/* Controls tuning (Minecraft Bedrock mobile as the reference):
+   - look: 0.0064 rad/px at 100% (was 0.0048 — a 180 turn took 654px of drag,
+     nearly two portrait screen-widths; now 491px), 1:1, no smoothing/accel.
+   - stick: 8% deadzone (was 14%), gentle 0.88-power curve so small tilts
+     walk slow but still move; base follows the thumb past the rim.
+   - tap/hold commit after 90ms (was 260ms, and the old hold timer reset
+     whenever the look finger moved, so mining never started while tracking). */
+var SETTINGS={sens:1,stick:150};
+var LOOK_SENS=0.0064,JOY_DEADZONE=0.08,HOLD_COMMIT_MS=90,PLACE_REPEAT_S=0.19;
+function applySettings(){
+  document.documentElement.style.setProperty("--stick-size",SETTINGS.stick+"px");
+  Array.prototype.forEach.call(document.querySelectorAll(".sensSlider"),function(el){
+    el.value=Math.round(SETTINGS.sens*100);});
+  Array.prototype.forEach.call(document.querySelectorAll(".sensVal"),function(el){
+    el.textContent=Math.round(SETTINGS.sens*100)+"%";});
+  Array.prototype.forEach.call(document.querySelectorAll(".stickSlider"),function(el){
+    el.value=SETTINGS.stick;});
+  Array.prototype.forEach.call(document.querySelectorAll(".stickVal"),function(el){
+    el.textContent=SETTINGS.stick;});
+}
+function setupSettings(){
+  Array.prototype.forEach.call(document.querySelectorAll(".sensSlider"),function(el){
+    el.addEventListener("input",function(){SETTINGS.sens=(+el.value)/100;applySettings();});});
+  Array.prototype.forEach.call(document.querySelectorAll(".stickSlider"),function(el){
+    el.addEventListener("input",function(){SETTINGS.stick=+el.value;applySettings();stickHome();});});
+  applySettings();
+}
+var keys={},joyVec={x:0,y:0},joyMag=0,sprintLatch=false,attackHeld=false,placeHeld=false,placeRepeat=0;
 var jumpHeld=false,sneakToggle=false;
-var activeTouches={};                 /* key -> {role:"joy"|"look"|"button",...} */
+var activeTouches={};                 /* key -> {role:"joy"|"look"|"action"|"button",...} */
 var joyState={key:null,cx:0,cy:0,fwd:false};
-var lookState={key:null};
+var lookState={key:null},actionState={key:null};
 var lastFwdEnd=-9999,lastPointerDowns=[];
 var attackSources={};
 function setAttack(src,on){
@@ -2294,8 +2458,9 @@ function readLocalInput(p){
   p.input.mx=clamp(mx,-1,1);p.input.mz=clamp(mz,-1,1);
   p.input.jump=!!keys["Space"]||jumpHeld;
   p.input.sneak=sneakToggle||!!keys["KeyC"];
-  p.input.sprint=!p.input.sneak&&(sprintLatch||!!keys["ShiftLeft"]||!!keys["ShiftRight"]||
-    !!keys["ControlLeft"]||(Math.hypot(joyVec.x,joyVec.y)>0.88&&mz>0.55));
+  /* sprint: double-tap latch, Shift, or stick pushed to the rim going forward */
+  p.input.sprint=!p.input.sneak&&mz>0.25&&(sprintLatch||!!keys["ShiftLeft"]||!!keys["ShiftRight"]||
+    !!keys["ControlLeft"]||(joyMag>0.92&&mz>0.55));
   p.input.attack=attackHeld;
 }
 function localAttackPress(){
@@ -2338,37 +2503,59 @@ function stickHome(){
   ["chU","chD","chL","chR"].forEach(function(id){$(id).style.opacity=0.3;});
 }
 function resetControls(){
-  activeTouches={};joyState.key=null;joyState.fwd=false;lookState.key=null;
-  joyVec.x=joyVec.y=0;sprintLatch=false;jumpHeld=false;sneakToggle=false;placeHeld=false;
+  activeTouches={};joyState.key=null;joyState.fwd=false;lookState.key=null;actionState.key=null;
+  joyVec.x=joyVec.y=0;joyMag=0;sprintLatch=false;jumpHeld=false;sneakToggle=false;placeHeld=false;
   attackSources={};attackHeld=false;
   stickHome();
   $("btnSneak").classList.remove("on");$("btnJump").classList.remove("active");
 }
+function joyRadius(){return SETTINGS.stick/2-20;}
 function joyMoveTo(x,y){
+  var max=joyRadius();
   var dx=x-joyState.cx,dy=y-joyState.cy;
-  var rawLen=Math.hypot(dx,dy),max=54;
+  var rawLen=Math.hypot(dx,dy);
+  /* base follows the thumb once it pushes past the rim, so changing
+     direction at full tilt responds immediately instead of dragging
+     around a fixed center far from the thumb */
+  if(rawLen>max){
+    var excess=rawLen-max;
+    joyState.cx=clamp(joyState.cx+dx/rawLen*excess,36,innerWidth*0.5);
+    joyState.cy=clamp(joyState.cy+dy/rawLen*excess,innerHeight*0.26,innerHeight-64);
+    var stick=$("stick"),half=SETTINGS.stick/2;
+    stick.style.left=(joyState.cx-half)+"px";
+    stick.style.top=(joyState.cy-half)+"px";
+    dx=x-joyState.cx;dy=y-joyState.cy;rawLen=Math.hypot(dx,dy);
+  }
   var clx=dx,cly=dy;
   if(rawLen>max){clx*=max/rawLen;cly*=max/rawLen;}
+  /* knob tracks the thumb 1:1, same frame, no easing */
   $("nub").style.transform="translate(calc(-50% + "+clx+"px),calc(-50% + "+cly+"px))";
   var mag=Math.min(1,rawLen/max);
-  if(mag<0.14||rawLen<1){joyVec.x=0;joyVec.y=0;}
+  joyMag=mag;
+  if(mag<JOY_DEADZONE||rawLen<1){joyVec.x=0;joyVec.y=0;}
   else{
-    var scaled=Math.pow((mag-0.14)/0.86,1.12);
+    /* analog magnitude: small tilt = slow walk, rim = full speed */
+    var scaled=Math.pow((mag-JOY_DEADZONE)/(1-JOY_DEADZONE),0.88);
     joyVec.x=(dx/rawLen)*scaled;joyVec.y=(dy/rawLen)*scaled;
   }
   var mz=-joyVec.y,now=performance.now();
   /* double-tap forward = sprint (Minecraft PE) */
-  if(mz>0.72&&!joyState.fwd){
+  if(mz>0.65&&!joyState.fwd){
     joyState.fwd=true;
-    if(now-lastFwdEnd<340&&now-lastFwdEnd>30)sprintLatch=true;
+    if(now-lastFwdEnd<380&&now-lastFwdEnd>30)sprintLatch=true;
   }
-  if(mz<0.35&&joyState.fwd){joyState.fwd=false;lastFwdEnd=now;}
-  if(mz<0.15)sprintLatch=false;
-  $("stick").classList.toggle("sprint",sprintLatch||(mag>0.9&&mz>0.55));
+  if(mz<0.3&&joyState.fwd){joyState.fwd=false;lastFwdEnd=now;}
+  if(mz<0.12)sprintLatch=false;
+  $("stick").classList.toggle("sprint",sprintLatch||(mag>0.92&&mz>0.55));
   $("chU").style.opacity=0.3+clamp(mz,0,1)*0.7;
   $("chD").style.opacity=0.3+clamp(-mz,0,1)*0.7;
   $("chL").style.opacity=0.3+clamp(-joyVec.x,0,1)*0.7;
   $("chR").style.opacity=0.3+clamp(joyVec.x,0,1)*0.7;
+}
+function refreshJumpHeld(){
+  jumpHeld=Object.keys(activeTouches).some(function(k){
+    return activeTouches[k].role==="button"&&activeTouches[k].id==="btnJump";});
+  $("btnJump").classList.toggle("active",jumpHeld);
 }
 function handleDown(key,x,y,target,isMouse){
   if(!controlsActive())return false;
@@ -2376,7 +2563,7 @@ function handleDown(key,x,y,target,isMouse){
   if(btn){
     audio();
     activeTouches[key]={role:"button",id:btn.id};
-    if(btn.id==="btnJump"){jumpHeld=true;btn.classList.add("active");}
+    if(btn.id==="btnJump")refreshJumpHeld();
     if(btn.id==="btnSneak"){
       sneakToggle=!sneakToggle;btn.classList.toggle("on",sneakToggle);
       tone(sneakToggle?520:700,0.06,"square",0.05);
@@ -2387,29 +2574,37 @@ function handleDown(key,x,y,target,isMouse){
      target.closest("#btnShop,#btnPause,#hotbar,.panel,#shop,#menu,.overlay,input,button"))
     return false;
   if(isMouse)return false; /* mouse look/attack stays on the canvas handlers */
-  /* left zone = joystick (base appears under the thumb, returns home after) */
+  /* left zone = joystick (base appears under the thumb, returns home after).
+     Center starts AT the thumb (only lightly clamped) so touchdown itself
+     never produces a movement jump. */
   if(x<innerWidth*0.46&&y>innerHeight*0.30&&!joyState.key){
     audio();
     joyState.key=key;joyState.fwd=false;
-    joyState.cx=clamp(x,80,innerWidth*0.46);
-    joyState.cy=clamp(y,innerHeight*0.34,innerHeight-132);
-    var stick=$("stick");
-    stick.style.left=(joyState.cx-75)+"px";
-    stick.style.top=(joyState.cy-75)+"px";
+    joyState.cx=clamp(x,36,innerWidth*0.46);
+    joyState.cy=clamp(y,innerHeight*0.30,innerHeight-64);
+    var stick=$("stick"),half=SETTINGS.stick/2;
+    stick.style.left=(joyState.cx-half)+"px";
+    stick.style.top=(joyState.cy-half)+"px";
     stick.style.bottom="auto";
     stick.classList.add("active");
     activeTouches[key]={role:"joy"};
     joyMoveTo(x,y);
     return true;
   }
-  /* everywhere else = look drag; tap places, hold mines/fights */
-  if(!lookState.key){
+  /* Right side: first finger looks; a second finger is a pure action finger
+     (tap/hold to place or mine) so move + look + place all work at once.
+     Tap = place/attack on release; holding commits after HOLD_COMMIT_MS
+     unless the finger is clearly dragging (then it's look-only, so starting
+     a look drag never places a block by accident). */
+  var role=!lookState.key?"look":(!actionState.key?"action":null);
+  if(role){
     audio();
-    var now=performance.now();
-    var t={role:"look",x:x,y:y,downT:now,lastMoveT:now,moved:0,holdFired:false,enemyAtk:false};
-    activeTouches[key]=t;lookState.key=key;
+    var t={role:role,key:key,x:x,y:y,startX:x,startY:y,downT:performance.now(),
+      committed:null,lookOnly:false,nextPlace:0};
+    activeTouches[key]=t;
+    if(role==="look")lookState.key=key;else actionState.key=key;
     if(G.me&&G.me.alive&&enemyInFront(G.me,3.4)){
-      t.enemyAtk=true;setAttack("look",true);localAttackPress();
+      t.committed="mine";setAttack(key,true);localAttackPress();
     }
     return true;
   }
@@ -2421,14 +2616,14 @@ function handleMove(key,x,y){
   if(t.role==="look"){
     var dx=x-t.x,dy=y-t.y;
     if(G.me&&!shopOpen&&!G.paused){
-      G.me.yaw-=dx*0.0048;
-      G.me.pitch=clamp(G.me.pitch-dy*0.0048,-1.45,1.45);
+      var sens=LOOK_SENS*SETTINGS.sens;
+      G.me.yaw-=dx*sens;
+      G.me.pitch=clamp(G.me.pitch-dy*sens,-1.45,1.45);
     }
-    t.moved+=Math.hypot(dx,dy);
-    if(Math.hypot(dx,dy)>3)t.lastMoveT=performance.now();
     t.x=x;t.y=y;
     return true;
   }
+  if(t.role==="action"){t.x=x;t.y=y;return true;}
   return true;
 }
 function handleUp(key,cancelled){
@@ -2437,25 +2632,45 @@ function handleUp(key,cancelled){
   if(t.role==="joy"){
     if(joyState.fwd)lastFwdEnd=performance.now();
     joyState.key=null;joyState.fwd=false;
-    joyVec.x=joyVec.y=0;sprintLatch=false;
+    joyVec.x=joyVec.y=0;joyMag=0;sprintLatch=false;
     stickHome();
-  }else if(t.role==="look"){
-    lookState.key=null;
-    if(t.enemyAtk||t.holdFired)setAttack("look",false);
-    else if(!cancelled&&performance.now()-t.downT<300&&t.moved<26)tapAction();
+  }else if(t.role==="look"||t.role==="action"){
+    if(t.role==="look")lookState.key=null;else actionState.key=null;
+    if(t.committed==="mine")setAttack(key,false);
+    else if(!t.committed&&!t.lookOnly&&!cancelled&&
+      performance.now()-t.downT<280&&
+      Math.hypot(t.x-t.startX,t.y-t.startY)<18)tapAction();
   }else if(t.role==="button"&&t.id==="btnJump"){
-    jumpHeld=false;$("btnJump").classList.remove("active");
+    refreshJumpHeld();
   }
   return true;
 }
-/* press-and-hold on the world = mine / attack (Minecraft PE) */
+/* Hold commit + place repeat, checked every frame. Holding with a block in
+   hand keeps placing (bridging while moving/looking); holding with anything
+   else mines/fights, and look-dragging during the hold keeps working. */
 function checkLookHold(){
-  if(!lookState.key||!controlsActive())return;
-  var t=activeTouches[lookState.key];
-  if(!t||t.role!=="look"||t.holdFired||t.enemyAtk)return;
-  if(performance.now()-Math.max(t.downT,t.lastMoveT)>=260){
-    t.holdFired=true;setAttack("look",true);localAttackPress();
-  }
+  if(!controlsActive())return;
+  var now=performance.now();
+  [lookState.key,actionState.key].forEach(function(key){
+    if(!key)return;
+    var t=activeTouches[key];
+    if(!t)return;
+    if(t.committed==="place"){
+      if(now>=t.nextPlace){t.nextPlace=now+PLACE_REPEAT_S*1000;localPlacePress();}
+      return;
+    }
+    if(t.committed||t.lookOnly)return;
+    if(now-t.downT<HOLD_COMMIT_MS)return;
+    if(Math.hypot(t.x-t.startX,t.y-t.startY)>11){t.lookOnly=true;return;}
+    var p=G.me;
+    var blockSlot=p&&((p.slot===1&&p.inv.wool>0)||(p.slot===2&&p.inv.endstone>0));
+    if(blockSlot&&!enemyInFront(p,3.4)){
+      t.committed="place";t.nextPlace=now+PLACE_REPEAT_S*1000;
+      localPlacePress();
+    }else{
+      t.committed="mine";setAttack(key,true);localAttackPress();
+    }
+  });
 }
 /* block-breaking crack overlay, stages like Minecraft */
 var crackMesh=null,crackTexs=null,crackStage=-1,guestMine={key:null,prog:0};
@@ -2554,8 +2769,8 @@ function setupInput(){
   addEventListener("mousemove",function(e){
     if(!G.running||!G.me||shopOpen||G.paused)return;
     if(document.pointerLockElement===cvs){
-      G.me.yaw-=e.movementX*0.0024;
-      G.me.pitch=clamp(G.me.pitch-e.movementY*0.0024,-1.45,1.45);
+      G.me.yaw-=e.movementX*0.0024*SETTINGS.sens;
+      G.me.pitch=clamp(G.me.pitch-e.movementY*0.0024*SETTINGS.sens,-1.45,1.45);
     }
   });
   /* ---- touch: Pointer Events on the window (region + finger-id tracking) ---- */
@@ -2651,8 +2866,9 @@ function updateCamera(dt){
   var p=G.me;
   viewModel.visible=p.alive;
   var sp=Math.hypot(p.vx,p.vz);
-  if(p.onGround&&sp>0.5)bobPhase+=dt*sp*1.9;
-  var bobY=Math.sin(bobPhase*2)*0.035*clamp(sp/6,0,1);
+  if(p.onGround&&sp>0.5)bobPhase+=dt*sp*1.55;
+  var bobAmt=clamp(sp/5.6,0,1)*(p.onGround?1:0.25);
+  var bobY=Math.sin(bobPhase*2)*0.045*bobAmt;
   G.shake=Math.max(0,G.shake-dt*1.8);
   var shx=(Math.random()-0.5)*G.shake*0.14,shy=(Math.random()-0.5)*G.shake*0.14;
   if(!p.alive&&p.finalDead){
@@ -2663,18 +2879,19 @@ function updateCamera(dt){
     return;
   }
   /* Minecraft feel: sprint FOV kick + lower eye while sneaking */
-  var targetFov=baseFov+((p.input.sprint&&sp>5.5)?7:0);
+  var targetFov=baseFov+((p.input.sprint&&sp>4.6)?7:0);
   if(Math.abs(camera.fov-targetFov)>0.05){
     camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*7);camera.updateProjectionMatrix();}
-  sneakEye+=((p.input.sneak?0.22:0)-sneakEye)*Math.min(1,dt*10);
+  sneakEye+=((p.input.sneak?0.3:0)-sneakEye)*Math.min(1,dt*10);
   var rx=p.rx!==undefined?p.rx:p.x,ry=p.ry!==undefined?p.ry:p.y,rz=p.rz!==undefined?p.rz:p.z;
   camera.position.set(rx+shx,ry+EYE-sneakEye+bobY+shy,rz);
   var d=lookDir(p,_dir);
   camera.lookAt(rx+d.x,ry+EYE-sneakEye+bobY+d.y,rz+d.z);
+  camera.rotation.z+=Math.sin(bobPhase)*0.007*bobAmt; /* slight Minecraft head tilt */
   /* viewmodel swing/bob */
   var sw=p.swingT>0?Math.sin((1-p.swingT/0.28)*Math.PI):0;
   var vmX=camera.aspect<1?0.23:0.52;
-  viewModel.position.set(vmX-Math.sin(bobPhase)*0.012,-0.46+Math.abs(Math.cos(bobPhase))*0.014-sw*0.12,-0.85-sw*0.25);
+  viewModel.position.set(vmX-Math.sin(bobPhase)*0.02*bobAmt,-0.46+Math.abs(Math.cos(bobPhase))*0.022*bobAmt-sw*0.14,-0.85-sw*0.28);
   viewModel.rotation.set(0.15-sw*1.15,-0.3,-0.5);
   /* highlight targeted block */
   updateHighlight(p);
@@ -2684,7 +2901,7 @@ function updateHighlight(p){
   if(!highlight){
     highlight=new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002,1.002,1.002)),
-      new THREE.LineBasicMaterial({color:0x111111,transparent:true,opacity:0.55}));
+      new THREE.LineBasicMaterial({color:0x0a0a0a,transparent:true,opacity:0.72}));
     scene.add(highlight);
   }
   var hit=p.alive?playerReachTarget(p):null;
@@ -3207,6 +3424,7 @@ genWorld();
 rebuildWorldMesh();
 spawnShopNpcs();spawnGenVisuals();
 setupInput();
+setupSettings();
 setupMenu();
 requestAnimationFrame(frame);
 </script>
