@@ -88,15 +88,17 @@
     background:rgba(0,0,0,.62);padding:12px 18px;font-size:15px;font-weight:800;line-height:1.7;
     text-shadow:2px 2px 0 #000;white-space:nowrap;z-index:25}
   #blindVin{position:absolute;inset:0;box-shadow:inset 0 0 180px 120px rgba(0,0,0,.96);opacity:0;transition:opacity .3s}
-  #xpbar{position:absolute;left:50%;transform:translateX(-50%);width:min(540px,97vw);height:7px;
+  #xpbar{position:absolute;left:50%;transform:translateX(calc(-50% - 31px));width:calc(min(572px,97vw) - 62px);height:7px;
     bottom:calc(64px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
     background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.35)}
   #xpfill{height:100%;width:0%;background:repeating-linear-gradient(90deg,#7ee83a 0 14px,#5cb82a 14px 16px)}
-  #xpLevel{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(58px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
+  #xpLevel{position:absolute;left:50%;transform:translateX(calc(-50% - 31px));bottom:calc(58px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
     font-size:15px;font-weight:900;color:#7ee83a;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
   #effects{position:absolute;left:10px;bottom:calc(118px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
     display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:900;text-shadow:1px 1px 0 #000}
-  #effects span{background:rgba(0,0,0,.5);padding:3px 7px;border:1px solid rgba(255,255,255,.35)}
+  #effects span{background:rgba(0,0,0,.55);padding:4px 8px;border:1px solid rgba(255,255,255,.4);
+    display:flex;align-items:center;gap:6px}
+  #effects i{width:11px;height:11px;border-radius:50%;border:1px solid rgba(0,0,0,.7);display:inline-block}
   #announce{position:absolute;top:22%;left:0;right:0;text-align:center;font-size:min(8vw,44px);font-weight:900;
     text-shadow:3px 3px 0 #000;opacity:0;transition:opacity .25s;padding:0 12px}
   #subAnnounce{position:absolute;top:calc(22% + 56px);left:0;right:0;text-align:center;font-size:17px;font-weight:800;
@@ -106,7 +108,7 @@
   .res{display:flex;align-items:center;gap:6px}
   .res i{width:16px;height:16px;display:inline-block;border:2px solid rgba(0,0,0,.7)}
   /* Minecraft PE vitals: hearts left, hunger right, directly above the hotbar */
-  #vitals{position:absolute;left:50%;transform:translateX(-50%);width:min(540px,97vw);
+  #vitals{position:absolute;left:50%;transform:translateX(calc(-50% - 31px));width:calc(min(572px,97vw) - 62px);
     bottom:calc(76px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
     display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
   #hearts,#hunger{font-size:15px;letter-spacing:0;text-shadow:2px 2px 0 #000;white-space:nowrap;line-height:1.25}
@@ -115,9 +117,31 @@
   /* Minecraft PE hotbar: 9 chunky slots, dark translucent with light borders,
      selected slot pops with a thick white frame. Slots are built once and
      updated in place so a count change can never eat a thumb tap. */
-  #hotbar{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:3px;pointer-events:auto;
-    width:min(540px,97vw);height:56px;touch-action:none;
+  #hotbarWrap{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:stretch;
+    width:min(572px,97vw);height:56px;pointer-events:none;
     bottom:calc(8px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
+  #hotbar{flex:1;min-width:0;display:flex;gap:3px;pointer-events:auto;height:56px;touch-action:none}
+  /* Minecraft PE inventory button: square, right of the hotbar */
+  #btnInv{flex:0 0 56px;width:56px;height:56px;pointer-events:auto;touch-action:none;position:relative;
+    background:rgba(30,30,34,.58);border:2px solid #bdbdbd;color:#fff;padding:2px 0 0;
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.65),inset 0 2px 0 rgba(255,255,255,.25);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+  #btnInv svg{width:30px;height:30px;pointer-events:none;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.5))}
+  #btnInv .bagLbl{font-size:10px;font-weight:900;letter-spacing:1px;text-shadow:1px 1px 0 #000;pointer-events:none;line-height:1}
+  #btnInv:active{background:rgba(255,255,255,.4)}
+  #btnInv .bagDot{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;
+    background:#ff5252;border:2px solid #fff;display:none;pointer-events:none}
+  #btnInv.new .bagDot{display:block}
+  #btnInv.new{animation:invPulse .55s ease-in-out 6 alternate}
+  @keyframes invPulse{from{box-shadow:inset 0 0 0 2px rgba(0,0,0,.65),0 0 0 0 rgba(255,213,79,.0)}
+    to{box-shadow:inset 0 0 0 2px rgba(0,0,0,.65),0 0 0 5px rgba(255,213,79,.85)}}
+  @media (prefers-reduced-motion:reduce){#btnInv.new{animation:none}}
+  /* drink / eat progress */
+  #useBar{position:absolute;left:50%;top:57%;transform:translateX(-50%);width:min(240px,70vw);
+    background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.6);padding:6px 8px;text-align:center;
+    font-size:13px;font-weight:900;text-shadow:1px 1px 0 #000;pointer-events:none}
+  #useBarTrack{height:9px;background:rgba(255,255,255,.22);margin-top:5px;border:1px solid rgba(0,0,0,.7)}
+  #useBarFill{height:100%;width:0%;background:#7ee83a}
   .slot{flex:1;min-width:0;background:rgba(18,18,22,.58);border:2px solid #bdbdbd;touch-action:none;
     box-shadow:inset 0 0 0 2px rgba(0,0,0,.65),inset 0 2px 0 rgba(255,255,255,.18);
     position:relative;display:flex;align-items:center;justify-content:center;
@@ -130,7 +154,7 @@
   .slot .cnt{position:absolute;right:3px;bottom:1px;font-size:16px;font-weight:900;color:#fff;
     text-shadow:2px 2px 0 #000;pointer-events:none;line-height:1}
   .slot.dim .icwrap{opacity:.3}
-  #slotName{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;
+  #slotName{position:absolute;left:50%;transform:translateX(calc(-50% - 31px));pointer-events:none;
     bottom:calc(112px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
     font-size:19px;font-weight:900;color:#fff;text-shadow:2px 2px 0 #000;white-space:nowrap;
     opacity:0;transition:opacity .18s ease-out}
@@ -207,6 +231,47 @@
   .item.cant{opacity:.5}
   .item.owned{border-color:#2e7d32;background:#b9d9a8}
   .shopSec{font-size:14px;font-weight:900;letter-spacing:1px;color:#3f3f3f;margin:12px 0 6px}
+  #shopMsg.ok{color:#2e7d32}
+  /* ---------- inventory (Minecraft PE grey grid) ---------- */
+  #invScreen{position:fixed;inset:0;z-index:46;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.5);padding:8px}
+  #invPanel{background:#c6c6c6;color:#3f3f3f;border:3px solid #000;
+    box-shadow:inset 0 0 0 3px #ffffff,inset 0 0 0 6px #8b8b8b;
+    width:min(560px,97vw);max-height:95dvh;overflow-y:auto;touch-action:pan-y;padding:12px}
+  #invPanel h2{margin:2px 0 8px;font-size:22px;letter-spacing:1px}
+  #btnCloseInvTop{position:sticky;top:0;float:right;z-index:3;width:48px;height:48px;
+    font-size:20px;font-weight:900;color:#fff;background:#c62828;border:3px solid #000}
+  #invTop{display:flex;gap:12px;margin-bottom:6px}
+  #armorCol{display:flex;flex-direction:column;gap:4px;align-items:center}
+  .armorSlot{width:46px;height:46px;background:#8b8b8b;border:3px solid #373737;position:relative;
+    box-shadow:inset 2px 2px 0 #6f6f6f,inset -2px -2px 0 #ffffff;
+    display:flex;align-items:center;justify-content:center}
+  .armorSlot svg{width:36px;height:36px;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.3))}
+  .armorSlot .aLbl{position:absolute;left:1px;bottom:0;font-size:8px;font-weight:900;color:#fff;
+    text-shadow:1px 1px 0 #000;letter-spacing:.4px}
+  #invInfo{flex:1;min-width:0;font-size:13px;font-weight:800;line-height:1.5;color:#3f3f3f}
+  #invPlayerName{font-size:18px;font-weight:900}
+  #invEffects{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+  #invEffects span{background:#a8a8a8;border:2px solid #373737;padding:2px 7px;font-size:12px;font-weight:900}
+  #invHint{color:#555;font-size:12px;line-height:1.45}
+  .invSec{font-size:13px;font-weight:900;letter-spacing:1px;margin:10px 0 5px;color:#3f3f3f}
+  .invGrid{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;touch-action:none}
+  .invSlot{aspect-ratio:1;background:#8b8b8b;border:3px solid #373737;position:relative;touch-action:none;
+    box-shadow:inset 2px 2px 0 #6f6f6f,inset -2px -2px 0 #ffffff;
+    display:flex;align-items:center;justify-content:center;min-width:0}
+  .invGrid.hot .invSlot{background:#7d7d7d;box-shadow:inset 2px 2px 0 #5f5f5f,inset -2px -2px 0 #e8e8e8}
+  .invSlot.sel{outline:3px solid #fff;outline-offset:-1px;z-index:1}
+  .invSlot .icwrap{width:84%;height:84%;pointer-events:none;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.35))}
+  .invSlot .icwrap svg{width:100%;height:100%;display:block}
+  .invSlot .cnt{position:absolute;right:2px;bottom:0;font-size:15px;font-weight:900;color:#fff;
+    text-shadow:2px 2px 0 #000;pointer-events:none;line-height:1.1}
+  #invItemInfo{min-height:22px;font-size:15px;font-weight:900;margin-top:9px;color:#2b2b2b}
+  #invCursor{position:fixed;z-index:60;width:52px;height:52px;pointer-events:none;
+    transform:translate(-50%,-58%);filter:drop-shadow(3px 3px 0 rgba(0,0,0,.45))}
+  #invCursor .icwrap{width:100%;height:100%}
+  #invCursor .icwrap svg{width:100%;height:100%;display:block}
+  #invCursor .cnt{position:absolute;right:0;bottom:-2px;font-size:18px;font-weight:900;color:#fff;
+    text-shadow:2px 2px 0 #000;line-height:1}
   /* end / pause */
   .overlay{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:12px;background:rgba(8,10,18,.62);padding:16px;text-align:center}
@@ -228,7 +293,10 @@
     #ctrlHint{top:calc(max(8px,env(safe-area-inset-top)) + 272px)}
     #btnShop{top:calc(max(8px,env(safe-area-inset-top)) + 142px);padding:14px 18px}
     #hearts,#hunger{font-size:12.5px}
-    .slot .icwrap{width:34px;height:34px}
+    .slot .icwrap{width:29px;height:29px}
+    .slot .cnt{font-size:14px}
+    .armorSlot{width:40px;height:40px}
+    #invPanel{padding:9px}
   }
   @media (max-height:520px) and (min-width:561px){
     #hotbar{height:52px}
@@ -265,11 +333,17 @@
   <div id="subAnnounce"></div>
   <div id="objective" class="hidden"><span id="objArrow">⬆</span><span id="objText"></span></div>
   <div id="hitmark">+</div>
-  <div id="ctrlHint" class="hidden">Left stick: move (push far / double-tap &#8593; to sprint) &bull; Drag: look &bull; Tap: place &bull; Hold wool: keep placing &bull; Hold sword/tool: mine</div>
+  <div id="ctrlHint" class="hidden">Left stick: move &bull; Drag: look &bull; Tap: place &bull; Hold wool: keep placing &bull; Hold sword/tool: mine &bull; Hold potion/apple: drink/eat &bull; BAG: inventory</div>
   <div id="slotName"></div>
   <div id="vitals"><div><div id="armorBar"></div><div id="hearts"></div></div><div id="hunger"></div></div>
   <div id="xpbar"><div id="xpfill"></div></div><div id="xpLevel"></div>
-  <div id="hotbar"></div>
+  <div id="useBar" class="hidden"><span id="useBarTxt">Drinking…</span><div id="useBarTrack"><div id="useBarFill"></div></div></div>
+  <div id="hotbarWrap"><div id="hotbar"></div><button id="btnInv" aria-label="Open inventory">
+    <svg viewBox="0 0 48 48"><path d="M17 8 Q24 2 31 8 L33 13 L15 13 Z" fill="#6d4c41"/>
+    <rect x="11" y="13" width="26" height="30" rx="5" fill="#8d6e63" stroke="#4e342e" stroke-width="3"/>
+    <rect x="17" y="25" width="14" height="12" rx="3" fill="#a1887f" stroke="#4e342e" stroke-width="2.5"/>
+    <rect x="11" y="18" width="26" height="5" fill="#6d4c41"/></svg>
+    <span class="bagLbl">BAG</span><span class="bagDot"></span></button></div>
   <div id="stick"><span class="chev" id="chU">&#9650;</span><span class="chev" id="chD">&#9660;</span><span class="chev" id="chL">&#9664;</span><span class="chev" id="chR">&#9654;</span><div id="nub"></div></div>
   <button class="tbtn" id="btnSneak"><span class="ic">&#9660;</span>SNEAK</button>
   <button class="tbtn" id="btnJump"><span class="ic">&#9650;</span>JUMP</button>
@@ -368,9 +442,10 @@
       <b>Modes:</b> 1v1 duel, 2v2, 3v3, 4v4 (two bases facing off), 2v2v2v2 / 3v3v3v3 / 4v4v4v4 (four teams), 8-team Solo, and 2v2v2v2v2v2v2v2 (eight teams of two, 16 players). The map grows with the mode; bots fill every slot you don't.<br><br>
       <b>Resources:</b> iron &amp; gold spawn at your base. Diamonds on the side islands buy team upgrades. Emeralds at mid buy the best gear.<br><br>
       <b>Shop:</b> two villagers at your base — Item Shop and Team Upgrades (diamonds). Exact Hypixel prices: Wool 4 iron, Stone Sword 10 iron, Chainmail 30 iron, TNT 4 gold, Fireball 40 iron, Sharpness 8 diamonds…<br><br>
-      <b>Hotbar:</b> tap a slot to select it, tap it again to cycle items in that slot (blocks, explosives, utility, potions). Q cycles on computer, Tab shows teams.<br><br>
-      <b>Phone (like Minecraft):</b> left stick moves — tilt a little to walk slow, push it far forward (or double-tap forward) to sprint. Drag the right side to look, <b>tap</b> to place a block, <b>hold with wool out</b> to keep placing while you move (bridging!), <b>hold with a sword or tool out</b> to mine or fight. Big button jumps, SNEAK crouches so you don't walk off edges while bridging. Tap the hotbar to switch items. Look speed and stick size are on the play screen and in pause.<br><br>
-      <b>Computer:</b> WASD + mouse (click to lock), Space jump, Shift sprint, hold C to sneak, hold click to mine/attack, right-click to place, 1–9 hotbar, E shop.<br><br>
+      <b>Inventory:</b> tap the <b>BAG</b> button right of your hotbar (or press <b>E</b>) for your full Minecraft inventory — 27 storage slots + 9 hotbar slots + armor. Tap or drag items to move them anywhere, double-tap to quick-move, long-press to split a stack. Items you buy land in storage; <b>you</b> choose what goes in your bar and in what order.<br><br>
+      <b>Potions:</b> Speed, Jump and Invisibility potions are real bottles in your inventory. Put one in your hotbar, select it, then <b>press and hold</b> to drink it (watch the bar fill) — you keep the empty glass bottle, just like Minecraft. Golden apples work the same: hold to eat.<br><br>
+      <b>Phone (like Minecraft):</b> left stick moves — tilt a little to walk slow, push it far forward (or double-tap forward) to sprint. Drag the right side to look, <b>tap</b> to place a block, <b>hold with wool out</b> to keep placing while you move (bridging!), <b>hold with a sword or tool out</b> to mine or fight. Big button jumps, SNEAK crouches so you don't walk off edges while bridging. Tap the hotbar to switch items, tap <b>BAG</b> to arrange your inventory. Look speed and stick size are on the play screen and in pause.<br><br>
+      <b>Computer:</b> WASD + mouse (click to lock), Space jump, Shift sprint, hold C to sneak, hold click to mine/attack, right-click to place / hold right-click to drink or eat, 1–9 hotbar, <b>E inventory</b>, F shop, Tab teams.<br><br>
       <b>Watch out:</b> the void kills you, traps guard enemy bases, and the clock is Hypixel's, scaled: Diamond II 2:00, Emerald II 4:00, Diamond III 6:00, Emerald III 8:00, Bed Destruction 10:00, Sudden Death dragons 13:20, Game End 16:40.
     </div>
   </div>
@@ -379,12 +454,35 @@
 <div id="shop" class="hidden"><div id="shopPanel">
   <button id="btnCloseShopTop" aria-label="Close shop">✕</button>
   <h2 id="shopTitle">Item Shop</h2>
-  <div class="shopTabs"><button id="tabItemShop" class="on">ITEM SHOP</button><button id="tabUpShop">TEAM UPGRADES</button></div>
+  <div class="shopTabs"><button id="tabItemShop" class="on">ITEM SHOP</button><button id="tabUpShop">TEAM UPGRADES</button><button id="btnInvShop">🎒 BAG</button></div>
   <div id="shopRes"></div>
   <div id="shopMsg"></div>
   <div id="shopBody"></div>
   <button class="bigbtn grey" id="btnCloseShop">CLOSE</button>
 </div></div>
+
+<div id="invScreen" class="hidden"><div id="invPanel">
+  <button id="btnCloseInvTop" aria-label="Close inventory">✕</button>
+  <h2>Inventory</h2>
+  <div id="invTop">
+    <div id="armorCol"></div>
+    <div id="invInfo">
+      <div id="invPlayerName"></div>
+      <div id="invArmorName"></div>
+      <div id="invEffects"></div>
+      <div id="invHint"><b>Tap</b> an item, then tap a slot to put it there — or <b>drag</b> it.
+        <b>Double-tap</b> = quick-move between storage and hotbar.
+        <b>Long-press</b> = split a stack in half. Bought items land in storage; your hotbar is yours to arrange.</div>
+    </div>
+  </div>
+  <div class="invSec">STORAGE</div>
+  <div id="invStorage" class="invGrid"></div>
+  <div class="invSec">HOTBAR — exactly what shows in game</div>
+  <div id="invHotbar" class="invGrid hot"></div>
+  <div id="invItemInfo"></div>
+  <button class="bigbtn grey" id="btnCloseInv">CLOSE</button>
+</div>
+<div id="invCursor" class="hidden"><span class="icwrap"></span><span class="cnt"></span></div></div>
 
 <div id="pause" class="overlay hidden">
   <h1>PAUSED</h1>
@@ -425,7 +523,7 @@ window.addEventListener("error",function(e){var d=document.getElementById("err")
 /* no page zoom on rapid taps */
 document.addEventListener("gesturestart",function(e){e.preventDefault();},{passive:false});
 document.addEventListener("dblclick",function(e){e.preventDefault();},{passive:false});
-document.addEventListener("touchmove",function(e){if(!e.target.closest||!e.target.closest(".panel,#shopPanel"))e.preventDefault();},{passive:false});
+document.addEventListener("touchmove",function(e){if(!e.target.closest||!e.target.closest(".panel,#shopPanel,#invPanel"))e.preventDefault();},{passive:false});
 
 /* ================= utils ================= */
 var $=function(id){return document.getElementById(id);};
@@ -478,7 +576,9 @@ var SFX={
   trap:function(){[880,880,1175].forEach(function(f,i){setTimeout(function(){tone(f,0.14,"square",0.09);},i*130);});},
   roar:function(){tone(90,0.9,"sawtooth",0.16,45);noiseBurst(0.8,0.12,300);},
   splash:function(){noiseBurst(0.3,0.14,900);},
-  pop:function(){tone(500,0.1,"square",0.08,900);}
+  pop:function(){tone(500,0.1,"square",0.08,900);},
+  gulp:function(){tone(240+Math.random()*80,0.11,"sine",0.09,520);noiseBurst(0.05,0.04,700);},
+  burp:function(){tone(150,0.22,"sawtooth",0.07,80);}
 };
 
 /* ================= constants ================= */
@@ -1074,11 +1174,12 @@ function heldItemMesh(kind,team){
   }else if(kind==="wool"){box(0.3,0.3,0.3,TEAMS[team].color,0,0.08,0);}
   else if(kind==="endstone"){box(0.3,0.3,0.3,0xdde3a1,0,0.08,0);}
   else if(kind==="planks"){box(0.3,0.3,0.3,0xb08a4f,0,0.08,0);}
-  else if(kind==="pick"||kind==="axe"){
+  else if(kind==="pick"||kind==="axe"||/^pick[0-3]$/.test(kind)||/^axe[0-3]$/.test(kind)){
+    var tcol=[0xb08a4f,0x9e9e9e,0xf5f5f5,0x26c6da][kind.length>4?+kind.slice(4):1];
     box(0.05,0.5,0.05,0x8d6e63,0,0.12,0);
-    if(kind==="pick"){box(0.44,0.07,0.07,0x9e9e9e,0,0.38,0);}
-    else{box(0.2,0.26,0.05,0x9e9e9e,0.12,0.3,0);}
-  }else if(kind==="bow"){
+    if(kind.indexOf("pick")===0){box(0.44,0.07,0.07,tcol,0,0.38,0);}
+    else{box(0.2,0.26,0.05,tcol,0.12,0.3,0);}
+  }else if(kind==="bow"||/^bow[1-3]$/.test(kind)){
     var tor=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.03,6,14,Math.PI),
       new THREE.MeshLambertMaterial({color:0x6d4c41}));
     tor.rotation.z=Math.PI/2;tor.position.y=0.15;g.add(tor);
@@ -1105,6 +1206,21 @@ function heldItemMesh(kind,team){
   else if(kind==="milk"){box(0.2,0.32,0.2,0xf5f5f5,0,0.06,0);box(0.1,0.1,0.1,0xcfd8dc,0,0.27,0);}
   else if(kind==="sponge"){box(0.3,0.3,0.3,0xd8c93a,0,0.08,0);}
   else if(kind==="tower"){box(0.26,0.42,0.26,TEAMS[team].color,0,0.12,0);box(0.3,0.07,0.3,0x8d6e63,0,0.36,0);}
+  else if(kind==="arrows"){box(0.035,0.55,0.035,0xbcaaa4,0,0.15,0,0.3);
+    box(0.09,0.12,0.02,0xeceff1,0.09,0.42,0,0.3);box(0.1,0.08,0.02,0xffffff,-0.09,-0.1,0,0.3);}
+  else if(kind==="iron"||kind==="gold"){
+    box(0.34,0.13,0.22,kind==="iron"?0xe8e8e8:0xffc400,0,0.05,0);
+    box(0.24,0.1,0.16,kind==="iron"?0xf5f5f5:0xffd740,0,0.16,0);}
+  else if(kind==="diamond"||kind==="emerald"){
+    var gm=new THREE.Mesh(new THREE.OctahedronGeometry(0.2),
+      new THREE.MeshLambertMaterial({color:kind==="diamond"?0x26c6da:0x00c853,
+        emissive:kind==="diamond"?0x0e5a66:0x045a2a}));
+    gm.position.y=0.1;g.add(gm);}
+  else if(kind==="glassBottle"){
+    var gb=new THREE.Mesh(new THREE.SphereGeometry(0.15,10,8),
+      new THREE.MeshLambertMaterial({color:0xcfe8f5,transparent:true,opacity:0.65}));
+    gb.position.y=0.0;g.add(gb);box(0.06,0.18,0.06,0xd7ccc8,0,0.22,0);}
+  else if(kind==="bucket"){box(0.24,0.3,0.24,0x90a4ae,0,0.05,0);box(0.2,0.05,0.2,0x546e7a,0,0.21,0);}
   else if(kind.indexOf("pot")===0){
     var pc={potSpeed:0x7dd3fc,potJump:0x86efac,potInvis:0xc4b5fd}[kind]||0xffffff;
     var bt=new THREE.Mesh(new THREE.SphereGeometry(0.16,10,8),
@@ -1112,9 +1228,15 @@ function heldItemMesh(kind,team){
     bt.position.y=0.02;g.add(bt);box(0.07,0.18,0.07,0xd7ccc8,0,0.24,0);}
   return g;
 }
-/* Hotbar slots hold item families; tapping the selected slot (or Q) cycles
-   the variant: 0 melee, 1 wool, 2 blocks, 3 pick, 4 axe/shears, 5 bow,
-   6 explosives, 7 utility, 8 food/potions. */
+/* ================= inventory =================
+   Humans (you + multiplayer friends) carry a REAL Minecraft inventory:
+   p.bag is 36 stacks — slots 0-8 are the hotbar, 9-35 storage — and the
+   hotbar shows exactly what the player put there. p.inv / p.res stay the
+   game's count ledger (shop, bots, combat all read them); reconcileBag()
+   mirrors every ledger change into the bag: consumption comes out of the
+   selected stack first, new items merge into existing stacks or land in
+   STORAGE (never auto-placed in the hotbar — arranging the bar is the
+   player's job). Bots keep the old fixed-family slots (SLOT_VARIANTS). */
 var SLOT_VARIANTS=[
   ["sword","kb"],["wool"],["clay","glass","endstone","planks","obsidian","ladder"],
   ["pick"],["axe","shears"],["bow"],["tnt","fireball"],
@@ -1132,7 +1254,236 @@ var VAR_COUNT={sword:null,kb:function(p){return p.inv.kb?1:0;},wool:function(p){
   sponge:function(p){return p.inv.sponge;},tower:function(p){return p.inv.tower;},
   gapple:function(p){return p.inv.gapple;},potSpeed:function(p){return p.inv.potSpeed;},
   potJump:function(p){return p.inv.potJump;},potInvis:function(p){return p.inv.potInvis;}};
+var BLOCK_ITEMS=["wool","clay","glass","endstone","planks","obsidian","ladder"];
+var PLACE_ITEMS=BLOCK_ITEMS.concat(["tnt","water","sponge","tower"]);
+var CONSUMABLES=["potSpeed","potJump","potInvis","milk","gapple"];
+var COUNT_ITEMS=["wool","clay","glass","endstone","planks","obsidian","ladder","arrows",
+  "tnt","fireball","gapple","pearl","egg","bedbug","defender","water","milk","sponge","tower",
+  "potSpeed","potJump","potInvis","iron","gold","diamond","emerald"];
+var ITEM_NAMES={hand:"Empty Hand",kb:"Knockback Stick",clay:"Hardened Clay",glass:"Blast-Proof Glass",
+  endstone:"End Stone",planks:"Oak Planks",obsidian:"Obsidian",ladder:"Ladder",shears:"Shears",
+  arrows:"Arrow",tnt:"TNT",fireball:"Fireball",pearl:"Ender Pearl",egg:"Bridge Egg",
+  bedbug:"Bedbug",defender:"Dream Defender",water:"Water Bucket",milk:"Magic Milk",
+  sponge:"Sponge",tower:"Pop-up Tower",gapple:"Golden Apple",
+  potSpeed:"Speed II Potion",potJump:"Jump Boost V Potion",potInvis:"Invisibility Potion",
+  iron:"Iron Ingot",gold:"Gold Ingot",diamond:"Diamond",emerald:"Emerald",
+  glassBottle:"Glass Bottle",bucket:"Bucket"};
+/* Minecraft stack sizes: potions/buckets/tools don't stack, pearls stack to 16 */
+var ITEM_MAX={potSpeed:1,potJump:1,potInvis:1,milk:1,water:1,kb:1,shears:1,pearl:16,egg:16};
+function itemMax(id){
+  if(ITEM_MAX[id])return ITEM_MAX[id];
+  if(/^(sword|pick|axe|bow)\d$/.test(id))return 1;
+  return 64;
+}
+function itemName(id,p){
+  if(!id||id==="hand")return "Empty Hand";
+  if(id==="wool"&&p)return TEAMS[p.team].name.charAt(0)+TEAMS[p.team].name.slice(1).toLowerCase()+" Wool";
+  if(/^sword[0-3]$/.test(id))return SWORD_NAME[+id.slice(5)];
+  if(/^pick[0-3]$/.test(id))return TOOL_NAME[+id.slice(4)]+" Pickaxe";
+  if(/^axe[0-3]$/.test(id))return TOOL_NAME[+id.slice(3)]+" Axe";
+  if(/^bow[1-3]$/.test(id))return BOW_NAME[+id.slice(3)];
+  return ITEM_NAMES[id]||id;
+}
+function isSwordV(v){return v==="sword"||/^sword[0-3]$/.test(v||"");}
+function isPickV(v){return v==="pick"||/^pick[0-3]$/.test(v||"");}
+function isAxeV(v){return v==="axe"||/^axe[0-3]$/.test(v||"");}
+function isBowV(v){return v==="bow"||/^bow[1-3]$/.test(v||"");}
+function isConsumable(v){return CONSUMABLES.indexOf(v)>=0;}
+function isBlockItem(v){return BLOCK_ITEMS.indexOf(v)>=0;}
+function isPlaceItem(v){return PLACE_ITEMS.indexOf(v)>=0;}
+function canMineVariant(v){
+  return isSwordV(v)||isPickV(v)||isAxeV(v)||v==="kb"||v==="shears"||v==="hand"||
+    v==="iron"||v==="gold"||v==="diamond"||v==="emerald"||v==="glassBottle"||v==="bucket"||v==="arrows";
+}
+function familyOf(id){
+  var m=/^(sword|pick|axe|bow)\d$/.exec(id||"");
+  return m?m[1]:null;
+}
+var invOpen=false,invCursor=null; /* stack held on the inventory cursor */
+function freshBag(){
+  var bag=[];for(var i=0;i<36;i++)bag.push(null);
+  bag[0]={id:"sword0",count:1}; /* Hypixel spawn: wooden sword, slot 1 */
+  return bag;
+}
+function touchBag(p){p.bagVer=(p.bagVer||0)+1;}
+function desiredCount(p,id){
+  if(id==="iron"||id==="gold"||id==="diamond"||id==="emerald")return p.res[id]||0;
+  return p.inv[id]||0;
+}
+function bagTotals(bag){
+  var t={};
+  (bag||[]).forEach(function(st){if(st)t[st.id]=(t[st.id]||0)+st.count;});
+  return t;
+}
+/* merge into existing stacks (selected, then hotbar, then storage), then
+   new stacks go to STORAGE first so purchases never rearrange the hotbar */
+function addToBag(p,id,count){
+  var bag=p.bag,max=itemMax(id),order=[p.slot],i;
+  for(i=0;i<9;i++)if(i!==p.slot)order.push(i);
+  for(i=9;i<36;i++)order.push(i);
+  for(var o=0;o<order.length&&count>0;o++){
+    var st=bag[order[o]];
+    if(st&&st.id===id&&st.count<max){
+      var put=Math.min(max-st.count,count);st.count+=put;count-=put;
+    }
+  }
+  var empties=[];
+  for(i=9;i<36;i++)empties.push(i);
+  for(i=0;i<9;i++)empties.push(i);
+  for(var e=0;e<empties.length&&count>0;e++){
+    if(!bag[empties[e]]){
+      var put2=Math.min(max,count);
+      bag[empties[e]]={id:id,count:put2};count-=put2;
+    }
+  }
+  return count; /* leftover that didn't fit */
+}
+function removeFromBag(p,id,count){
+  var bag=p.bag,order=[p.slot],i;
+  for(i=8;i>=0;i--)if(i!==p.slot)order.push(i);
+  for(i=35;i>=9;i--)order.push(i);
+  for(var o=0;o<order.length&&count>0;o++){
+    var st=bag[order[o]];
+    if(st&&st.id===id){
+      var take=Math.min(st.count,count);st.count-=take;count-=take;
+      if(st.count<=0)bag[order[o]]=null;
+    }
+  }
+  return count;
+}
+function reconcileBag(p){
+  if(!p||!p.bag)return false;
+  var bag=p.bag,changed=false;
+  var heldBefore=bag[p.slot]?bag[p.slot].id:"hand";
+  var cursor=(p.isLocal&&invCursor)?invCursor:null;
+  /* tiered gear: rename the existing stack in place on upgrade/downgrade */
+  var fams=[
+    ["sword","sword"+p.inv.sword],
+    ["pick",p.inv.pick>=0?"pick"+p.inv.pick:null],
+    ["axe",p.inv.axe>=0?"axe"+p.inv.axe:null],
+    ["bow",p.inv.bow?"bow"+Math.max(1,p.inv.bowTier):null],
+    ["kb",p.inv.kb?"kb":null],
+    ["shears",p.inv.shears?"shears":null]];
+  fams.forEach(function(f){
+    var fam=f[0],want=f[1];
+    if(cursor&&(familyOf(cursor.id)===fam||cursor.id===fam)){
+      if(!want)invCursor=null;
+      else if(cursor.id!==want)cursor.id=want;
+      return; /* the cursor stack IS the gear right now */
+    }
+    var idxs=[];
+    for(var i=0;i<36;i++)if(bag[i]&&(familyOf(bag[i].id)===fam||bag[i].id===fam))idxs.push(i);
+    if(!want){
+      idxs.forEach(function(i){bag[i]=null;changed=true;});
+    }else if(idxs.length){
+      var keep=idxs[0];
+      idxs.forEach(function(i){
+        if(bag[i].id===want)keep=i;
+      });
+      idxs.forEach(function(i){if(i!==keep){bag[i]=null;changed=true;}});
+      if(bag[keep].id!==want){bag[keep].id=want;changed=true;}
+      if(bag[keep].count!==1){bag[keep].count=1;changed=true;}
+    }else{
+      if(fam==="sword"&&!bag[0])bag[0]={id:want,count:1};
+      else addToBag(p,want,1);
+      changed=true;
+    }
+  });
+  /* counted items + resources */
+  var totals=bagTotals(bag);
+  COUNT_ITEMS.forEach(function(id){
+    var want=desiredCount(p,id);
+    if(cursor&&cursor.id===id)want=Math.max(0,want-cursor.count);
+    var have=totals[id]||0,diff=want-have;
+    if(diff>0){if(addToBag(p,id,diff)<diff)changed=true;}
+    else if(diff<0){removeFromBag(p,id,-diff);changed=true;}
+  });
+  if(changed){
+    touchBag(p);
+    var heldAfter=bag[p.slot]?bag[p.slot].id:"hand";
+    if(heldAfter!==heldBefore){
+      if(p.model)p.model.heldKind=null;
+      updateHeld(p);
+      if(p.isLocal&&typeof G!=="undefined"&&G.me===p)updateHeldView();
+    }
+  }
+  return changed;
+}
+function cloneBag(bag){
+  return (bag||[]).map(function(st){return st?{id:st.id,count:st.count}:null;});
+}
+function simAdd(bag,id,count){
+  var max=itemMax(id),i;
+  for(i=0;i<36&&count>0;i++){
+    var st=bag[i];
+    if(st&&st.id===id&&st.count<max){var put=Math.min(max-st.count,count);st.count+=put;count-=put;}
+  }
+  for(i=0;i<36&&count>0;i++){
+    if(!bag[i]){var put2=Math.min(max,count);bag[i]={id:id,count:put2};count-=put2;}
+  }
+  return count===0;
+}
+/* what a shop purchase would put in the bag: [itemId,count] or ["@fam",tierId] */
+function shopAdditions(p,item){
+  switch(item.id){
+    case "wool":return [["wool",16]];
+    case "clay":return [["clay",16]];
+    case "glass":return [["glass",4]];
+    case "endstone":return [["endstone",12]];
+    case "ladder":return [["ladder",16]];
+    case "wood":return [["planks",16]];
+    case "obsidian":return [["obsidian",4]];
+    case "sword1":return [["@sword","sword1"]];
+    case "sword2":return [["@sword","sword2"]];
+    case "sword3":return [["@sword","sword3"]];
+    case "kb":return [["@kb","kb"]];
+    case "shears":return [["@shears","shears"]];
+    case "pick":return [["@pick","pick"+(p.inv.pick+1)]];
+    case "axe":return [["@axe","axe"+(p.inv.axe+1)]];
+    case "arrows":return [["arrows",8]];
+    case "bow":return [["@bow","bow1"],["arrows",8]];
+    case "bow2":return [["@bow","bow2"],["arrows",8]];
+    case "bow3":return [["@bow","bow3"],["arrows",8]];
+    case "sponge":return [["sponge",4]];
+    default:
+      if(COUNT_ITEMS.indexOf(item.id)>=0)return [[item.id,1]];
+      return []; /* armor + team upgrades: worn / team-wide, no slot needed */
+  }
+}
+function canFitBuy(p,item){
+  if(!p.bag)return true;
+  reconcileBag(p);
+  var bag=cloneBag(p.bag),cost=shopCost(item,p);
+  /* paying frees the resource stacks first, like Minecraft */
+  for(var k in cost){
+    var need=cost[k];
+    for(var i=35;i>=0&&need>0;i--){
+      var st=bag[i];
+      if(st&&st.id===k){var take=Math.min(st.count,need);st.count-=take;need-=take;
+        if(st.count<=0)bag[i]=null;}
+    }
+  }
+  var adds=shopAdditions(p,item);
+  for(var a=0;a<adds.length;a++){
+    var id=adds[a][0];
+    if(id.charAt(0)==="@"){
+      var fam=id.slice(1),found=false;
+      for(var j=0;j<36;j++)if(bag[j]&&(familyOf(bag[j].id)===fam||bag[j].id===fam))found=true;
+      if(!found&&!simAdd(bag,adds[a][1],1))return false;
+    }else if(!simAdd(bag,id,adds[a][1]))return false;
+  }
+  return true;
+}
+function canFitOne(p,id){
+  if(!p.bag)return true;
+  reconcileBag(p);
+  return simAdd(cloneBag(p.bag),id,1);
+}
 function slotVariant(p,slot){
+  if(p.bag){ /* human: the hotbar is exactly what they arranged */
+    var st=p.bag[slot];
+    return st?st.id:"hand";
+  }
   var vars=SLOT_VARIANTS[slot];
   var sel=p.sel&&p.sel[slot];
   if(sel&&vars.indexOf(sel)>=0){
@@ -1145,7 +1496,9 @@ function slotVariant(p,slot){
   }
   return vars[0];
 }
-function cycleVariant(p,slot){
+function heldVariant(p){return slotVariant(p,p.slot);}
+function cycleVariant(p,slot){ /* bots only; humans arrange the real inventory */
+  if(p.bag)return slotVariant(p,slot);
   var vars=SLOT_VARIANTS[slot],cur=slotVariant(p,slot),start=vars.indexOf(cur);
   for(var i=1;i<=vars.length;i++){
     var v=vars[(start+i)%vars.length],c=VAR_COUNT[v];
@@ -1176,10 +1529,11 @@ function makePlayer(name,team,isBot,isLocal,role){
       wool:0,clay:0,glass:0,endstone:0,planks:0,obsidian:0,ladder:0,
       tnt:0,fireball:0,gapple:0,pearl:0,egg:0,bedbug:0,defender:0,water:0,milk:0,sponge:0,tower:0,
       potSpeed:0,potJump:0,potInvis:0},
-    sel:{},absorb:0,finalKills:0,coins:0,
+    sel:{},absorb:0,finalKills:0,coins:0,bag:isBot?null:freshBag(),bagVer:0,
+    useProg:0,useKind:null,useSndT:0,
     fx:{speed:0,jump:0,invis:0,milk:0,blind:0,slow:0,fatigue:0,revealed:0,regen:0},
     trapCd:0,fallPeak:0,wasGround:true,inWater:false,onLadder:false,useT:0,
-    input:{mx:0,mz:0,jump:false,sprint:false,attack:false,sneak:false},
+    input:{mx:0,mz:0,jump:false,sprint:false,attack:false,sneak:false,use:false},
     mineTarget:null,mineProg:0,placeCd:0,eatCd:0,regenT:0,fallStart:0,lastAttacker:null,lastAttackT:-99,
     coyote:0,jumpBuf:0,prevJump:false,kbT:0,yOff:0,
     ai:{state:"gather",tx:0,tz:0,think:rand(0,0.4),bridgeCd:0,stuck:0,lx:0,lz:0,strafe:1,strafeT:0,targetId:0,goalTeam:-1,waypoint:null},
@@ -1725,7 +2079,15 @@ function killPlayer(victim,attacker,cause){
     bow:false,bowTier:0,arrows:0,wool:0,clay:0,glass:0,endstone:0,planks:0,obsidian:0,ladder:0,
     tnt:0,fireball:0,gapple:0,pearl:0,egg:0,bedbug:0,defender:0,water:0,milk:0,sponge:0,tower:0,
     potSpeed:0,potJump:0,potInvis:0};
-  victim.absorb=0;
+  victim.absorb=0;victim.useProg=0;victim.useKind=null;
+  if(victim.bag){ /* empty bottles/buckets are lost with everything else */
+    for(var bi2=0;bi2<36;bi2++)
+      if(victim.bag[bi2]&&(victim.bag[bi2].id==="glassBottle"||victim.bag[bi2].id==="bucket"))
+        victim.bag[bi2]=null;
+  }
+  if(victim.isLocal&&invOpen)closeInventory(true);
+  reconcileBag(victim); /* sword back to wood, items gone, tools/shears keep their slots */
+  if(credit)reconcileBag(credit);
   victim.fx={speed:0,jump:0,invis:0,milk:0,blind:0,slow:0,fatigue:0,revealed:0,regen:0};
   if(victim.model)victim.model.heldKind=null;
   if(finalKill){victim.finalDead=true;checkWin();}
@@ -1744,7 +2106,9 @@ function respawnPlayer(p){
   p.inv.sword=0;p.inv.kb=false;
   if(p.inv.pick>=0)p.inv.pick--;
   if(p.inv.axe>=0)p.inv.axe--;
-  p.absorb=0;p.fallPeak=p.y;
+  p.absorb=0;p.fallPeak=p.y;p.useProg=0;p.useKind=null;
+  reconcileBag(p); /* downgraded tools rename in the slot you put them in */
+  if(p.isLocal)renderHotbar();
   burst(p.x,p.y+1,p.z,0xffffff,16,2.4,0.6,3);
   if(p.isLocal){$("respawn").classList.add("hidden");SFX.level();}
   if(p.isBot&&p.ai){p.ai.state="gather";p.ai.stateT=0;p.ai.route=null;p.ai.routeKey="";p.ai.targetId=0;}
@@ -1806,23 +2170,31 @@ function swing(p){
   p.swingCd=p.isBot?[0.68,0.46,0.36][G.diff]*rand(0.9,1.1)/((p.ai&&p.ai.skill)||1):0.4;
   p.swingT=0.28;
   if(p.isLocal||dist2(p.x,p.z,G.me.x,G.me.z)<400)SFX.swing();
-  var slot=p.slot,variant=slotVariant(p,slot);
-  if(variant==="bow"){shootBow(p);return true;}
+  var variant=heldVariant(p);
+  if(isBowV(variant)){shootBow(p);return true;}
   if(variant==="fireball"){throwFireball(p);return true;}
-  if(variant==="gapple"){eatGapple(p);return true;}
-  if(variant==="potSpeed"||variant==="potJump"||variant==="potInvis"||variant==="milk"){
-    drinkItem(p,variant);return true;}
+  if(isConsumable(variant)){
+    if(p.isBot){ /* bots chug instantly; humans hold to drink/eat */
+      if(variant==="gapple")eatGapple(p);else drinkItem(p,variant);
+      return true;
+    }
+    if(!enemyInFront(p,3.4)){
+      if(p.isLocal)showUseHint(variant);
+      return false;
+    } /* tapping an enemy with a bottle/apple in hand still hits them */
+  }
   if(variant==="pearl"){throwPearl(p);return true;}
   if(variant==="egg"){throwBridgeEgg(p);return true;}
   if(variant==="bedbug"||variant==="defender"){spawnMobItem(p,variant);return true;}
-  if(variant==="tnt"||variant==="water"||variant==="sponge"||variant==="tower"||
-     slot===1||slot===2){placeBlock(p);return true;}
+  if(isPlaceItem(variant)){placeBlock(p);return true;}
   /* melee */
   var victim=enemyInFront(p,3.4);
   if(victim){
-    var dmg=SWORD_DMG[p.inv.sword]+G.upgrades[p.team].sharp;
-    if(variant==="kb")dmg=1;
-    else if(slot!==0)dmg=1.5; /* fists / tools */
+    var dmg;
+    if(isSwordV(variant))dmg=SWORD_DMG[p.inv.sword]+G.upgrades[p.team].sharp;
+    else if(variant==="kb")dmg=1;
+    else if(isPickV(variant)||isAxeV(variant)||variant==="shears")dmg=2;
+    else dmg=1; /* fists, blocks, bottles — whatever is in your hand */
     var d=lookDir(p);
     /* Minecraft: sprint hits knock much further; hitting while falling crits */
     var sprintHit=p.input.sprint&&p.input.mz>0.2;
@@ -1837,17 +2209,17 @@ function swing(p){
 }
 function mineSpeed(p,type){
   var def=BLOCKS[type];if(!def)return 1;
-  var mult=1;
-  if(def.tool==="pick"&&p.inv.pick>=0)mult=[1.9,2.8,4.2,6][p.inv.pick];
-  else if(def.tool==="axe"&&p.inv.axe>=0)mult=[1.9,2.8,4.2,6][p.inv.axe];
-  else if(def.tool==="shears"&&p.inv.shears)mult=7;
-  if(type==="obsidian"&&p.inv.pick<3)mult=0.3; /* needs a diamond pick */
+  var mult=1,held=heldVariant(p);
+  if(def.tool==="pick"&&isPickV(held))mult=[1.9,2.8,4.2,6][p.inv.pick];
+  else if(def.tool==="axe"&&isAxeV(held))mult=[1.9,2.8,4.2,6][p.inv.axe];
+  else if(def.tool==="shears"&&held==="shears")mult=7;
+  if(type==="obsidian"&&!(isPickV(held)&&p.inv.pick>=3))mult=0.3; /* needs a diamond pick in hand */
   mult*=1+G.upgrades[p.team].haste*0.45;        /* Maniac Miner */
   if(p.fx&&p.fx.fatigue>0)mult*=0.3;            /* Miner Fatigue trap */
   return mult/def.hard; /* progress per second */
 }
 function updateMining(p,dt){
-  if(!p.input.attack||!p.alive||p.slot>=5){p.mineTarget=null;p.mineProg=0;return;}
+  if(!p.input.attack||!p.alive||!canMineVariant(heldVariant(p))){p.mineTarget=null;p.mineProg=0;return;}
   if(enemyInFront(p,3.4)){p.mineTarget=null;p.mineProg=0;return;}
   var hit=playerReachTarget(p);
   if(!hit){p.mineTarget=null;p.mineProg=0;return;}
@@ -1892,7 +2264,7 @@ function breakBlock(p,x,y,z,type){
 }
 function placeBlock(p){
   if(!p.alive||p.placeCd>0)return;
-  var slot=p.slot,variant=slotVariant(p,slot);
+  var variant=heldVariant(p);
   if(variant==="tnt"){placeTnt(p);return;}
   if(variant==="tower"){placeTower(p);return;}
   if(variant==="water"||variant==="sponge"){
@@ -1903,8 +2275,8 @@ function placeBlock(p){
     if(tryPlaceAt(p,wx,wy,wz,variant)&&variant==="water")SFX.splash();
     return;
   }
-  if(slot!==1&&slot!==2)return;
-  var kind=slot===1?"wool":variant;
+  if(!isBlockItem(variant))return;
+  var kind=variant;
   if(p.inv[kind]<=0){if(p.isLocal)SFX.deny();return;}
   var hit=playerReachTarget(p);
   if(hit&&hit.face){
@@ -1936,6 +2308,9 @@ function tryPlaceAt(p,x,y,z,kind){
     y+1>q.y+0.001&&y<q.y+P_HEIGHT-0.001;});
   if(blocked)return false;
   p.inv[kind]--;
+  if(kind==="water"&&p.bag&&p.bag[p.slot]&&p.bag[p.slot].id==="water")
+    p.bag[p.slot]={id:"bucket",count:1}; /* empty bucket stays in your hand */
+  reconcileBag(p);
   setBlock(x,y,z,kind==="wool"?TEAMS[p.team].wool:
     kind==="clay"?"clay"+p.team:kind);
   if(kind==="sponge")G.sponges.push({x:x,y:y,z:z,t:1.2});
@@ -1949,7 +2324,7 @@ function placeTnt(p){
   var hit=playerReachTarget(p);if(!hit||!hit.face)return;
   var x=hit.x+hit.face[0],y=hit.y+hit.face[1],z=hit.z+hit.face[2];
   if(getBlock(x,y,z))return;
-  p.inv.tnt--;p.placeCd=0.4;
+  p.inv.tnt--;p.placeCd=0.4;reconcileBag(p);
   var mesh=new THREE.Group();
   var body=new THREE.Mesh(new THREE.BoxGeometry(0.92,0.92,0.92),
     new THREE.MeshLambertMaterial({color:0xd32f2f}));
@@ -1988,7 +2363,7 @@ function explode(x,y,z,radius,owner,maxDmg){
 function shootBow(p){
   if(!p.inv.bow||p.inv.arrows<=0){if(p.isLocal)SFX.deny();return;}
   p.swingT=0.3;
-  p.inv.arrows--;
+  p.inv.arrows--;reconcileBag(p);
   var e=eyePos(p,_eye),d=lookDir(p,_dir);
   var mesh=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.06,0.7),
     new THREE.MeshLambertMaterial({color:0xd7ccc8}));
@@ -1999,7 +2374,7 @@ function shootBow(p){
 }
 function throwFireball(p){
   if(p.inv.fireball<=0){if(p.isLocal)SFX.deny();return;}
-  p.inv.fireball--;
+  p.inv.fireball--;reconcileBag(p);
   var e=eyePos(p,_eye),d=lookDir(p,_dir);
   var mesh=new THREE.Mesh(new THREE.SphereGeometry(0.24,10,8),
     new THREE.MeshBasicMaterial({color:0xff7043}));
@@ -2010,26 +2385,65 @@ function throwFireball(p){
 }
 function eatGapple(p){
   if(p.inv.gapple<=0||p.eatCd>0){if(p.isLocal&&p.inv.gapple<=0)SFX.deny();return;}
-  p.inv.gapple--;p.eatCd=1.2;p.useT=0.7;
+  p.inv.gapple--;p.eatCd=1.2;p.useT=0.7;reconcileBag(p);
   p.hp=Math.min(p.maxHp,p.hp+4);p.absorb=4;p.fx.regen=5;
   burst(p.x,p.y+1.6,p.z,0xffc400,14,1.6,0.7,-2);
-  if(p.isLocal)SFX.eat();
+  if(p.isLocal){SFX.eat();setTimeout(function(){SFX.burp();},260);renderHotbar();}
 }
 function drinkItem(p,variant){
   if(p.inv[variant]<=0||p.eatCd>0){if(p.isLocal)SFX.deny();return;}
   p.inv[variant]--;p.eatCd=0.9;p.useT=0.8;
+  if(p.bag){ /* the empty bottle / bucket is a real item that stays with you */
+    var empty=variant==="milk"?"bucket":"glassBottle";
+    if(p.bag[p.slot]&&p.bag[p.slot].id===variant)p.bag[p.slot]={id:empty,count:1};
+    else addToBag(p,empty,1);
+    touchBag(p);
+  }
+  reconcileBag(p);
   if(variant==="potSpeed")p.fx.speed=45;
   else if(variant==="potJump")p.fx.jump=45;
   else if(variant==="potInvis"){p.fx.invis=30;p.fx.revealed=0;}
   else if(variant==="milk")p.fx.milk=30;
   burst(p.x,p.y+1.5,p.z,0xc4b5fd,16,1.4,0.8,-1);
-  if(p.isLocal){SFX.drink();
+  if(p.isLocal){SFX.drink();setTimeout(function(){SFX.burp();},300);
     announce({potSpeed:"Speed II",potJump:"Jump Boost V",potInvis:"Invisibility",milk:"Magic Milk"}[variant],
-      variant==="milk"?"Traps won't trigger for 30s":"45 seconds","#c4b5fd");}
+      variant==="milk"?"Traps won't trigger for 30s":
+      variant==="potInvis"?"30 seconds — armor hidden":"45 seconds","#c4b5fd");
+    renderHotbar();}
+}
+var USE_TIME=1.6; /* Minecraft drink/eat time */
+function showUseHint(variant){
+  var el=$("slotName");
+  el.textContent="Hold to "+(variant==="gapple"?"eat":"drink")+" — "+itemName(variant,G.me);
+  el.style.opacity=1;
+  clearTimeout(slotNameTimer);
+  slotNameTimer=setTimeout(function(){el.style.opacity=0;},1300);
+}
+function updateConsuming(p,dt){
+  if(p.isBot||!p.alive){p.useProg=0;p.useKind=null;return;}
+  var v=heldVariant(p);
+  var can=p.input.use&&isConsumable(v)&&p.inv[v]>0&&p.eatCd<=0;
+  if(!can){p.useProg=0;p.useKind=null;return;}
+  if(p.useKind!==v){p.useKind=v;p.useProg=0;p.useSndT=0;}
+  p.useProg+=dt;p.useT=0.8; /* viewmodel raises the bottle/apple */
+  p.useSndT-=dt;
+  if(p.useSndT<=0){
+    p.useSndT=0.34;
+    if(p.isLocal){if(v==="gapple")SFX.eat();else SFX.gulp();}
+    burst(p.x,p.y+1.55,p.z,v==="gapple"?0xffc400:
+      v==="potSpeed"?0x38bdf8:v==="potJump"?0x4ade80:v==="potInvis"?0xa78bfa:0xf5f5f5,
+      3,0.9,0.45,-2);
+  }
+  if(p.useProg>=USE_TIME){
+    p.useProg=0;p.useKind=null;
+    if(G.mode==="guest"&&p.isLocal){p.eatCd=1.4;renderHotbar();return;} /* host snapshot consumes it */
+    if(v==="gapple")eatGapple(p);else drinkItem(p,v);
+    if(p.isLocal)renderHotbar();
+  }
 }
 function throwPearl(p){
   if(p.inv.pearl<=0){if(p.isLocal)SFX.deny();return;}
-  p.inv.pearl--;
+  p.inv.pearl--;reconcileBag(p);
   var e=eyePos(p,_eye),d=lookDir(p,_dir);
   var mesh=new THREE.Mesh(new THREE.SphereGeometry(0.16,10,8),
     new THREE.MeshLambertMaterial({color:0x0e6b5c,emissive:0x0a4a3f}));
@@ -2040,7 +2454,7 @@ function throwPearl(p){
 }
 function throwBridgeEgg(p){
   if(p.inv.egg<=0){if(p.isLocal)SFX.deny();return;}
-  p.inv.egg--;
+  p.inv.egg--;reconcileBag(p);
   var e=eyePos(p,_eye),d=lookDir(p,_dir);
   var mesh=new THREE.Mesh(new THREE.SphereGeometry(0.16,10,8),
     new THREE.MeshLambertMaterial({color:0xf3e5c8}));
@@ -2054,7 +2468,7 @@ function placeTower(p){
   var fwd={x:-Math.sin(p.yaw),z:-Math.cos(p.yaw)};
   var cx=Math.floor(p.x+fwd.x*2.2),cz=Math.floor(p.z+fwd.z*2.2),baseY=Math.floor(p.y-0.6);
   if(baseY<0)baseY=0;
-  p.inv.tower--;p.placeCd=0.5;p.swingT=0.3;
+  p.inv.tower--;p.placeCd=0.5;p.swingT=0.3;reconcileBag(p);
   var wool=TEAMS[p.team].wool;
   for(var dy=0;dy<5;dy++)for(var dx=-1;dx<=1;dx++)for(var dz=-1;dz<=1;dz++){
     if(dx===0&&dz===0)continue;
@@ -2089,7 +2503,7 @@ function mobMesh(kind,team){
 }
 function spawnMobItem(p,kind){
   if(p.inv[kind]<=0){if(p.isLocal)SFX.deny();return;}
-  p.inv[kind]--;
+  p.inv[kind]--;reconcileBag(p);
   var d=lookDir(p);
   var mx=p.x+d.x*1.6,mz=p.z+d.z*1.6;
   var mob={id:nextId++,kind:kind,team:p.team,owner:p,x:mx,y:p.y+0.2,z:mz,vx:0,vy:0,vz:0,
@@ -2467,14 +2881,24 @@ function buyItem(p,itemId){
   if(item.cond&&!item.cond(p))return false;
   var cost=shopCost(item,p);
   if(!canAfford(p,cost))return false;
+  if(p.bag&&!canFitBuy(p,item)){p.buyFail="full";return false;}
+  p.buyFail=null;
   for(var k in cost)p.res[k]-=cost[k];
   item.give(p);
+  reconcileBag(p); /* new items merge or land in storage — hotbar untouched */
   if(item.shop==="up"&&G.me&&G.me.team===p.team&&!p.isLocal)
     feedMsg(pName(p)+' purchased <span style="color:#55ffff">'+
       (item.nameFn?item.nameFn(p):item.name)+"</span>");
   if(p.model)p.model.setArmor(p.inv.armor);
   p.model&&(p.model.heldKind=null);updateHeld(p);
-  if(p.isLocal){SFX.buy();renderShop();renderHotbar();renderRes();}
+  if(p.isLocal){SFX.buy();renderShop();renderHotbar();renderRes();
+    if((item.shop||"item")==="item"){
+      $("btnInv").classList.add("new"); /* badge: something new in your bag */
+      var msg=$("shopMsg");msg.className="ok";
+      msg.textContent=isConsumable(item.id)?
+        item.name+" is in your BAG — move it to your hotbar, select it, hold to drink.":
+        "Added to your BAG (storage) — tap 🎒 BAG to arrange your hotbar.";
+    }}
   return true;
 }
 function nearShop(p){
@@ -2485,6 +2909,7 @@ function nearShop(p){
 var shopOpen=false,shopTab="item";
 function openShop(tab){
   if(!G.me||!G.me.alive)return;
+  if(invOpen)closeInventory();
   if(!nearShop(G.me)){announce("Find your shopkeepers","ITEM SHOP + TEAM UPGRADES are at your base","#ffe082");SFX.deny();return;}
   if(tab)shopTab=tab;
   else{
@@ -2575,6 +3000,26 @@ function shopIcon(kind,p){
       '<circle cx="34" cy="18" r="2.4" fill="#ea80fc"/></svg>';
     case "trap":return '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="none" stroke="#8d6e63" stroke-width="5"/>'+
       '<path d="M24 9 L24 24 L36 30" stroke="#5d4037" stroke-width="4" fill="none"/></svg>';
+    case "iron":case "gold":{
+      var ic=kind==="iron"?"#e8e8e8":"#ffc400",ic2=kind==="iron"?"#bdbdbd":"#e0a800";
+      return '<svg viewBox="0 0 48 48"><polygon points="10,30 38,30 34,40 14,40" fill="'+ic2+'"/>'+
+        '<polygon points="14,18 34,18 38,30 10,30" fill="'+ic+'"/>'+
+        '<polygon points="14,18 34,18 31,24 17,24" fill="rgba(255,255,255,.55)"/></svg>';}
+    case "diamond":case "emerald":{
+      var gc=kind==="diamond"?"#26c6da":"#00c853",gc2=kind==="diamond"?"#80deea":"#69f0ae";
+      return '<svg viewBox="0 0 48 48"><polygon points="24,4 40,20 24,44 8,20" fill="'+gc+'"/>'+
+        '<polygon points="24,4 32,20 24,44 16,20" fill="'+gc2+'"/>'+
+        '<polygon points="8,20 40,20 34,13 14,13" fill="rgba(255,255,255,.45)"/></svg>';}
+    case "glassBottle":return '<svg viewBox="0 0 48 48"><circle cx="24" cy="31" r="13" fill="rgba(190,225,245,.55)" stroke="#9fcbe8" stroke-width="2.5"/>'+
+      '<rect x="20" y="8" width="8" height="12" fill="rgba(190,225,245,.55)" stroke="#9fcbe8" stroke-width="2"/>'+
+      '<rect x="19" y="4" width="10" height="6" fill="#8d6e63"/>'+
+      '<circle cx="19" cy="27" r="3.5" fill="rgba(255,255,255,.75)"/></svg>';
+    case "bucket":return '<svg viewBox="0 0 48 48"><path d="M12 14 L36 14 L33 42 L15 42 Z" fill="#90a4ae"/>'+
+      '<rect x="13" y="14" width="22" height="7" fill="#546e7a"/>'+
+      '<path d="M14 14 Q24 4 34 14" fill="none" stroke="#78909c" stroke-width="3"/></svg>';
+    case "sword0":return '<svg viewBox="0 0 48 48"><polygon points="40,2 46,8 24,34 14,24" fill="#b08a4f"/>'+
+      '<rect x="10" y="28" width="14" height="5" transform="rotate(45 17 30)" fill="#6d4c41"/>'+
+      '<rect x="6" y="34" width="10" height="5" transform="rotate(45 11 36)" fill="#4e342e"/></svg>';
   }
   return cubeIcon("#e9eeb5","#dde3a1","#b9c078");
 }
@@ -2607,13 +3052,20 @@ function renderShop(){
   Array.prototype.forEach.call($("shopBody").querySelectorAll("[data-buy]"),function(btn){
     btn.addEventListener("click",function(){
       var id=btn.getAttribute("data-buy");
+      var it=null;SHOP.forEach(function(x){if(x.id===id)it=x;});
+      if(it&&canAfford(G.me,shopCost(it,G.me))&&!(it.cond&&!it.cond(G.me))&&!canFitBuy(G.me,it)){
+        SFX.deny();var m0=$("shopMsg");m0.className="";
+        m0.textContent="Inventory full! Open 🎒 BAG and make room first.";
+        return;
+      }
       if(G.mode==="guest"){mpSendInput(true,id);setTimeout(renderShop,250);}
       else if(!buyItem(G.me,id)){SFX.deny();
-        var it=null;SHOP.forEach(function(x){if(x.id===id)it=x;});
-        if(it&&it.cond&&!it.cond(G.me))$("shopMsg").textContent=
+        var m1=$("shopMsg");m1.className="";
+        if(G.me.buyFail==="full")m1.textContent="Inventory full! Open 🎒 BAG and make room first.";
+        else if(it&&it.cond&&!it.cond(G.me))m1.textContent=
           it.shop==="up"&&it.id.indexOf("trap")===0?"Trap queue is full (3 max).":"Already owned / maxed out.";
-        else if(it)$("shopMsg").textContent="Not enough resources — collect more at the generator!";
-      }else $("shopMsg").textContent="";
+        else if(it)m1.textContent="Not enough resources — collect more at the generator!";
+      }
     });
   });
 }
@@ -3324,8 +3776,9 @@ function botBedbreak(p,dt,speedMul){
   var standX=cx+awayX*1.55,standZ=cz+awayZ*1.55;
   var standDist=Math.hypot(standX-p.x,standZ-p.z);
   faceToward(p,cx,cell.y+0.5,cz,dt,cfg.face*1.3);
-  p.slot=cell.type==="planks"||cell.type==="log"?(p.inv.axe>=0?4:0):
-         isWool(cell.type)?0:(p.inv.pick>=0?3:0);
+  if(cell.type==="planks"||cell.type==="log"){p.slot=p.inv.axe>=0?4:0;if(p.slot===4)p.sel[4]="axe";}
+  else if(isWool(cell.type)&&p.inv.shears){p.slot=4;p.sel[4]="shears";}
+  else p.slot=isWool(cell.type)?0:(p.inv.pick>=0?3:0);
   updateHeld(p);
   var hit=playerReachTarget(p);
   var onCell=hit&&hit.x===cell.x&&hit.y===cell.y&&hit.z===cell.z;
@@ -3683,6 +4136,7 @@ function applyInput(p,dt,speedMul){
   var sprinting=inp.sprint&&inp.mz>0.2;
   /* Minecraft speeds: walk 4.3, sprint 5.6, sneak 1.3 m/s */
   var speed=(inp.sneak?1.3:sprinting?5.6:4.3)*(speedMul||1);
+  if(p.useProg>0)speed=Math.min(speed,1.3); /* drinking/eating slows you */
   if(p.fx){
     if(p.fx.speed>0)speed*=1.4;                 /* Speed II */
     if(p.fx.slow>0)speed*=0.55;                 /* trap slowness */
@@ -3776,7 +4230,9 @@ function startMatch(config){
   $("pause").classList.add("hidden");
   $("hud").classList.remove("hidden");
   $("respawn").classList.add("hidden");
-  closeShop();renderFeed();renderTeams();renderHotbar();renderRes();renderHearts();
+  closeShop();invOpen=false;invCursor=null;
+  $("invScreen").classList.add("hidden");$("btnInv").classList.remove("new");
+  renderFeed();renderTeams();renderHotbar();renderRes();renderHearts();
   resetControls();showCtrlHint();
   announce("BED WARS",curMode.label+" — protect your bed and destroy the enemy beds!","#ffe082");
   feedMsg('<span style="color:#ffff55"><b>Bed Wars</b></span> <span style="color:#aaaaaa">'+
@@ -3786,6 +4242,7 @@ function startMatch(config){
 }
 function endMatch(winnerTeam){
   if(G.winner>=0)return;
+  if(invOpen)closeInventory();
   G.winner=winnerTeam;
   var won=winnerTeam===G.myTeam;
   announce(won?"VICTORY!":"DEFEAT",TEAMS[winnerTeam].name+" team wins the game!",won?"#69f0ae":"#ff8a80");
@@ -3807,7 +4264,7 @@ function endMatch(winnerTeam){
   },2200);
 }
 function quitToMenu(){
-  G.running=false;G.mode="menu";closeShop();resetControls();
+  G.running=false;G.mode="menu";closeShop();closeInventory(true);resetControls();
   if(mp.connected)mpDisconnect();
   $("hud").classList.add("hidden");$("pause").classList.add("hidden");
   $("endScreen").classList.add("hidden");$("menu").classList.remove("hidden");
@@ -3883,12 +4340,14 @@ function simStep(dt){
       var p=G.players[j];
       if(!p.alive)continue;
       if(Math.abs(p.x-it.x)<2.0&&Math.abs(p.z-it.z)<2.0&&Math.abs((p.y+0.9)-it.y)<2.1){
-        p.res[it.type]++;
+        if(p.bag&&!canFitOne(p,it.type))continue; /* full bag: leave it on the ground */
+        p.res[it.type]++;reconcileBag(p);
         /* split with nearby teammate */
         G.players.forEach(function(q){
-          if(q!==p&&q.team===p.team&&q.alive&&dist2(q.x,q.z,it.x,it.z)<7)q.res[it.type]++;
+          if(q!==p&&q.team===p.team&&q.alive&&dist2(q.x,q.z,it.x,it.z)<7&&
+             (!q.bag||canFitOne(q,it.type))){q.res[it.type]++;reconcileBag(q);}
         });
-        if(p.isLocal){SFX.pickup();renderRes();if(shopOpen)renderShop();}
+        if(p.isLocal){SFX.pickup();renderRes();renderHotbar();if(shopOpen)renderShop();}
         got=true;break;
       }
     }
@@ -3915,7 +4374,8 @@ function simStep(dt){
     else if(p.isLocal){readLocalInput(p);applyInput(p,dt,1);}
     else applyInput(p,dt,1); /* remote guest: input set by network */
     updateMining(p,dt);
-    if(p.input.attack&&p.swingCd<=0&&p.slot<5)swing(p);
+    updateConsuming(p,dt);
+    if(p.input.attack&&p.swingCd<=0&&canMineVariant(heldVariant(p)))swing(p);
     checkTraps(p);
     /* invisibility footstep particles (Hypixel tell) */
     if(p.fx&&p.fx.invis>0&&p.onGround&&Math.hypot(p.vx,p.vz)>1.2&&Math.random()<dt*7)
@@ -3994,23 +4454,17 @@ function renderTabList(){
   $("tabList").innerHTML=html;
 }
 function slotCount(p,slot){
+  if(p.bag){var st=p.bag[slot];return st?st.count:null;}
   var v=slotVariant(p,slot),c=VAR_COUNT[v];
   return c?c(p):null;
 }
-var VAR_NAMES={kb:"Knockback Stick",clay:"Hardened Clay",glass:"Blast-Proof Glass",
-  endstone:"End Stone",planks:"Oak Planks",obsidian:"Obsidian",ladder:"Ladder",
-  shears:"Shears",tnt:"TNT",fireball:"Fireball",pearl:"Ender Pearl",egg:"Bridge Egg",
-  bedbug:"Bedbug",defender:"Dream Defender",water:"Water Bucket",milk:"Magic Milk",
-  sponge:"Sponge",tower:"Pop-up Tower",gapple:"Golden Apple",
-  potSpeed:"Speed II Potion",potJump:"Jump Boost V Potion",potInvis:"Invisibility Potion"};
 function slotName(p,slot){
   var v=slotVariant(p,slot);
   if(v==="sword")return SWORD_NAME[p.inv.sword];
-  if(v==="wool")return TEAMS[p.team].name.charAt(0)+TEAMS[p.team].name.slice(1).toLowerCase()+" Wool";
-  if(v==="pick")return p.inv.pick>=0?TOOL_NAME[p.inv.pick]+" Pickaxe":"Pickaxe (buy one!)";
-  if(v==="axe")return p.inv.axe>=0?TOOL_NAME[p.inv.axe]+" Axe":"Axe (buy one!)";
-  if(v==="bow")return p.inv.bow?BOW_NAME[p.inv.bowTier]:"Bow (buy one!)";
-  return VAR_NAMES[v]||v;
+  if(v==="pick")return p.inv.pick>=0?TOOL_NAME[p.inv.pick]+" Pickaxe":"Pickaxe";
+  if(v==="axe")return p.inv.axe>=0?TOOL_NAME[p.inv.axe]+" Axe":"Axe";
+  if(v==="bow")return BOW_NAME[Math.max(1,p.inv.bowTier)];
+  return itemName(v,p);
 }
 /* hand-drawn Minecraft-style item icons (SVG): isometric blocks, diagonal tools */
 var TIER_COL=["#b08a4f","#9e9e9e","#eceff1","#4dd0e1"];
@@ -4023,29 +4477,39 @@ function cubeIcon(top,left,right,extra){
     '<polygon points="6,14 24,23 24,43 6,34" fill="'+left+'"/>'+
     '<polygon points="42,14 24,23 24,43 42,34" fill="'+right+'"/>'+(extra||"")+"</svg>";
 }
-function slotIcon(p,slot){
-  var v=slotVariant(p,slot),tc=TIER_COL,sh=WOOL_SHADES[p.team];
-  if(v==="sword"){var c=tc[p.inv.sword];
+function itemIcon(id,p){
+  if(!id||id==="hand")return "";
+  var sh=WOOL_SHADES[p?p.team:0];
+  if(isSwordV(id)){
+    var tier=id==="sword"?(p?p.inv.sword:0):+id.slice(5),c=TIER_COL[tier];
     return '<svg viewBox="0 0 48 48"><polygon points="40,2 46,8 24,34 14,24" fill="'+c+'"/>'+
       '<polygon points="40,2 43,5 19,29 14,24" fill="rgba(255,255,255,.5)"/>'+
       '<rect x="10" y="28" width="14" height="5" transform="rotate(45 17 30)" fill="#6d4c41"/>'+
-      '<rect x="6" y="34" width="10" height="5" transform="rotate(45 11 36)" fill="#4e342e"/></svg>';}
-  if(v==="wool")return cubeIcon(sh[0],sh[1],sh[2],
+      '<rect x="6" y="34" width="10" height="5" transform="rotate(45 11 36)" fill="#4e342e"/></svg>';
+  }
+  if(id==="wool")return cubeIcon(sh[0],sh[1],sh[2],
     '<circle cx="15" cy="26" r="2.4" fill="rgba(255,255,255,.25)"/><circle cx="32" cy="30" r="2.4" fill="rgba(0,0,0,.22)"/>');
-  if(v==="pick"){var pc=tc[Math.max(0,p.inv.pick)];
+  if(isPickV(id)){
+    var pc=TIER_COL[id==="pick"?Math.max(0,p?p.inv.pick:0):+id.slice(4)];
     return '<svg viewBox="0 0 48 48"><rect x="21" y="14" width="6" height="30" transform="rotate(28 24 29)" fill="#8d6e63"/>'+
-      '<path d="M6 20 Q24 2 42 20 L37 25 Q24 12 11 25 Z" fill="'+pc+'"/></svg>';}
-  if(v==="axe"){var ac=tc[Math.max(0,p.inv.axe)];
+      '<path d="M6 20 Q24 2 42 20 L37 25 Q24 12 11 25 Z" fill="'+pc+'"/></svg>';
+  }
+  if(isAxeV(id)){
+    var ac=TIER_COL[id==="axe"?Math.max(0,p?p.inv.axe:0):+id.slice(3)];
     return '<svg viewBox="0 0 48 48"><rect x="21" y="12" width="6" height="32" transform="rotate(24 24 28)" fill="#8d6e63"/>'+
-      '<path d="M26 4 L42 10 Q44 22 34 27 L25 20 Z" fill="'+ac+'"/></svg>';}
-  return shopIcon(v==="endstone"?"endstone":v,p);
+      '<path d="M26 4 L42 10 Q44 22 34 27 L25 20 Z" fill="'+ac+'"/></svg>';
+  }
+  if(isBowV(id))return shopIcon("bow",p);
+  return shopIcon(id,p);
 }
+function slotIcon(p,slot){return itemIcon(slotVariant(p,slot),p);}
 /* Slots are built ONCE; counts/selection/icons update in place. Rebuilding
    innerHTML while a thumb is down (wool count changes every block placed)
    used to eat hotbar taps mid-bridge. */
 var hotbarBuiltFor=-1,hotbarIconSig=[];
 function renderHotbar(force){
   var p=G.me;if(!p)return;
+  reconcileBag(p);
   var bar=$("hotbar");
   if(hotbarBuiltFor!==p.team||bar.children.length!==9){
     hotbarBuiltFor=p.team;hotbarIconSig=[];
@@ -4053,6 +4517,7 @@ function renderHotbar(force){
     for(var s=0;s<9;s++){
       var el=document.createElement("div");
       el.className="slot";el.setAttribute("data-slot",s);
+      el.setAttribute("role","button");
       el.innerHTML='<span class="icwrap"></span><span class="cnt"></span>';
       (function(el){
         var last=0;
@@ -4070,14 +4535,14 @@ function renderHotbar(force){
   for(var i=0;i<9;i++){
     var slotEl=bar.children[i],cnt=slotCount(p,i);
     slotEl.classList.toggle("on",p.slot===i);
-    var vv=slotVariant(p,i),vc=VAR_COUNT[vv];
-    slotEl.classList.toggle("dim",
-      (i===3&&p.inv.pick<0)||(i===4&&vv==="axe"&&p.inv.axe<0)||
-      (i===5&&!p.inv.bow)||(vc&&vc(p)<=0));
-    var cntEl=slotEl.children[1],cntTxt=(cnt===null||cnt===undefined)?"":String(cnt);
+    slotEl.classList.remove("dim");
+    var cntEl=slotEl.children[1],
+        cntTxt=(cnt===null||cnt===undefined||cnt<=1)?"":String(cnt); /* Minecraft: no count on singles */
     if(cntEl.textContent!==cntTxt)cntEl.textContent=cntTxt;
-    var isig=p.team+","+slotVariant(p,i)+","+p.inv.sword+","+p.inv.pick+","+p.inv.axe+","+p.inv.bowTier;
+    var isig=p.team+","+slotVariant(p,i);
     if(hotbarIconSig[i]!==isig){hotbarIconSig[i]=isig;slotEl.children[0].innerHTML=slotIcon(p,i);}
+    var aria="Hotbar slot "+(i+1)+": "+slotName(p,i)+(cnt&&cnt>1?" x"+cnt:"");
+    if(slotEl.getAttribute("aria-label")!==aria)slotEl.setAttribute("aria-label",aria);
   }
 }
 var slotNameTimer=null;
@@ -4091,14 +4556,8 @@ function flashSlotName(){
 }
 function selectSlot(s){
   if(!G.me)return;
-  if(G.me.slot===s&&SLOT_VARIANTS[s].length>1){
-    cycleVariant(G.me,s); /* tap again: next item in this slot */
-    updateHeldView();renderHotbar();flashSlotName();
-    tone(760,0.05,"square",0.04);
-    if(G.mode==="guest")mpSendInput(true);
-    return;
-  }
-  G.me.slot=s;updateHeld(G.me);updateHeldView();renderHotbar();
+  G.me.slot=s;G.me.useProg=0;G.me.useKind=null; /* switching cancels a drink */
+  updateHeld(G.me);updateHeldView();renderHotbar();
   flashSlotName();
   if(G.mode==="guest")mpSendInput(true);
 }
@@ -4140,19 +4599,24 @@ function renderHearts(){
 var objStage="";
 function updateObjective(){
   var el=$("objective"),p=G.me;
-  if(!G.running||!p||!p.alive||shopOpen){el.classList.add("hidden");objStage="";return;}
+  if(!G.running||!p||!p.alive||shopOpen||invOpen){el.classList.add("hidden");objStage="";return;}
   var target=null,text="",stage="";
   var base=teamBase[p.team];
   if(p.inv.wool===0&&p.res.iron<4){stage="gen";target=base.gen;
     text="IRON GENERATOR — collect 4 iron ("+p.res.iron+"/4)";}
   else if(p.inv.wool===0){stage="shop";target=base.shop;
     text="ITEM SHOP — buy Wool x16 for 4 iron";}
+  else if(G.time<150&&p.bag&&!p.bag.slice(0,9).some(function(st){return st&&st.id==="wool";})){
+    stage="bag";target=null;
+    text="🎒 Tap BAG — drag your Wool into your hotbar!";}
   else if(G.time<80&&p.bedsBroken===0){stage="bridge";target={x:0.5,z:0.5};
     text="Bridge out on your team-color runway!";}
-  if(!target){el.classList.add("hidden");objStage="";return;}
+  if(!target&&!text){el.classList.add("hidden");objStage="";return;}
   if(stage!==objStage){objStage=stage;if(stage!=="gen")SFX.level();}
   el.classList.remove("hidden");
   $("objText").textContent=text;
+  $("objArrow").style.display=target?"":"none";
+  if(!target)return;
   var desired=Math.atan2(-(target.x-p.x),-(target.z-p.z));
   var diff=desired-p.yaw;
   while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
@@ -4178,16 +4642,26 @@ function updateHud(dt){
   /* active effects, PE style */
   if(p&&p.fx){
     var fx=[];
-    if(p.fx.speed>0)fx.push("Speed "+Math.ceil(p.fx.speed)+"s");
-    if(p.fx.jump>0)fx.push("Jump "+Math.ceil(p.fx.jump)+"s");
-    if(p.fx.invis>0)fx.push("Invis "+Math.ceil(p.fx.invis)+"s");
-    if(p.fx.milk>0)fx.push("Magic Milk "+Math.ceil(p.fx.milk)+"s");
-    if(p.fx.blind>0)fx.push("Blindness "+Math.ceil(p.fx.blind)+"s");
-    if(p.fx.slow>0)fx.push("Slowness "+Math.ceil(p.fx.slow)+"s");
-    if(p.fx.fatigue>0)fx.push("Miner Fatigue "+Math.ceil(p.fx.fatigue)+"s");
-    $("effects").innerHTML=fx.map(function(f){return "<span>"+f+"</span>";}).join("");
+    if(p.fx.speed>0)fx.push(["#38bdf8","Speed II "+Math.ceil(p.fx.speed)+"s"]);
+    if(p.fx.jump>0)fx.push(["#4ade80","Jump Boost "+Math.ceil(p.fx.jump)+"s"]);
+    if(p.fx.invis>0)fx.push(["#a78bfa","Invisibility "+Math.ceil(p.fx.invis)+"s"]);
+    if(p.fx.milk>0)fx.push(["#f5f5f5","Magic Milk "+Math.ceil(p.fx.milk)+"s"]);
+    if(p.fx.regen>0)fx.push(["#ffc400","Regeneration "+Math.ceil(p.fx.regen)+"s"]);
+    if(p.fx.blind>0)fx.push(["#424242","Blindness "+Math.ceil(p.fx.blind)+"s"]);
+    if(p.fx.slow>0)fx.push(["#90a4ae","Slowness "+Math.ceil(p.fx.slow)+"s"]);
+    if(p.fx.fatigue>0)fx.push(["#8d6e63","Miner Fatigue "+Math.ceil(p.fx.fatigue)+"s"]);
+    $("effects").innerHTML=fx.map(function(f){
+      return '<span><i style="background:'+f[0]+'"></i>'+f[1]+"</span>";}).join("");
     $("blindVin").style.opacity=p.fx.blind>0?1:0;
   }
+  /* drink/eat progress bar */
+  var ub=$("useBar");
+  if(p&&p.useProg>0&&p.useKind){
+    ub.classList.remove("hidden");
+    $("useBarTxt").textContent=(p.useKind==="gapple"?"Eating ":"Drinking ")+itemName(p.useKind,p)+"…";
+    $("useBarFill").style.width=clamp(p.useProg/USE_TIME*100,0,100)+"%";
+  }else ub.classList.add("hidden");
+  if(invOpen)renderInventory();
   if(!$("tabList").classList.contains("hidden"))renderTabList();
   updateObjective();
 }
@@ -4240,6 +4714,12 @@ function setAttack(src,on){
   if(on)attackSources[src]=true;else delete attackSources[src];
   attackHeld=Object.keys(attackSources).length>0;
 }
+var useSources={},useHeld=false;
+function setUse(src,on){
+  if(on)useSources[src]=true;else delete useSources[src];
+  useHeld=Object.keys(useSources).length>0;
+  if(G.mode==="guest")mpSendInput(true);
+}
 function readLocalInput(p){
   var mx=joyVec.x,mz=-joyVec.y;
   if(keys["KeyA"])mx-=1;if(keys["KeyD"])mx+=1;
@@ -4251,15 +4731,16 @@ function readLocalInput(p){
   p.input.sprint=!p.input.sneak&&mz>0.25&&(sprintLatch||!!keys["ShiftLeft"]||!!keys["ShiftRight"]||
     !!keys["ControlLeft"]||(joyMag>0.92&&mz>0.55));
   p.input.attack=attackHeld;
+  p.input.use=useHeld;
 }
 function localAttackPress(){
-  if(!G.me||!G.me.alive||shopOpen)return;
+  if(!G.me||!G.me.alive||shopOpen||invOpen)return;
   audio();
   if(G.mode==="guest"){mpAction("attack");}
   else swing(G.me);
 }
 function localPlacePress(){
-  if(!G.me||!G.me.alive||shopOpen)return;
+  if(!G.me||!G.me.alive||shopOpen||invOpen)return;
   audio();
   if(G.mode==="guest"){mpAction("place");}
   else placeBlock(G.me);
@@ -4267,14 +4748,15 @@ function localPlacePress(){
 }
 /* Minecraft PE tap: place a block / use the item / hit the enemy in front */
 function tapAction(){
-  if(!G.me||!G.me.alive||shopOpen||G.paused)return;
-  if(enemyInFront(G.me,3.4)){localAttackPress();return;}
-  var slot=G.me.slot,v=slotVariant(G.me,slot);
-  if(slot===1||slot===2||v==="tnt"||v==="water"||v==="sponge"||v==="tower")localPlacePress();
+  if(!G.me||!G.me.alive||shopOpen||invOpen||G.paused)return;
+  var v=heldVariant(G.me);
+  if(isConsumable(v)&&!enemyInFront(G.me,3.4)){showUseHint(v);return;} /* tap never drinks */
+  if(enemyInFront(G.me,3.4)&&canMineVariant(v)){localAttackPress();return;}
+  if(isPlaceItem(v)&&!enemyInFront(G.me,3.4))localPlacePress();
   else localAttackPress();
 }
 function controlsActive(){
-  return G.running&&!shopOpen&&!G.paused&&
+  return G.running&&!shopOpen&&!invOpen&&!G.paused&&
     !$("hud").classList.contains("hidden")&&$("endScreen").classList.contains("hidden");
 }
 var hintTimer=null;
@@ -4295,6 +4777,8 @@ function resetControls(){
   activeTouches={};joyState.key=null;joyState.fwd=false;lookState.key=null;actionState.key=null;
   joyVec.x=joyVec.y=0;joyMag=0;sprintLatch=false;jumpHeld=false;sneakToggle=false;placeHeld=false;
   attackSources={};attackHeld=false;
+  useSources={};useHeld=false;
+  keys={};
   stickHome();
   $("btnSneak").classList.remove("on");$("btnJump").classList.remove("active");
 }
@@ -4360,7 +4844,7 @@ function handleDown(key,x,y,target,isMouse){
     return true;
   }
   if(target&&target.closest&&
-     target.closest("#btnShop,#btnPause,#hotbar,.panel,#shop,#menu,.overlay,input,button"))
+     target.closest("#btnShop,#btnPause,#btnInv,#hotbar,.panel,#shop,#invScreen,#menu,.overlay,input,button"))
     return false;
   if(isMouse)return false; /* mouse look/attack stays on the canvas handlers */
   /* left zone = joystick (base appears under the thumb, returns home after).
@@ -4392,7 +4876,7 @@ function handleDown(key,x,y,target,isMouse){
       committed:null,lookOnly:false,nextPlace:0};
     activeTouches[key]=t;
     if(role==="look")lookState.key=key;else actionState.key=key;
-    if(G.me&&G.me.alive&&enemyInFront(G.me,3.4)){
+    if(G.me&&G.me.alive&&enemyInFront(G.me,3.4)&&canMineVariant(heldVariant(G.me))){
       t.committed="mine";setAttack(key,true);localAttackPress();
     }
     return true;
@@ -4426,6 +4910,7 @@ function handleUp(key,cancelled){
   }else if(t.role==="look"||t.role==="action"){
     if(t.role==="look")lookState.key=null;else actionState.key=null;
     if(t.committed==="mine")setAttack(key,false);
+    else if(t.committed==="use")setUse(key,false); /* releasing stops the drink */
     else if(!t.committed&&!t.lookOnly&&!cancelled&&
       performance.now()-t.downT<280&&
       Math.hypot(t.x-t.startX,t.y-t.startY)<18)tapAction();
@@ -4451,10 +4936,10 @@ function checkLookHold(){
     if(t.committed||t.lookOnly)return;
     if(now-t.downT<HOLD_COMMIT_MS)return;
     if(Math.hypot(t.x-t.startX,t.y-t.startY)>11){t.lookOnly=true;return;}
-    var p=G.me;
-    var blockSlot=p&&((p.slot===1&&p.inv.wool>0)||
-      (p.slot===2&&(VAR_COUNT[slotVariant(p,2)]||function(){return 0;})(p)>0));
-    if(blockSlot&&!enemyInFront(p,3.4)){
+    var p=G.me,v=p?heldVariant(p):"hand";
+    if(p&&isConsumable(v)&&p.inv[v]>0){
+      t.committed="use";setUse(key,true); /* hold to drink/eat */
+    }else if(p&&isBlockItem(v)&&p.inv[v]>0&&!enemyInFront(p,3.4)){
       t.committed="place";t.nextPlace=now+PLACE_REPEAT_S*1000;
       localPlacePress();
     }else{
@@ -4504,7 +4989,7 @@ function updateCracks(dt){
   if(G.running&&G.me&&G.me.alive&&!shopOpen){
     if(G.mode==="guest"){
       /* host simulates mining; mirror the progress locally for the cracks */
-      var hit=(attackHeld&&G.me.slot!==5&&G.me.slot!==7&&G.me.slot!==8&&
+      var hit=(attackHeld&&canMineVariant(heldVariant(G.me))&&
         !enemyInFront(G.me,3.4))?playerReachTarget(G.me):null;
       if(hit){
         key=hit.x+","+hit.y+","+hit.z;
@@ -4535,27 +5020,31 @@ function setupInput(){
     keys[e.code]=true;
     if(!G.running)return;
     if(e.code.indexOf("Digit")===0){var n=+e.code.slice(5);if(n>=1&&n<=9)selectSlot(n-1);}
-    if(e.code==="KeyE"){shopOpen?closeShop():openShop();}
-    if(e.code==="KeyQ"&&G.me){cycleVariant(G.me,G.me.slot);updateHeldView();renderHotbar();flashSlotName();}
+    if(e.code==="KeyE"&&!e.repeat)toggleInventory();
+    if(e.code==="KeyF"&&!e.repeat){if(invOpen)closeInventory();shopOpen?closeShop():openShop();}
     if(e.code==="Tab"){e.preventDefault();renderTabList();$("tabList").classList.remove("hidden");}
-    if(e.code==="Escape"){if(shopOpen)closeShop();else togglePause();}
+    if(e.code==="Escape"){if(invOpen)closeInventory();else if(shopOpen)closeShop();else togglePause();}
     if(e.code==="Space")e.preventDefault();
   });
   addEventListener("keyup",function(e){keys[e.code]=false;
     if(e.code==="Tab")$("tabList").classList.add("hidden");});
   /* mouse (desktop): pointer-lock look, click mine/attack, right-click place */
   cvs.addEventListener("mousedown",function(e){
-    if(!G.running||shopOpen||G.paused)return;
+    if(!G.running||shopOpen||invOpen||G.paused)return;
     audio();
     if(document.pointerLockElement!==cvs&&matchMedia("(pointer:fine)").matches){
       cvs.requestPointerLock&&cvs.requestPointerLock();
     }
     if(e.button===0){setAttack("mouse",true);localAttackPress();}
-    if(e.button===2){placeHeld=true;tapAction();}
+    if(e.button===2){
+      var v=G.me?heldVariant(G.me):"hand";
+      if(isConsumable(v))setUse("mouse",true); /* hold right-click to drink/eat */
+      else{placeHeld=true;tapAction();}
+    }
   });
   addEventListener("mouseup",function(e){
     if(e.button===0)setAttack("mouse",false);
-    if(e.button===2)placeHeld=false;
+    if(e.button===2){placeHeld=false;setUse("mouse",false);}
   });
   cvs.addEventListener("contextmenu",function(e){e.preventDefault();});
   addEventListener("contextmenu",function(e){if(controlsActive())e.preventDefault();});
@@ -4625,6 +5114,7 @@ function setupInput(){
   }
   tapBtn("btnShop",function(){openShop();});
   tapBtn("btnPause",function(){togglePause();});
+  tapBtn("btnInv",function(){toggleInventory();});
   $("tabItemShop").addEventListener("click",function(){shopTab="item";renderShop();audio();});
   $("tabUpShop").addEventListener("click",function(){shopTab="up";renderShop();audio();});
   $("sidebar").addEventListener("pointerdown",function(e){
@@ -4635,11 +5125,307 @@ function setupInput(){
 }
 function togglePause(){
   if(!G.running)return;
+  if(invOpen)closeInventory();
   if(G.mode!=="solo"){announce("Multiplayer","Pause isn't available online","#ffe082");return;}
   G.paused=!G.paused;
   if(G.paused)resetControls();
   $("pause").classList.toggle("hidden",!G.paused);
   if(G.paused&&document.pointerLockElement)document.exitPointerLock();
+}
+
+
+/* ================= inventory screen =================
+   Minecraft PE style: tap to pick up / tap to place, drag to move,
+   double-tap quick-move storage<->hotbar, long-press (or right-click)
+   splits a stack in half, shift-click quick-moves. */
+var invSlotEls=[],invSig="",invSelected=-1,invDown=null,invLastTap={idx:-1,t:0};
+var ARMOR_PIECE=[
+  ["HELM",'<path d="M10 26 Q10 8 24 8 Q38 8 38 26 L32 26 Q32 16 24 16 Q16 16 16 26 Z"/>'],
+  ["CHEST",'<path d="M14 8 L24 14 L34 8 L42 16 L36 22 L36 42 L12 42 L12 22 L6 16 Z"/>'],
+  ["LEGS",'<path d="M13 6 L35 6 L36 42 L27 42 L24 20 L21 42 L12 42 Z"/>'],
+  ["BOOTS",'<path d="M12 8 L21 8 L21 32 L34 32 L34 42 L12 42 Z M29 8 L38 8 L38 32 L44 32 L44 42 L29 42 Z" transform="scale(0.92) translate(1,0)"/>']];
+function buildInventory(){
+  if(invSlotEls.length)return;
+  var storage=$("invStorage"),hot=$("invHotbar"),i;
+  for(i=0;i<36;i++){
+    var el=document.createElement("div");
+    el.className="invSlot";el.setAttribute("data-idx",i);
+    el.setAttribute("role","button");
+    el.innerHTML='<span class="icwrap"></span><span class="cnt"></span>';
+    invSlotEls[i]=el;
+    (i<9?hot:storage).appendChild(el);
+  }
+  var col=$("armorCol");
+  ARMOR_PIECE.forEach(function(piece){
+    var d=document.createElement("div");
+    d.className="armorSlot";
+    d.innerHTML='<svg viewBox="0 0 48 48"><g fill="#8d6e63" stroke="rgba(0,0,0,.4)" stroke-width="2">'+
+      piece[1]+'</g></svg><span class="aLbl">'+piece[0]+"</span>";
+    col.appendChild(d);
+  });
+}
+function renderInventory(force){
+  var p=G.me;if(!p||!p.bag)return;
+  buildInventory();
+  reconcileBag(p);
+  var sig=p.team+","+p.inv.armor+","+(invCursor?invCursor.id+"x"+invCursor.count:"-")+","+
+    invSelected+","+p.bag.map(function(st){return st?st.id+"x"+st.count:"-";}).join(",");
+  var fxSig=p.fx?Math.ceil(p.fx.speed)+","+Math.ceil(p.fx.jump)+","+Math.ceil(p.fx.invis)+
+    ","+Math.ceil(p.fx.milk)+","+Math.ceil(p.fx.regen):"";
+  if(!force&&sig===invSig&&fxSig===renderInventory._fx)return;
+  invSig=sig;renderInventory._fx=fxSig;
+  for(var i=0;i<36;i++){
+    var el=invSlotEls[i],st=p.bag[i];
+    el.classList.toggle("sel",i===invSelected||i===p.slot);
+    el.children[0].innerHTML=st?itemIcon(st.id,p):"";
+    el.children[1].textContent=st&&st.count>1?String(st.count):"";
+    el.setAttribute("aria-label",(i<9?"Hotbar slot "+(i+1):"Storage slot "+(i-8))+": "+
+      (st?itemName(st.id,p)+(st.count>1?" x"+st.count:""):"empty"));
+  }
+  var armorCol=["#8d6e63","#b0bec5","#eceff1","#26c6da"][p.inv.armor];
+  Array.prototype.forEach.call($("armorCol").children,function(d){
+    var g=d.querySelector("g");if(g)g.setAttribute("fill",armorCol);
+  });
+  $("invPlayerName").innerHTML='<span style="color:'+TEAMS[p.team].css+'">'+
+    escapeHtml(p.name)+"</span> — "+TEAMS[p.team].name;
+  $("invArmorName").textContent="Armor: "+ARMOR_NAME[p.inv.armor]+
+    (G.upgrades[p.team].prot?" + Protection "+G.upgrades[p.team].prot:"")+" (worn)";
+  var fx=[];
+  if(p.fx){
+    if(p.fx.speed>0)fx.push("Speed II "+Math.ceil(p.fx.speed)+"s");
+    if(p.fx.jump>0)fx.push("Jump Boost "+Math.ceil(p.fx.jump)+"s");
+    if(p.fx.invis>0)fx.push("Invisibility "+Math.ceil(p.fx.invis)+"s");
+    if(p.fx.milk>0)fx.push("Magic Milk "+Math.ceil(p.fx.milk)+"s");
+    if(p.fx.regen>0)fx.push("Regeneration "+Math.ceil(p.fx.regen)+"s");
+  }
+  $("invEffects").innerHTML=fx.map(function(f){return "<span>"+f+"</span>";}).join("");
+  var info=$("invItemInfo");
+  if(invCursor){
+    info.textContent="Holding "+itemName(invCursor.id,p)+
+      (invCursor.count>1?" ×"+invCursor.count:"")+" — tap a slot to put it there";
+  }else if(invSelected>=0&&p.bag[invSelected]){
+    var st2=p.bag[invSelected];
+    info.textContent=itemName(st2.id,p)+(st2.count>1?" ×"+st2.count:"")+
+      (invSelected<9?" — in your hotbar, slot "+(invSelected+1):" — in storage")+
+      (isConsumable(st2.id)?" • hold to "+(st2.id==="gapple"?"eat":"drink")+" in game":"");
+  }else info.textContent="Tap an item to pick it up. Double-tap moves it to your hotbar.";
+  var ghost=$("invCursor");
+  if(invCursor){
+    ghost.classList.remove("hidden");
+    ghost.children[0].innerHTML=itemIcon(invCursor.id,p);
+    ghost.children[1].textContent=invCursor.count>1?String(invCursor.count):"";
+  }else ghost.classList.add("hidden");
+}
+function afterBagChange(){
+  var p=G.me;if(!p)return;
+  touchBag(p);
+  if(p.model)p.model.heldKind=null;
+  updateHeld(p);updateHeldView();
+  renderInventory(true);renderHotbar();
+  if(G.mode==="guest")mpSendInput(true);
+}
+function pickUpAt(idx,count){
+  var p=G.me,st=p.bag[idx];
+  if(!st||invCursor)return false;
+  count=Math.min(count,st.count);
+  invCursor={id:st.id,count:count,from:idx};
+  st.count-=count;
+  if(st.count<=0)p.bag[idx]=null;
+  invSelected=idx;
+  tone(620,0.05,"square",0.05);
+  afterBagChange();
+  return true;
+}
+function placeCursorAt(idx){
+  var p=G.me;
+  if(!invCursor)return;
+  var st=p.bag[idx];
+  if(!st){
+    p.bag[idx]={id:invCursor.id,count:invCursor.count};
+    invCursor=null;
+  }else if(st.id===invCursor.id&&st.count<itemMax(st.id)){
+    var put=Math.min(itemMax(st.id)-st.count,invCursor.count);
+    st.count+=put;invCursor.count-=put;
+    if(invCursor.count<=0)invCursor=null;
+  }else{ /* swap, like Minecraft */
+    p.bag[idx]={id:invCursor.id,count:invCursor.count};
+    invCursor={id:st.id,count:st.count,from:idx};
+  }
+  invSelected=idx;
+  tone(520,0.05,"square",0.05);
+  afterBagChange();
+}
+function placeOneAt(idx){
+  var p=G.me;
+  if(!invCursor)return;
+  var st=p.bag[idx];
+  if(!st)p.bag[idx]={id:invCursor.id,count:1};
+  else if(st.id===invCursor.id&&st.count<itemMax(st.id))st.count++;
+  else return;
+  invCursor.count--;
+  if(invCursor.count<=0)invCursor=null;
+  invSelected=idx;
+  afterBagChange();
+}
+function returnCursor(){
+  var p=G.me;
+  if(!invCursor||!p||!p.bag)return;
+  var from=invCursor.from,st=p.bag[from];
+  if(!st){
+    p.bag[from]={id:invCursor.id,count:invCursor.count};
+    invCursor=null;
+  }else if(st.id===invCursor.id&&st.count<itemMax(st.id)){
+    var put=Math.min(itemMax(st.id)-st.count,invCursor.count);
+    st.count+=put;invCursor.count-=put;
+    if(invCursor.count<=0)invCursor=null;
+  }
+  if(invCursor){
+    var left=addToBag(p,invCursor.id,invCursor.count);
+    if(left<=0)invCursor=null;
+    else invCursor.count=left; /* bag completely full: keep holding it, never lose it */
+  }
+  afterBagChange();
+}
+function quickMoveAt(idx){
+  var p=G.me,st=p.bag[idx];
+  if(!st)return;
+  var target=idx<9?[9,35]:[0,8],i;
+  /* merge into existing stacks in the other region first */
+  for(i=target[0];i<=target[1]&&st.count>0;i++){
+    var t=p.bag[i];
+    if(t&&t.id===st.id&&t.count<itemMax(t.id)){
+      var put=Math.min(itemMax(t.id)-t.count,st.count);
+      t.count+=put;st.count-=put;
+    }
+  }
+  for(i=target[0];i<=target[1]&&st.count>0;i++){
+    if(!p.bag[i]){
+      var put2=Math.min(itemMax(st.id),st.count);
+      p.bag[i]={id:st.id,count:put2};st.count-=put2;
+    }
+  }
+  if(st.count<=0)p.bag[idx]=null;
+  invSelected=idx;
+  SFX.pop();
+  afterBagChange();
+}
+function openInventory(){
+  if(!G.running||!G.me||!G.me.alive||invOpen)return;
+  if(shopOpen)closeShop();
+  invOpen=true;
+  resetControls();
+  $("btnInv").classList.remove("new");
+  $("invScreen").classList.remove("hidden");
+  if(document.pointerLockElement)document.exitPointerLock();
+  audio();tone(700,0.06,"square",0.05);
+  renderInventory(true);
+}
+function closeInventory(discard){
+  if(discard)invCursor=null;
+  else if(invOpen)returnCursor();
+  invOpen=false;invDown=null;
+  $("invScreen").classList.add("hidden");
+  $("invCursor").classList.add("hidden");
+  if(G.me){renderHotbar();updateHeldView();}
+  if(G.mode==="guest")mpSendInput(true);
+}
+function toggleInventory(){
+  if(invOpen)closeInventory();
+  else openInventory();
+}
+function invSlotFromEvent(e){
+  var el=e.target&&e.target.closest?e.target.closest(".invSlot"):null;
+  return el?+el.getAttribute("data-idx"):-1;
+}
+function moveGhost(x,y){
+  var ghost=$("invCursor");
+  ghost.style.left=x+"px";ghost.style.top=y+"px";
+}
+function setupInventory(){
+  buildInventory();
+  var panel=$("invPanel");
+  panel.addEventListener("contextmenu",function(e){e.preventDefault();});
+  panel.addEventListener("pointerdown",function(e){
+    if(!invOpen)return;
+    var idx=invSlotFromEvent(e);
+    moveGhost(e.clientX,e.clientY);
+    if(idx<0)return;
+    e.preventDefault();
+    audio();
+    invSelected=idx;
+    if(e.shiftKey){ /* desktop quick-move */
+      if(invCursor&&invCursor.from===idx)returnCursor();
+      quickMoveAt(idx);
+      invDown=null;return;
+    }
+    if(e.button===2){ /* right-click: split half / place one */
+      if(!invCursor){
+        var st=G.me.bag[idx];
+        if(st)pickUpAt(idx,Math.ceil(st.count/2));
+      }else placeOneAt(idx);
+      invDown=null;return;
+    }
+    invDown={idx:idx,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),
+      dragging:false,long:false,hadCursor:!!invCursor,pointerId:e.pointerId};
+    invDown.timer=setTimeout(function(){
+      if(!invDown||invDown.dragging)return;
+      invDown.long=true;
+      if(!invCursor){
+        var st2=G.me.bag[idx];
+        if(st2&&st2.count>1){pickUpAt(idx,Math.ceil(st2.count/2));moveGhost(invDown.x,invDown.y);}
+        else renderInventory(true);
+      }else placeOneAt(idx);
+    },450);
+    renderInventory(true);
+  });
+  addEventListener("pointermove",function(e){
+    if(!invOpen)return;
+    moveGhost(e.clientX,e.clientY);
+    if(!invDown||e.pointerId!==invDown.pointerId)return;
+    invDown.x=e.clientX;invDown.y=e.clientY;
+    if(!invDown.dragging&&
+       Math.hypot(e.clientX-invDown.sx,e.clientY-invDown.sy)>10){
+      invDown.dragging=true;
+      clearTimeout(invDown.timer);
+      if(!invCursor)pickUpAt(invDown.idx,999);
+      moveGhost(e.clientX,e.clientY);
+    }
+  });
+  addEventListener("pointerup",function(e){
+    if(!invOpen||!invDown||e.pointerId!==invDown.pointerId)return;
+    var down=invDown;invDown=null;
+    clearTimeout(down.timer);
+    if(down.long)return;
+    if(down.dragging){
+      var el=document.elementFromPoint(e.clientX,e.clientY);
+      var slotEl=el&&el.closest?el.closest(".invSlot"):null;
+      if(slotEl)placeCursorAt(+slotEl.getAttribute("data-idx"));
+      else if(!down.hadCursor)returnCursor(); /* dropped outside: put it back */
+      else renderInventory(true);
+      return;
+    }
+    /* tap */
+    var now=performance.now(),idx=down.idx;
+    if(invLastTap.idx===idx&&now-invLastTap.t<380&&(!invCursor||invCursor.from===idx)){
+      invLastTap={idx:-1,t:0};
+      if(invCursor)returnCursor();
+      quickMoveAt(idx);
+      return;
+    }
+    invLastTap={idx:idx,t:now};
+    if(!invCursor)pickUpAt(idx,999);
+    else placeCursorAt(idx);
+    moveGhost(e.clientX,e.clientY);
+  });
+  addEventListener("pointercancel",function(){
+    if(invDown){clearTimeout(invDown.timer);invDown=null;}
+  });
+  $("invScreen").addEventListener("pointerdown",function(e){
+    if(e.target===$("invScreen"))closeInventory();
+  });
+  $("btnCloseInv").addEventListener("click",function(){closeInventory();});
+  $("btnCloseInvTop").addEventListener("click",function(){closeInventory();});
+  $("btnInvShop").addEventListener("click",function(){openInventory();});
 }
 
 /* ================= camera + viewmodel ================= */
@@ -4700,7 +5486,8 @@ function updateCamera(dt){
   /* viewmodel swing/bob */
   var sw=p.swingT>0?Math.sin((1-p.swingT/0.28)*Math.PI):0;
   var vmX=camera.aspect<1?0.23:0.52;
-  var useK=p.useT>0?Math.sin(clamp(1-p.useT/0.8,0,1)*Math.PI):0;
+  var useK=p.useProg>0?0.82+Math.sin(performance.now()/95)*0.09:
+    p.useT>0?Math.sin(clamp(1-p.useT/0.8,0,1)*Math.PI):0;
   viewModel.position.set(vmX*(1-useK*0.75)-Math.sin(bobPhase)*0.02*bobAmtSm,
     -0.46+Math.abs(Math.cos(bobPhase))*0.022*bobAmtSm-sw*0.14+useK*0.22,
     -0.85-sw*0.28+useK*0.18);
@@ -4964,8 +5751,9 @@ function mpSendInput(force,buyId){
   if(!mp.client||!mp.connected||mp.isHost||!G.me)return;
   var p=G.me;
   var msg={id:mp.myId,mx:p.input.mx,mz:p.input.mz,jump:p.input.jump,sprint:p.input.sprint,sneak:p.input.sneak,
-    attack:attackHeld,yaw:p.yaw,pitch:p.pitch,slot:p.slot,sel:p.sel,
+    attack:attackHeld,use:useHeld,yaw:p.yaw,pitch:p.pitch,slot:p.slot,sel:p.sel,
     aSeq:mp.actionSeq.attack,pSeq:mp.actionSeq.place};
+  if(p.bag&&mp.lastBagVerSent!==p.bagVer){msg.bag=p.bag;mp.lastBagVerSent=p.bagVer;}
   if(buyId)msg.buy=buyId;
   mp.client.publish(mpTopic("input/"+mp.myId),JSON.stringify(msg));
 }
@@ -4975,14 +5763,40 @@ function mpApplyGuestInput(data){
   if(!p||!p.alive)return;
   p.input.mx=clamp(data.mx||0,-1,1);p.input.mz=clamp(data.mz||0,-1,1);
   p.input.jump=!!data.jump;p.input.sprint=!!data.sprint;p.input.sneak=!!data.sneak;p.input.attack=!!data.attack;
+  p.input.use=!!data.use;
   p.yaw=data.yaw;p.pitch=clamp(data.pitch,-1.45,1.45);
-  if(data.slot!==undefined&&data.slot!==p.slot){p.slot=data.slot;updateHeld(p);}
+  if(data.bag&&p.bag){
+    var clean=sanitizeBag(data.bag);
+    if(clean&&bagTotalsEqual(bagTotals(clean),bagTotals(p.bag))){
+      p.bag=clean;touchBag(p);
+      if(p.model)p.model.heldKind=null;
+    }
+  }
+  if(data.slot!==undefined&&data.slot!==p.slot){p.slot=clamp(data.slot|0,0,8);updateHeld(p);}
   if(data.sel){p.sel=data.sel;if(p.model)p.model.heldKind=null;updateHeld(p);}
   var prev=mp.hostInputs[data.id]||{aSeq:0,pSeq:0};
   if(data.aSeq>prev.aSeq)swing(p);
   if(data.pSeq>prev.pSeq)placeBlock(p);
   mp.hostInputs[data.id]={aSeq:data.aSeq,pSeq:data.pSeq};
   if(data.buy&&nearShop(p))buyItem(p,data.buy);
+}
+var KNOWN_ITEMS={};
+COUNT_ITEMS.concat(["kb","shears","glassBottle","bucket",
+  "sword0","sword1","sword2","sword3","pick0","pick1","pick2","pick3",
+  "axe0","axe1","axe2","axe3","bow1","bow2","bow3"]).forEach(function(id){KNOWN_ITEMS[id]=1;});
+function sanitizeBag(bag){
+  if(!Array.isArray(bag)||bag.length!==36)return null;
+  return bag.map(function(st){
+    if(!st||!KNOWN_ITEMS[st.id])return null;
+    var c=clamp(st.count|0,1,itemMax(st.id));
+    return {id:st.id,count:c};
+  });
+}
+function bagTotalsEqual(a,b){
+  var k;
+  for(k in a)if(a[k]!==b[k])return false;
+  for(k in b)if(a[k]!==b[k])return false;
+  return true;
 }
 /* ---- host -> guest snapshot ---- */
 function mpSendSnapshot(){
@@ -4995,7 +5809,7 @@ function mpSendSnapshot(){
       yaw:+p.yaw.toFixed(2),pitch:+p.pitch.toFixed(2),hp:Math.ceil(p.hp),
       alive:p.alive?1:0,final:p.finalDead?1:0,slot:p.slot,swing:p.swingT>0?1:0,
       kills:p.kills,finalKills:p.finalKills,beds:p.bedsBroken,absorb:Math.ceil(p.absorb),
-      res:p.res,inv:p.inv,sel:p.sel,fx:p.fx
+      res:p.res,inv:p.inv,sel:p.sel,fx:p.fx,bag:p.bag
     };}),
     mobs:G.mobs.map(function(m){return {id:m.id,kind:m.kind,team:m.team,
       x:+m.x.toFixed(2),y:+m.y.toFixed(2),z:+m.z.toFixed(2),yaw:+m.yaw.toFixed(2)};}),
@@ -5066,6 +5880,8 @@ function mpApplySnapshot(snap){
       bowTier:0,arrows:0,wool:0,clay:0,glass:0,endstone:0,planks:0,obsidian:0,ladder:0,
       tnt:0,fireball:0,gapple:0,pearl:0,egg:0,bedbug:0,defender:0,water:0,milk:0,
       sponge:0,tower:0,potSpeed:0,potJump:0,potInvis:0},inv);
+    if(sp.bag&&p!==G.me){var cleanBag=sanitizeBag(sp.bag);if(cleanBag)p.bag=cleanBag;}
+    if(p===G.me)reconcileBag(p); /* keep my arrangement, host owns the counts */
     if(p.model)p.model.heldKind=null;updateHeld(p);
     if(p===G.me)updateHeldView();
     if(p===G.me){
@@ -5244,11 +6060,12 @@ function frame(ts){
         else if(dynFrameMs<12.5&&dynPR<pixelRatioCap){dynPR=Math.min(pixelRatioCap,dynPR+0.25);renderer.setPixelRatio(dynPR);onResize();}
       }
     }
-    if(G.running&&!G.paused){
+    if(G.running&&!G.paused&&!(invOpen&&G.mode==="solo")){ /* PE: solo inventory pauses */
       if(G.mode==="guest"){
         G.time+=dt;
         var p=G.me;
-        if(p&&p.alive){readLocalInput(p);applyInput(p,dt,1);
+        if(p){if(p.eatCd>0)p.eatCd-=dt;if(p.useT>0)p.useT-=dt;}
+        if(p&&p.alive){readLocalInput(p);applyInput(p,dt,1);updateConsuming(p,dt);
           if(p.y<-14){p.y=teamBase[p.team].spawn.y;p.vy=0;p.yOff=0;}}
         if(p){if(p.yOff){p.yOff*=Math.exp(-(p.onGround?13:24)*dt);
             if(Math.abs(p.yOff)<0.002)p.yOff=0;}
@@ -5299,7 +6116,7 @@ function frame(ts){
       /* place repeat while held (mouse right-click) */
       placeRepeat-=dt;
       if(placeHeld&&placeRepeat<=0){placeRepeat=0.14;
-        if(G.me&&(G.me.slot===1||G.me.slot===2))localPlacePress();}
+        if(G.me&&isBlockItem(heldVariant(G.me)))localPlacePress();}
       updateHud(dt);
     }
     /* visuals always */
@@ -5334,6 +6151,7 @@ genWorld();
 rebuildWorldMesh();
 spawnShopNpcs();spawnGenVisuals();
 setupInput();
+setupInventory();
 setupSettings();
 setupMenu();
 requestAnimationFrame(frame);
