@@ -6385,10 +6385,10 @@ function updateHeldView(){
   var kind=slotKind(G.me,G.me.slot);
   var pose=heldPose(kind);
   vmBase={rotZ:pose.rotZ,rotY:pose.rotY,yOff:pose.yOff||0};
-  /* Three sub-groups sharing the grip origin, so a swing can rotate the
-     item at the wrist while the forearm stays anchored to the corner:
-     vmItem (sword, full chop rotation), vmFist (most of it), vmArm
-     (barely). Rotating all three together was the old "moving weird"
+  /* Three sub-groups sharing the grip origin, so a swing can pitch
+     the item forward at the wrist while the elbow stays back:
+     vmItem (sword, full forward pitch), vmFist (most of it), vmArm
+     (half). Rotating all three together was the old "moving weird"
      look — the sleeve ended up beside the fist, pointing right. */
   vmItem=new THREE.Group();vmFist=new THREE.Group();vmArm=new THREE.Group();
   viewModel.add(vmArm);viewModel.add(vmItem);viewModel.add(vmFist);
@@ -6404,7 +6404,7 @@ function updateHeldView(){
     }else{
       var tex=pixelItemTexture(kind,G.me.team);
       if(tex){
-        /* ghost copies lagging the chop = the PE motion-blur arc;
+        /* ghost copies lagging the punch = the PE motion blur;
            opacity is driven by swing speed in updateCamera */
         for(var gi=0;gi<2;gi++){
           var ghost=new THREE.Group();
@@ -6416,7 +6416,7 @@ function updateHeldView(){
           ghost.scale.set(pose.size,pose.size,pose.size);
           ghost.visible=false;
           viewModel.add(ghost);
-          vmGhosts.push({grp:ghost,mat:gm.material,lag:0.26+gi*0.26});
+          vmGhosts.push({grp:ghost,mat:gm.material,lag:0.18+gi*0.18});
         }
         var holder=new THREE.Group();
         /* dark back plate offset a hair = the extruded edge PE items have */
@@ -6512,18 +6512,24 @@ function updateCamera(dt){
   camera.lookAt(rx+d.x,ry+EYE-sneakEye+bobY+d.y,rz+d.z);
   camera.rotation.z+=Math.sin(bobPhase)*0.007*bobAmtSm; /* slight Minecraft head tilt */
   if(p.hurtT>0)camera.rotation.z+=Math.sin(clamp(p.hurtT/0.35,0,1)*Math.PI)*0.055; /* damage tilt */
-  /* Minecraft swing: short windup back, fast ease-out chop down-left
-     (~120ms), then return. k=1 is full chop (blade swept ~60deg past
-     idle, near horizontal across the screen); k<0 is the windup.
-     swingCd (0.25s) restarts it near the end of the return, so holding
-     attack chains chops exactly like PE spam-clicking. */
+  /* Minecraft swing is a forward punch, NOT a side-to-side sweep:
+     the fist drives from bottom-right up and AWAY toward the
+     crosshair while the wrist pitches forward (rotation.x), so the
+     blade foreshortens and its tip dips in toward screen center,
+     then everything eases back to idle. Roll (rotation.z) barely
+     changes — the old +60deg roll swept the blade horizontally
+     across the bottom of the screen, which is what read as wrong.
+     sw=1 is full extension, sw<0 is the short windup (pulled back
+     down/right, toward the camera). swingCd (0.25s) restarts it near
+     the end of the return, so holding attack chains punches exactly
+     like PE spam-clicking. */
   var sw=0,swVel=0;
   if(p.swingT>0){
     var st=clamp(1-p.swingT/0.28,0,1);
-    if(st<0.12)sw=-0.16*Math.sin(st/0.12*Math.PI/2);
-    else if(st<0.55){var q=(st-0.12)/0.43;
+    if(st<0.10)sw=-0.16*Math.sin(st/0.10*Math.PI/2);
+    else if(st<0.48){var q=(st-0.10)/0.38;
       sw=-0.16+1.16*(1-Math.pow(1-q,3));swVel=Math.pow(1-q,2);}
-    else{var r=(st-0.55)/0.45;
+    else{var r=(st-0.48)/0.52;
       sw=1-(r*r*(3-2*r));}
   }
   var useK=p.useProg>0?0.82+Math.sin(performance.now()/95)*0.09:
@@ -6539,28 +6545,37 @@ function updateCamera(dt){
   var bobDip=-Math.abs(Math.cos(bobPhase))*0.016*bobAmtSm;
   if((++vmFrame%20)===0)layoutViewModel(); /* track chrome/safe-area shifts */
   var L=vmLayout||{gripX:0.1,gripY:-0.32};
-  /* grip arcs down-left around an off-screen shoulder as the chop
-     lands; the blade itself rotates at the wrist (vmItem), so the
-     motion reads as a swing, not the whole arm sliding sideways */
+  /* The punch: grip travels UP toward the crosshair and forward
+     (away, -z) with only a slight inward drift — x is scaled by
+     gripX so the fist ends at the same screen fraction in portrait
+     and landscape. Windup (sw<0) reverses all of it: back, down,
+     toward the camera. */
   viewModel.position.set(
-    L.gripX*(1-useK*0.88-bowK*0.45)-bobX-sw*0.06-blockK*0.1,
-    L.gripY+(vmBase.yOff||0)+bobDip-sw*0.032+useK*0.2+bowK*0.06-equipDip,
-    -1-sw*0.03+useK*0.08);
+    L.gripX*(1-useK*0.88-bowK*0.45)-bobX-sw*L.gripX*0.36-blockK*0.1,
+    L.gripY+(vmBase.yOff||0)+bobDip+sw*0.125+useK*0.2+bowK*0.06-equipDip,
+    -1-sw*0.16+useK*0.08);
   viewModel.rotation.set(0,0,useK*0.3+blockK*0.2);
   if(vmItem){
+    /* wrist pitch does the work: rotation.x tips the blade forward
+       and away so it foreshortens toward the crosshair; a little
+       yaw turns the tip inward; roll only dips slightly clockwise.
+       The fist pitches with it and the forearm pitches less, so the
+       elbow stays back by the camera while the fist extends —
+       throwing a punch with the sword, like PE. */
     vmItem.rotation.set(
-      -sw*0.16-useK*0.5-bowK*0.1,
-      vmBase.rotY+bowK*0.25-sw*0.08,
-      vmBase.rotZ+sw*1.05+blockK*0.4);
-    vmFist.rotation.set(0,0,sw*0.82+blockK*0.3);
-    vmArm.rotation.set(0,-bowK*0.15,sw*0.16+blockK*0.1);
-    /* motion-blur ghosts trail the blade only while it is moving fast */
+      -sw*0.92-useK*0.5-bowK*0.1,
+      vmBase.rotY+bowK*0.25-sw*0.34,
+      vmBase.rotZ-sw*0.26+blockK*0.4);
+    vmFist.rotation.set(-sw*0.78,-sw*0.18,-sw*0.14+blockK*0.3);
+    vmArm.rotation.set(-sw*0.48,-bowK*0.15-sw*0.08,-sw*0.06+blockK*0.1);
+    /* motion-blur ghosts trail the blade along the punch path,
+       only while it is moving fast */
     for(var gi=0;gi<vmGhosts.length;gi++){
       var gh=vmGhosts[gi],gk=sw-gh.lag;
       gh.grp.visible=swVel>0.04;
       if(gh.grp.visible){
-        gh.grp.rotation.set(-gk*0.16,vmBase.rotY,vmBase.rotZ+gk*1.05);
-        gh.grp.position.set(gh.lag*0.06,gh.lag*0.032,0);
+        gh.grp.rotation.set(-gk*0.92,vmBase.rotY-gk*0.34,vmBase.rotZ-gk*0.26);
+        gh.grp.position.set(gh.lag*L.gripX*0.36,-gh.lag*0.125,gh.lag*0.16);
         gh.mat.opacity=swVel*(gi===0?0.22:0.11);
       }
     }
