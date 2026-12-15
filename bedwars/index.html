@@ -39,10 +39,16 @@
   input[type=text]{flex:1;min-width:0;padding:11px;font-size:17px;font-weight:700;color:#fff;background:#14161c;
     border:3px solid #000;box-shadow:inset 0 0 0 2px #454b57;outline:none;text-transform:uppercase}
   input[type=text].name{text-transform:none}
-  .teamPick{display:flex;gap:8px;margin:8px 0}
-  .teamPick button{flex:1;height:46px;border:3px solid #000;font-size:15px;font-weight:900;color:#fff;
+  .teamPick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .teamPick button{flex:1 1 21%;height:40px;border:3px solid #000;font-size:14px;font-weight:900;color:#fff;
     text-shadow:1px 1px 0 rgba(0,0,0,.6);box-shadow:inset 0 -5px 0 rgba(0,0,0,.3)}
   .teamPick button.on{outline:3px solid #fff;outline-offset:1px}
+  .teamPick button:disabled{opacity:.22}
+  .modePick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+  .modePick button{padding:11px 2px;font-size:13px;font-weight:900;letter-spacing:.3px;color:#cfd8dc;
+    background:#37474f;border:3px solid #000;box-shadow:inset 0 -4px 0 rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.25)}
+  .modePick button.on{background:#fb8c00;color:#fff}
+  .modePick button small{display:block;font-size:10px;font-weight:800;opacity:.85;margin-top:2px}
   .seg{display:flex;gap:6px;flex:1}
   .seg button{flex:1;padding:10px 2px;font-size:14px;font-weight:800;color:#cfd8dc;background:#37474f;border:3px solid #000}
   .seg button.on{background:#fb8c00;color:#fff}
@@ -76,6 +82,8 @@
   #sidebar .sbDim{color:#aaaaaa;font-weight:700}
   #sidebar .sbEv{color:#ffffff}
   #sidebar .sbYou{color:#55ffff}
+  #sidebar.many{font-size:12px;line-height:1.5;min-width:150px}
+  #sidebar.many .sbTitle{font-size:16px}
   #tabList{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);
     background:rgba(0,0,0,.62);padding:12px 18px;font-size:15px;font-weight:800;line-height:1.7;
     text-shadow:2px 2px 0 #000;white-space:nowrap;z-index:25}
@@ -211,6 +219,8 @@
     #feed{font-size:11px;max-width:52vw;top:calc(max(8px,env(safe-area-inset-top)) + 336px)}
     #sidebar{min-width:0;width:132px;font-size:10.5px;padding:7px 8px;line-height:1.55;right:4px;white-space:normal}
     #sidebar .sbTitle{font-size:14px}
+    #sidebar.many{width:122px;font-size:9.5px;line-height:1.45;padding:6px 7px}
+    #sidebar.many .sbTitle{font-size:13px}
     #objective{left:8px;transform:none;max-width:56vw;white-space:normal;text-align:left}
     #feed{max-width:54vw}
     #resbar{font-size:13px}
@@ -279,13 +289,31 @@
 
   <div class="panel" id="paneSolo">
     <div class="row"><label>Your name</label><input type="text" class="name" id="playerName" maxlength="14" value="Mason"></div>
+    <label style="font-size:14px;font-weight:700">Game mode</label>
+    <div class="modePick">
+      <button data-mode="1v1">1v1<small>DUEL</small></button>
+      <button data-mode="2v2">2v2<small>DOUBLES</small></button>
+      <button data-mode="3v3">3v3<small>TRIOS</small></button>
+      <button data-mode="4v4">4v4<small>SQUADS</small></button>
+      <button data-mode="2v2v2v2" class="on">2v2v2v2<small>4 TEAMS</small></button>
+      <button data-mode="3v3v3v3">3v3v3v3<small>4 TEAMS</small></button>
+      <button data-mode="4v4v4v4">4v4v4v4<small>4 TEAMS</small></button>
+      <button data-mode="solo8">SOLO<small>8 TEAMS</small></button>
+      <button data-mode="2x8">2v2&times;8<small>8 TEAMS OF 2</small></button>
+    </div>
     <label style="font-size:14px;font-weight:700">Pick your team</label>
     <div class="teamPick" id="teamPick">
       <button data-team="0" style="background:#c62828" class="on">RED</button>
       <button data-team="1" style="background:#1565c0">BLUE</button>
       <button data-team="2" style="background:#2e7d32">GREEN</button>
       <button data-team="3" style="background:#f9a825">YELLOW</button>
+      <button data-team="4" style="background:#00acc1">AQUA</button>
+      <button data-team="5" style="background:#f5f5f5;color:#333;text-shadow:none">WHITE</button>
+      <button data-team="6" style="background:#ec407a">PINK</button>
+      <button data-team="7" style="background:#757575">GRAY</button>
     </div>
+    <button class="bigbtn" id="btnSolo">PLAY — 2v2v2v2 vs BOTS</button>
+    <div class="hint" id="soloHint"></div>
     <div class="row"><label>Bots</label>
       <div class="seg" id="botDiff">
         <button data-d="0">Easy</button><button data-d="1" class="on">Normal</button><button data-d="2">Hard</button>
@@ -302,12 +330,22 @@
     <div class="row"><label>Stick size</label>
       <input type="range" class="stickSlider" min="115" max="190" step="5" value="150" aria-label="Joystick size">
       <span class="setVal stickVal">150</span></div>
-    <button class="bigbtn" id="btnSolo">PLAY — 2v2v2v2 vs BOTS</button>
-    <div class="hint">Hypixel-style 2v2v2v2: you + a bot teammate vs 3 bot teams. Iron &amp; gold at base, diamonds on the side islands, emeralds at mid. Protect your bed, break theirs!</div>
   </div>
 
   <div class="panel hidden" id="paneMp">
     <div class="row"><label>Your name</label><input type="text" class="name" id="mpName" maxlength="14" value="Mason"></div>
+    <label style="font-size:14px;font-weight:700">Game mode <span style="color:#90a4ae">(host picks)</span></label>
+    <div class="modePick">
+      <button data-mode="1v1">1v1<small>DUEL</small></button>
+      <button data-mode="2v2">2v2<small>DOUBLES</small></button>
+      <button data-mode="3v3">3v3<small>TRIOS</small></button>
+      <button data-mode="4v4">4v4<small>SQUADS</small></button>
+      <button data-mode="2v2v2v2" class="on">2v2v2v2<small>4 TEAMS</small></button>
+      <button data-mode="3v3v3v3">3v3v3v3<small>4 TEAMS</small></button>
+      <button data-mode="4v4v4v4">4v4v4v4<small>4 TEAMS</small></button>
+      <button data-mode="solo8">SOLO<small>8 TEAMS</small></button>
+      <button data-mode="2x8">2v2&times;8<small>8 TEAMS OF 2</small></button>
+    </div>
     <button class="bigbtn blue" id="btnCreate">CREATE ROOM</button>
     <div class="row"><input type="text" id="joinCode" maxlength="6" inputmode="numeric" placeholder="6-DIGIT CODE">
       <button class="bigbtn orange" id="btnJoin" style="width:auto;margin:0;padding:13px 18px">JOIN</button></div>
@@ -321,12 +359,13 @@
       <button class="bigbtn hidden" id="btnStartMp">START GAME</button>
       <button class="bigbtn grey" id="btnLeaveMp">LEAVE ROOM</button>
     </div>
-    <div class="hint">Friends open this same game, tap MULTIPLAYER, and join with your code. Each player gets their own team; bots fill the rest.</div>
+    <div class="hint">Friends open this same game, tap MULTIPLAYER, and join with your code. Players spread across the teams (1v1 = you vs one friend); bots fill every empty slot.</div>
   </div>
 
   <div class="panel hidden" id="paneHelp">
     <div class="hint">
       <b>Goal:</b> your bed lets you respawn. Break enemy beds, then knock out their whole team. Last team alive wins.<br><br>
+      <b>Modes:</b> 1v1 duel, 2v2, 3v3, 4v4 (two bases facing off), 2v2v2v2 / 3v3v3v3 / 4v4v4v4 (four teams), 8-team Solo, and 2v2v2v2v2v2v2v2 (eight teams of two, 16 players). The map grows with the mode; bots fill every slot you don't.<br><br>
       <b>Resources:</b> iron &amp; gold spawn at your base. Diamonds on the side islands buy team upgrades. Emeralds at mid buy the best gear.<br><br>
       <b>Shop:</b> two villagers at your base — Item Shop and Team Upgrades (diamonds). Exact Hypixel prices: Wool 4 iron, Stone Sword 10 iron, Chainmail 30 iron, TNT 4 gold, Fireball 40 iron, Sharpness 8 diamonds…<br><br>
       <b>Hotbar:</b> tap a slot to select it, tap it again to cycle items in that slot (blocks, explosives, utility, potions). Q cycles on computer, Tab shows teams.<br><br>
@@ -444,12 +483,42 @@ var SFX={
 
 /* ================= constants ================= */
 var TEAMS=[
-  {name:"RED",   color:0xd32f2f, css:"#ef5350", wool:"wool0", bed:"bed0", dir:[0,-1]},
-  {name:"BLUE",  color:0x1976d2, css:"#42a5f5", wool:"wool1", bed:"bed1", dir:[1,0]},
-  {name:"GREEN", color:0x388e3c, css:"#66bb6a", wool:"wool2", bed:"bed2", dir:[0,1]},
-  {name:"YELLOW",color:0xf9a825, css:"#ffee58", wool:"wool3", bed:"bed3", dir:[-1,0]}
+  {name:"RED",   color:0xd32f2f, css:"#ef5350", wool:"wool0", bed:"bed0"},
+  {name:"BLUE",  color:0x1976d2, css:"#42a5f5", wool:"wool1", bed:"bed1"},
+  {name:"GREEN", color:0x388e3c, css:"#66bb6a", wool:"wool2", bed:"bed2"},
+  {name:"YELLOW",color:0xf9a825, css:"#ffee58", wool:"wool3", bed:"bed3"},
+  {name:"AQUA",  color:0x00acc1, css:"#4dd0e1", wool:"wool4", bed:"bed4"},
+  {name:"WHITE", color:0xf5f5f5, css:"#ffffff", wool:"wool5", bed:"bed5"},
+  {name:"PINK",  color:0xec407a, css:"#f48fb1", wool:"wool6", bed:"bed6"},
+  {name:"GRAY",  color:0x757575, css:"#bdbdbd", wool:"wool7", bed:"bed7"}
 ];
-var BASE_R=32, DIA_R=21;
+/* Game modes. 2-team modes face off across mid with diamond islands on the
+   sides; 4/8-team modes ring the bases around mid with diamond islands
+   between bases. Map radius/island size grow with player count. */
+var MODES=[
+  {id:"1v1",label:"1v1",teams:2,per:1,baseR:23,diaR:14,midR:8,islandR:6.8,
+   desc:"1v1 duel: just you vs one bot, bases facing each other across mid. Diamonds on the side islands, emeralds at mid. First bed down loses!"},
+  {id:"2v2",label:"2v2",teams:2,per:2,baseR:27,diaR:16,midR:8.5,islandR:7.2,
+   desc:"2v2: you + a bot teammate vs a bot pair, bases facing off. Diamonds on the sides, emeralds at mid."},
+  {id:"3v3",label:"3v3",teams:2,per:3,baseR:30,diaR:18,midR:9,islandR:7.8,
+   desc:"3v3: two teams of three facing off across a bigger map. Coordinate the rush, guard the bed."},
+  {id:"4v4",label:"4v4",teams:2,per:4,baseR:32,diaR:19,midR:9.5,islandR:8.2,
+   desc:"4v4: Hypixel squads — two teams of four, big bases, diamond sides, emerald mid."},
+  {id:"2v2v2v2",label:"2v2v2v2",teams:4,per:2,baseR:32,diaR:21,midR:9.5,islandR:7.4,
+   desc:"Hypixel-style 2v2v2v2: you + a bot teammate vs 3 bot teams. Iron & gold at base, diamonds on the side islands, emeralds at mid."},
+  {id:"3v3v3v3",label:"3v3v3v3",teams:4,per:3,baseR:34,diaR:22,midR:9.5,islandR:7.8,
+   desc:"3v3v3v3: four teams of three (12 players) on a bigger ring map."},
+  {id:"4v4v4v4",label:"4v4v4v4",teams:4,per:4,baseR:36,diaR:23,midR:10,islandR:8.2,
+   desc:"4v4v4v4: four full squads, 16 players. Chaos everywhere — protect your bed!"},
+  {id:"solo8",label:"8-TEAM SOLO",teams:8,per:1,baseR:36,diaR:25,midR:9.5,islandR:6.8,
+   desc:"Solo: 8 bases in a ring, everyone for themselves, just like Hypixel solo. Watch both neighbors!"},
+  {id:"2x8",label:"2v2v2v2v2v2v2v2",teams:8,per:2,baseR:38,diaR:26,midR:10,islandR:7.4,
+   desc:"2v2v2v2v2v2v2v2: eight teams of two in a big ring — 16 players, 8 beds. The full Hypixel lobby!"}
+];
+var curMode=MODES[4]; /* default 2v2v2v2 */
+function modeById(id){for(var i=0;i<MODES.length;i++)if(MODES[i].id===id)return MODES[i];return MODES[4];}
+function teamCount(){return curMode.teams;}
+function perTeam(){return curMode.per;}
 var SWORD_DMG=[4,5,6,7], SWORD_NAME=["Wooden Sword","Stone Sword","Iron Sword","Diamond Sword"];
 var ARMOR_RED=[0.12,0.28,0.44,0.6], ARMOR_NAME=["Leather Armor","Chainmail","Iron Armor","Diamond Armor"];
 var BOW_NAME=["Bow","Bow","Power Bow","Punch Bow"];
@@ -463,8 +532,11 @@ var BLOCKS={
   cobble:{hard:1.7,tool:"pick"},planks:{hard:1.1,tool:"axe"},log:{hard:1.2,tool:"axe"},
   leaves:{hard:0.18,tool:null},endstone:{hard:2.6,tool:"pick"},obsidian:{hard:14,tool:"pick"},
   wool0:{hard:0.35,tool:"shears"},wool1:{hard:0.35,tool:"shears"},wool2:{hard:0.35,tool:"shears"},wool3:{hard:0.35,tool:"shears"},
+  wool4:{hard:0.35,tool:"shears"},wool5:{hard:0.35,tool:"shears"},wool6:{hard:0.35,tool:"shears"},wool7:{hard:0.35,tool:"shears"},
   clay0:{hard:1.3,tool:"pick"},clay1:{hard:1.3,tool:"pick"},clay2:{hard:1.3,tool:"pick"},clay3:{hard:1.3,tool:"pick"},
+  clay4:{hard:1.3,tool:"pick"},clay5:{hard:1.3,tool:"pick"},clay6:{hard:1.3,tool:"pick"},clay7:{hard:1.3,tool:"pick"},
   bed0:{hard:0.45,tool:null},bed1:{hard:0.45,tool:null},bed2:{hard:0.45,tool:null},bed3:{hard:0.45,tool:null},
+  bed4:{hard:0.45,tool:null},bed5:{hard:0.45,tool:null},bed6:{hard:0.45,tool:null},bed7:{hard:0.45,tool:null},
   glass:{hard:0.3,tool:null},sand:{hard:0.45,tool:null},diaOre:{hard:2.2,tool:"pick"},emeOre:{hard:2.2,tool:"pick"},
   ladder:{hard:0.4,tool:"axe"},sponge:{hard:0.5,tool:null},water:{hard:0.2,tool:null},
   stonebrick:{hard:1.8,tool:"pick"},quartz:{hard:1.4,tool:"pick"}
@@ -567,11 +639,13 @@ function updateSun(){
 }
 
 /* ================= textures / atlas ================= */
-var TILE=64,ATLAS_N=6; /* 6x6 tiles */
+var TILE=64,ATLAS_N=8; /* 8x8 tiles (8 team colors) */
 var TILES={grass_top:0,grass_side:1,dirt:2,stone:3,cobble:4,planks:5,log_side:6,log_top:7,leaves:8,endstone:9,
   obsidian:10,wool0:11,wool1:12,wool2:13,wool3:14,bed_top0:15,bed_top1:16,bed_top2:17,bed_top3:18,bed_side:19,
   glass:20,sand:21,diaOre:22,emeOre:23,bed_end:24,
-  clay0:25,clay1:26,clay2:27,clay3:28,ladder:29,sponge:30,water:31,stonebrick:32,quartz:33};
+  clay0:25,clay1:26,clay2:27,clay3:28,ladder:29,sponge:30,water:31,stonebrick:32,quartz:33,
+  wool4:34,wool5:35,wool6:36,wool7:37,bed_top4:38,bed_top5:39,bed_top6:40,bed_top7:41,
+  clay4:42,clay5:43,clay6:44,clay7:45};
 var atlasTex=null;
 function makeAtlas(){
   var c=document.createElement("canvas");c.width=c.height=TILE*ATLAS_N;var g=c.getContext("2d");
@@ -600,10 +674,12 @@ function makeAtlas(){
   tile(TILES.endstone,function(){fill("#dde3a1");speckle(["#ccd28c","#e9eeb5","#c2c97e"],110);});
   tile(TILES.obsidian,function(){fill("#1d1430");speckle(["#2a1d45","#150e24","#37255c"],90);});
   var woolCols=[["#c62828","#a51f1f","#e53935"],["#1565c0","#0f4f96","#1e88e5"],
-                ["#2e7d32","#226126","#43a047"],["#f9a825","#d68c10","#fdd835"]];
-  for(var wi=0;wi<4;wi++)(function(wi){tile(TILES["wool"+wi],function(){fill(woolCols[wi][0]);
+                ["#2e7d32","#226126","#43a047"],["#f9a825","#d68c10","#fdd835"],
+                ["#00acc1","#00838f","#26c6da"],["#f5f5f5","#e0e0e0","#ffffff"],
+                ["#ec407a","#c2185b","#f48fb1"],["#757575","#616161","#9e9e9e"]];
+  for(var wi=0;wi<8;wi++)(function(wi){tile(TILES["wool"+wi],function(){fill(woolCols[wi][0]);
     speckle([woolCols[wi][1],woolCols[wi][2]],120);});})(wi);
-  for(var bi=0;bi<4;bi++)(function(bi){tile(TILES["bed_top"+bi],function(){
+  for(var bi=0;bi<8;bi++)(function(bi){tile(TILES["bed_top"+bi],function(){
     fill(woolCols[bi][0]);speckle([woolCols[bi][1],woolCols[bi][2]],50);
     px(0,0,16,5,"#f5f5f5");px(1,1,14,3,"#e0e0e0");px(0,5,16,1,"#8d6e63");});})(bi);
   tile(TILES.bed_side,function(){fill("#8d6e63");px(0,0,16,4,"#a1887f");px(0,12,16,4,"#6d4c41");
@@ -618,8 +694,9 @@ function makeAtlas(){
     [[3,3],[10,6],[5,11],[12,12],[8,2]].forEach(function(p){px(p[0],p[1],2,2,"#4dd0e1");px(p[0],p[1],1,1,"#b2ebf2");});});
   tile(TILES.emeOre,function(){fill("#7d7d7d");speckle(["#6f6f6f","#8c8c8c"],80);
     [[4,4],[11,8],[6,12]].forEach(function(p){px(p[0],p[1],2,2,"#00c853");px(p[0],p[1],1,1,"#69f0ae");});});
-  var clayCols=[["#b04a44","#9c3f3a"],["#4a6fb5","#3f5f9c"],["#4a8a52","#3f7546"],["#c9a13b","#b08c30"]];
-  for(var ci=0;ci<4;ci++)(function(ci){tile(TILES["clay"+ci],function(){fill(clayCols[ci][0]);
+  var clayCols=[["#b04a44","#9c3f3a"],["#4a6fb5","#3f5f9c"],["#4a8a52","#3f7546"],["#c9a13b","#b08c30"],
+                ["#4a9aa8","#3f8494"],["#d8d8d8","#c4c4c4"],["#c46a8a","#ad5a78"],["#8a8a8a","#747474"]];
+  for(var ci=0;ci<8;ci++)(function(ci){tile(TILES["clay"+ci],function(){fill(clayCols[ci][0]);
     speckle([clayCols[ci][1]],60);g.strokeStyle="rgba(0,0,0,.25)";g.lineWidth=3;g.strokeRect(1,1,62,62);});})(ci);
   tile(TILES.ladder,function(){fill("#7a5c33");speckle(["#6b4f2a"],40);
     g.fillStyle="#8d6e63";g.fillRect(8,0,9,TILE);g.fillRect(47,0,9,TILE);
@@ -715,9 +792,10 @@ function tree(x,z){
   blocks.set(bkey(x,6,z),"leaves");
 }
 function genWorld(){
+  var M=curMode;
   blocks.clear();blockDiffs=[];diffSeq=0;generators=[];teamBase=[];shopSpots=[];diaIslands=[];
   /* center island (mid): 4 emerald generators like a Hypixel map */
-  island(0.5,0.5,9.5,"grass",8);
+  island(0.5,0.5,M.midR,"grass",8);
   for(var x=-4;x<=4;x++)for(var z=-4;z<=4;z++)if(Math.hypot(x,z)<=4.4)blocks.set(bkey(x,0,z),"stonebrick");
   [[4,0],[-4,0],[0,4],[0,-4]].forEach(function(o){
     blocks.set(bkey(o[0],0,o[1]),"quartz");
@@ -725,10 +803,15 @@ function genWorld(){
     generators.push({x:o[0]+0.5,y:2.6,z:o[1]+0.5,type:"emerald",team:-1,timer:rand(6,16),cap:2});
   });
   blocks.set(bkey(0,1,0),"obsidian");blocks.set(bkey(0,2,0),"emeOre");
-  tree(-6,-5);tree(5,6);tree(6,-6);tree(-6,6);
-  /* diamond islands */
-  [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(s){
-    var cx=s[0]*DIA_R*0.7071,cz=s[1]*DIA_R*0.7071;
+  [[-6,-5],[5,6],[6,-6],[-6,6]].forEach(function(o){
+    if(getBlock(o[0],0,o[1])==="grass"&&!getBlock(o[0],1,o[1]))tree(o[0],o[1]);});
+  /* diamond islands: sides for 2-team, between bases for ring modes */
+  var diaAngles=[];
+  if(M.teams===2)diaAngles=[Math.PI/2,Math.PI*1.5];               /* east + west */
+  else if(M.teams===4)diaAngles=[0.25,0.75,1.25,1.75].map(function(k){return k*Math.PI;});
+  else diaAngles=[0.125,0.625,1.125,1.625].map(function(k){return k*Math.PI;}); /* 8 teams: 4 gens */
+  diaAngles.forEach(function(a){
+    var cx=0.5+Math.sin(a)*M.diaR,cz=0.5-Math.cos(a)*M.diaR;
     island(cx,cz,3.6,"grass",5);
     var bx=Math.floor(cx),bz=Math.floor(cz);
     blocks.set(bkey(bx,0,bz),"quartz");
@@ -736,19 +819,30 @@ function genWorld(){
     diaIslands.push({x:cx,z:cz});
     generators.push({x:bx+0.5,y:2.4,z:bz+0.5,type:"diamond",team:-1,timer:rand(4,12),cap:4});
   });
-  /* team islands */
-  TEAMS.forEach(function(tm,ti){
-    var cx=tm.dir[0]*BASE_R+0.5,cz=tm.dir[1]*BASE_R+0.5;
-    island(cx,cz,7.4,"grass",7);
+  /* team islands, ringed around mid (2 teams = facing each other).
+     Base layout is built in a local frame: a = steps toward mid,
+     b = steps sideways, rounded to blocks — so diagonal bases on the
+     8-team ring get the same shop/gen/bed layout as axis bases. */
+  for(var ti=0;ti<M.teams;ti++){
+    var tm=TEAMS[ti],ang=ti*Math.PI*2/M.teams;
+    var out={x:Math.sin(ang),z:-Math.cos(ang)};
+    var inward={x:-out.x,z:-out.z};
+    var side={x:-out.z,z:out.x};
+    var cx=0.5+out.x*M.baseR,cz=0.5+out.z*M.baseR;
+    island(cx,cz,M.islandR,"grass",7);
     var bx=Math.floor(cx),bz=Math.floor(cz);
-    var inward={x:-tm.dir[0],z:-tm.dir[1]};
-    var side={x:Math.abs(tm.dir[1]),z:Math.abs(tm.dir[0])};
+    var L=function(a,b){return {x:Math.round(bx+inward.x*a+side.x*b),
+                                 z:Math.round(bz+inward.z*a+side.z*b)};};
     /* spawn pad */
-    for(var dx=-1;dx<=1;dx++)for(var dz=-1;dz<=1;dz++)
-      blocks.set(bkey(bx+inward.x*2+dx,0,bz+inward.z*2+dz),tm.wool);
-    /* bed at back of island, two blocks along inward axis */
-    var bedBack={x:bx+tm.dir[0]*3,z:bz+tm.dir[1]*3}; /* outward = back of the island */
-    var bedFront={x:bedBack.x+inward.x,z:bedBack.z+inward.z};
+    for(var da=1;da<=3;da++)for(var db=-1;db<=1;db++){
+      var pc=L(da,db);blocks.set(bkey(pc.x,0,pc.z),tm.wool);}
+    /* bed at back of island, straight two blocks pointing toward mid */
+    var bedBack=L(-3,0);
+    var bedDir=Math.abs(inward.x)>=Math.abs(inward.z)?
+      {x:inward.x>0?1:-1,z:0}:{x:0,z:inward.z>0?1:-1};
+    var bedFront={x:bedBack.x+bedDir.x,z:bedBack.z+bedDir.z};
+    blocks.set(bkey(bedBack.x,0,bedBack.z),"grass");
+    blocks.set(bkey(bedFront.x,0,bedFront.z),"grass");
     blocks.set(bkey(bedBack.x,1,bedBack.z),tm.bed);
     blocks.set(bkey(bedFront.x,1,bedFront.z),tm.bed);
     /* pre-built wool defense shell (bots maintain it) */
@@ -756,9 +850,7 @@ function genWorld(){
     defCells.forEach(function(c){if(!getBlock(c.x,c.y,c.z))blocks.set(bkey(c.x,c.y,c.z),tm.wool);});
     /* shop + generator flank the spawn runway, one step ahead of spawn,
        so both are a short turn away and impossible to miss */
-    var shop={x:bx+side.x*2+inward.x*5,z:bz+side.z*2+inward.z*5};
-    var upg={x:bx+side.x*4+inward.x*4,z:bz+side.z*4+inward.z*4};
-    var gen={x:bx-side.x*2+inward.x*5,z:bz-side.z*2+inward.z*5};
+    var shop=L(5,2),upg=L(4,4),gen=L(5,-2);
     blocks.set(bkey(shop.x,1,shop.z),"planks"); /* shopkeeper stands on top, fully visible */
     blocks.set(bkey(upg.x,1,upg.z),"stonebrick");
     blocks.set(bkey(shop.x,0,shop.z),"stonebrick");
@@ -766,25 +858,29 @@ function genWorld(){
     blocks.set(bkey(gen.x,1,gen.z),"cobble");
     blocks.set(bkey(gen.x,0,gen.z),tm.wool);
     /* team-colored runway from spawn to the island edge: bridge this way */
-    for(var rw=3;rw<=6;rw++)blocks.set(bkey(bx+inward.x*rw,0,bz+inward.z*rw),tm.wool);
+    for(var rw=3;rw<=Math.floor(M.islandR)-1;rw++){
+      var rc=L(rw,0);if(getBlock(rc.x,0,rc.z))blocks.set(bkey(rc.x,0,rc.z),tm.wool);}
     /* a tree on every base island */
-    var treeX=bx-side.x*4-inward.x*2,treeZ=bz-side.z*4-inward.z*2;
-    if(getBlock(treeX,0,treeZ)&&!getBlock(treeX,1,treeZ))tree(treeX,treeZ);
+    var tc=L(-2,-4);
+    if(getBlock(tc.x,0,tc.z)&&!getBlock(tc.x,1,tc.z))tree(tc.x,tc.z);
     /* decorative pillars */
-    [[4,4],[-4,-4]].forEach(function(o){
-      var px2=bx+side.x*o[0]+inward.x*o[1]*0+ (tm.dir[0]?o[1]:0), pz2=bz+side.z*o[0]+(tm.dir[1]?o[1]:0);
-      if(getBlock(px2,0,pz2)){blocks.set(bkey(px2,1,pz2),"cobble");blocks.set(bkey(px2,2,pz2),tm.wool);}
+    [[-1,4],[-1,-4]].forEach(function(o){
+      var pp=L(o[0],o[1]);
+      if(getBlock(pp.x,0,pp.z)&&!getBlock(pp.x,1,pp.z)){
+        blocks.set(bkey(pp.x,1,pp.z),"cobble");blocks.set(bkey(pp.x,2,pp.z),tm.wool);}
     });
-    var base={team:ti,cx:cx,cz:cz,spawn:{x:bx+inward.x*2+0.5,y:1.01,z:bz+inward.z*2+0.5},
+    var sp=L(2,0);
+    var base={team:ti,cx:cx,cz:cz,spawn:{x:sp.x+0.5,y:1.01,z:sp.z+0.5},
       bedBack:bedBack,bedFront:bedFront,bedCenter:{x:(bedBack.x+bedFront.x)/2+0.5,y:1.5,z:(bedBack.z+bedFront.z)/2+0.5},
       shop:{x:shop.x+0.5,y:1,z:shop.z+0.5},upg:{x:upg.x+0.5,y:1,z:upg.z+0.5},
       gen:{x:gen.x+0.5,y:2.3,z:gen.z+0.5},
-      genStand:{x:gen.x+0.5+side.x*1.3,z:gen.z+0.5+side.z*1.3},inward:inward,defCells:defCells};
+      genStand:{x:gen.x+0.5+side.x*1.3,z:gen.z+0.5+side.z*1.3},
+      inward:inward,side:side,out:out,defCells:defCells};
     teamBase.push(base);shopSpots.push(base.shop);
     generators.push({x:gen.x+0.5,y:2.3,z:gen.z+0.5,type:"iron",team:ti,timer:0.6,cap:48});
     generators.push({x:gen.x+0.5,y:2.3,z:gen.z+0.5,type:"gold",team:ti,timer:5,cap:16});
     generators.push({x:gen.x+0.5,y:2.3,z:gen.z+0.5,type:"emerald",team:ti,timer:40,cap:4}); /* Molten Forge only */
-  });
+  }
   resetChunks();
 }
 function bedDefenseCells(ti,bb,bf){
@@ -994,7 +1090,7 @@ function heldItemMesh(kind,team){
     box(0.04,0.12,0.04,0x4e342e,0,0.26,0);}
   else if(kind==="kb"){box(0.06,0.62,0.06,0x8d6e63,0,0.18,0,0.25);box(0.1,0.12,0.1,0xd7ab63,0.08,0.46,0);}
   else if(kind==="shears"){box(0.04,0.4,0.02,0xeceff1,-0.05,0.2,0,0.3);box(0.04,0.4,0.02,0xeceff1,0.05,0.2,0,-0.3);}
-  else if(kind==="clay"){box(0.3,0.3,0.3,[0xb04a44,0x4a6fb5,0x4a8a52,0xc9a13b][team],0,0.08,0);}
+  else if(kind==="clay"){box(0.3,0.3,0.3,[0xb04a44,0x4a6fb5,0x4a8a52,0xc9a13b,0x4a9aa8,0xd8d8d8,0xc46a8a,0x8a8a8a][team],0,0.08,0);}
   else if(kind==="glass"){box(0.3,0.3,0.3,0xc4e6f5,0,0.08,0);}
   else if(kind==="obsidian"){box(0.3,0.3,0.3,0x241640,0,0.08,0);}
   else if(kind==="ladder"){box(0.05,0.5,0.04,0x8d6e63,-0.11,0.12,0);box(0.05,0.5,0.04,0x8d6e63,0.11,0.12,0);
@@ -1356,12 +1452,12 @@ function blockAtFeetAhead(p,dx,dz){
 /* ================= game state ================= */
 var G={mode:"menu", /* menu | solo | host | guest */
   running:false,paused:false,time:0,players:[],me:null,bedAlive:[true,true,true,true],
-  upgrades:[null,null,null,null],items:[],projectiles:[],tnts:[],feed:[],winner:-1,bedThreat:[-99,-99,-99,-99],
+  upgrades:[],items:[],projectiles:[],tnts:[],feed:[],winner:-1,bedThreat:[-99,-99,-99,-99,-99,-99,-99,-99],
   mobs:[],dragons:[],sponges:[],waters:[],waterTick:0,coins:0,
   eventsDone:{},diff:1,myTeam:0,stats:{kills:0,beds:0},shake:0,slowmo:0};
 function freshUpgrades(){
   var out=[];
-  for(var i=0;i<4;i++)out.push({sharp:0,prot:0,haste:0,forge:0,heal:0,dragon:0,traps:[]});
+  for(var i=0;i<8;i++)out.push({sharp:0,prot:0,haste:0,forge:0,heal:0,dragon:0,traps:[]});
   return out;
 }
 G.upgrades=freshUpgrades();
@@ -1452,7 +1548,7 @@ function spawnGenVisuals(){
     m.castShadow=true;var g=new THREE.Group();g.add(m);return g;
   }
   /* team iron+gold generators */
-  TEAMS.forEach(function(tm,ti){
+  for(var ti=0;ti<teamCount();ti++)(function(tm,ti){
     var gen=teamBase[ti].gen,grp=new THREE.Group();
     var iron=ingot(0xf2f2f2);iron.position.set(gen.x-0.42,2.75,gen.z);
     var gold=ingot(0xffc400);gold.position.set(gen.x+0.42,3.15,gen.z);
@@ -1485,7 +1581,7 @@ function spawnGenVisuals(){
         new THREE.MeshLambertMaterial({color:flowerCols[randi(0,3)]}));
       head.position.set(fx,1.42,fz);decorGroup.add(head);
     }
-  });
+  })(TEAMS[ti],ti);
   /* diamond islands */
   diaIslands.forEach(function(d,i){
     var grp=new THREE.Group();
@@ -1519,7 +1615,7 @@ function updateGenVisuals(dt){
   });
 }
 function spawnShopNpcs(){
-  TEAMS.forEach(function(tm,ti){
+  for(var ti=0;ti<teamCount();ti++)(function(tm,ti){
     [["shop","ITEM SHOP","#ffd740"],["upg","TEAM UPGRADES","#4dd0e1"]].forEach(function(cfg){
       var s=teamBase[ti][cfg[0]];
       var model=buildModel(ti,0,ti*3+(cfg[0]==="upg"?2:1));
@@ -1529,7 +1625,7 @@ function spawnShopNpcs(){
       var tag=labelSprite(cfg[1],cfg[2],0.68);tag.position.set(s.x,4.45,s.z);scene.add(tag);
       shopNpcs.push({grp:model.grp,tag:tag,model:model,team:ti,phase:rand(0,6),kind:cfg[0]});
     });
-  });
+  })(TEAMS[ti],ti);
 }
 
 /* ================= feed / announce ================= */
@@ -1660,7 +1756,7 @@ function teamAlive(t){
 function checkWin(){
   if(G.winner>=0||!G.running)return;
   var alive=[];
-  for(var t=0;t<4;t++)if(teamAlive(t))alive.push(t);
+  for(var t=0;t<teamCount();t++)if(teamAlive(t))alive.push(t);
   if(alive.length===1)endMatch(alive[0]);
   else if(alive.length===0)endMatch(G.myTeam);
 }
@@ -1773,6 +1869,7 @@ function blockColor(type){
     leaves:0x3d7a28,endstone:0xdde3a1,obsidian:0x2a1d45,glass:0xc8ebff,sand:0xdcd29b,
     ladder:0x8d6e63,sponge:0xd8c93a,water:0x2456d8,stonebrick:0x7d7d7d,quartz:0xece5da,
     clay0:0xb04a44,clay1:0x4a6fb5,clay2:0x4a8a52,clay3:0xc9a13b,
+    clay4:0x4a9aa8,clay5:0xd8d8d8,clay6:0xc46a8a,clay7:0x8a8a8a,
     diaOre:0x4dd0e1,emeOre:0x00c853}[type]||0x999999;
 }
 function breakBlock(p,x,y,z,type){
@@ -1786,7 +1883,7 @@ function breakBlock(p,x,y,z,type){
   }
   setBlock(x,y,z,null);
   if(p&&G.bedThreat){ /* mining near a bed alerts its defenders */
-    for(var bt=0;bt<4;bt++){
+    for(var bt=0;bt<teamCount();bt++){
       if(bt===p.team||!G.bedAlive[bt])continue;
       var bc=teamBase[bt].bedCenter;
       if(Math.abs(x+0.5-bc.x)<3.4&&Math.abs(z+0.5-bc.z)<3.4)G.bedThreat[bt]=G.time;
@@ -1826,7 +1923,7 @@ function tryBridgePlace(p,kind){
   return tryPlaceAt(p,Math.floor(p.x),by,Math.floor(p.z),kind);
 }
 function tryPlaceAt(p,x,y,z,kind){
-  if(y>MAX_BUILD_Y||Math.abs(x)>46||Math.abs(z)>46){
+  if(y>MAX_BUILD_Y||Math.abs(x)>60||Math.abs(z)>60){
     if(p.isLocal){announce("Build limit reached!","","#ff8a80");SFX.deny();}
     return false;
   }
@@ -2071,7 +2168,7 @@ function dragonMesh(team){
   return g;
 }
 function spawnDragons(){
-  for(var t=0;t<4;t++){
+  for(var t=0;t<teamCount();t++){
     if(!teamAlive(t))continue;
     var count=1+G.upgrades[t].dragon;
     for(var i=0;i<count;i++){
@@ -2119,7 +2216,7 @@ function updateDragons(dt){
                                    -(Math.sin(d.angle+0.1)*d.radius-d.z));
       if(d.swoopT<=0){
         var targets=[];
-        for(var t=0;t<4;t++)if(t!==d.team&&teamAlive(t))targets.push(t);
+        for(var t=0;t<teamCount();t++)if(t!==d.team&&teamAlive(t))targets.push(t);
         if(targets.length){
           var tt=targets[randi(0,targets.length-1)];
           var prey=null;
@@ -2142,7 +2239,7 @@ var TRAP_NAMES={blind:"It's a Trap!",alarm:"Alarm Trap",fatigue:"Miner Fatigue T
   counter:"Counter-Offensive Trap"};
 function checkTraps(p){
   if(!p.alive||p.trapCd>0||(p.fx&&p.fx.milk>0))return;
-  for(var t=0;t<4;t++){
+  for(var t=0;t<teamCount();t++){
     if(t===p.team||!G.bedAlive[t])continue;
     var up=G.upgrades[t];
     if(!up.traps||!up.traps.length)continue;
@@ -2402,8 +2499,9 @@ function shopIcon(kind,p){
   var sh=WOOL_SHADES[p.team];
   switch(kind){
     case "wool":return cubeIcon(sh[0],sh[1],sh[2]);
-    case "clay":return cubeIcon(["#c05a52","#5a80c4","#5a9a62","#d8b24a"][p.team],
-      ["#b04a44","#4a6fb5","#4a8a52","#c9a13b"][p.team],["#8a3833","#38568a","#38663e","#9a7a28"][p.team]);
+    case "clay":return cubeIcon(["#c05a52","#5a80c4","#5a9a62","#d8b24a","#5aabb8","#e8e8e8","#d47a9a","#9a9a9a"][p.team],
+      ["#b04a44","#4a6fb5","#4a8a52","#c9a13b","#4a9aa8","#d8d8d8","#c46a8a","#8a8a8a"][p.team],
+      ["#8a3833","#38548c","#38663f","#9c7c2c","#386a76","#ababab","#9c526e","#666666"][p.team]);
     case "glass":return cubeIcon("#e3f4fc","#c4e6f5","#9fcbe8",
       '<path d="M14 34 L32 12" stroke="#fff" stroke-width="3"/>');
     case "endstone":return cubeIcon("#e9eeb5","#dde3a1","#b9c078");
@@ -2611,7 +2709,11 @@ function teamPower(team){
 }
 function teammateOf(p){
   var best=null;
-  G.players.forEach(function(q){if(q!==p&&q.team===p.team&&!q.finalDead)best=q;});
+  G.players.forEach(function(q){
+    if(q===p||q.team!==p.team||q.finalDead)return;
+    if(q.isBot&&(!best||!best.isBot))best=q;
+    else if(!best)best=q;
+  });
   return best;
 }
 function pickTargetTeam(p){
@@ -2623,7 +2725,7 @@ function pickTargetTeam(p){
     ai.goalTeam=mate.ai.goalTeam;return ai.goalTeam;
   }
   var best=-1,bs=1e9;
-  for(var t=0;t<4;t++){
+  for(var t=0;t<teamCount();t++){
     if(t===p.team||!teamAlive(t))continue;
     var d=Math.hypot(p.x-teamBase[t].cx,p.z-teamBase[t].cz);
     var score=d*0.55+defenseStrength(t)*1.9+teamPower(t)*2.6;
@@ -2663,12 +2765,14 @@ function defenseBlocks(p){
 function botBuy(p){
   var ai=p.ai;botInit(p);
   var rush=p.role!=="defend";
+  var solo=perTeam()===1; /* lone wolf: rush AND layer the bed */
+  var defendBuy=!rush||(solo&&ai.attacks>=1);
   var up=G.upgrades[p.team];
   var rules=[
     /* emeralds: diamond gear, pearl, invis, obsidian */
     [function(){return p.inv.armor<3&&p.res.emerald>=6;},"armor4"],
     [function(){return p.inv.sword<3&&p.res.emerald>=4&&(p.inv.armor>=2||p.res.emerald>=10);},"sword3"],
-    [function(){return !rush&&p.inv.obsidian<4&&p.res.emerald>=4&&G.time<300;},"obsidian"],
+    [function(){return defendBuy&&p.inv.obsidian<4&&p.res.emerald>=4&&G.time<300;},"obsidian"],
     [function(){return rush&&p.inv.pearl<1&&p.res.emerald>=4&&ai.attacks>=2;},"pearl"],
     [function(){return rush&&p.inv.potInvis<1&&p.res.emerald>=2&&ai.attacks>=1;},"potInvis"],
     [function(){return rush&&p.inv.potJump<1&&p.res.emerald>=1&&ai.attacks>=2;},"potJump"],
@@ -2684,10 +2788,10 @@ function botBuy(p){
       ["trapAlarm","trapFatigue","trapCounter"][up.traps.length%3]],
     [function(){return up.dragon<1&&p.res.diamond>=5&&G.time>420;},"upDragon"],
     /* defender layers: end stone / glass / clay / wood */
-    [function(){return !rush&&p.inv.endstone<12&&G.time<240;},"endstone"],
-    [function(){return !rush&&p.inv.glass<8&&G.time>60&&G.time<260;},"glass"],
-    [function(){return !rush&&p.inv.clay<16&&missingDefense(p.team).length>3&&G.time<200;},"clay"],
-    [function(){return !rush&&p.inv.planks<16&&missingDefense(p.team).length>2&&G.time<220;},"wood"],
+    [function(){return defendBuy&&p.inv.endstone<12&&G.time<240;},"endstone"],
+    [function(){return defendBuy&&p.inv.glass<8&&G.time>60&&G.time<260;},"glass"],
+    [function(){return defendBuy&&p.inv.clay<16&&missingDefense(p.team).length>3&&G.time<200;},"clay"],
+    [function(){return defendBuy&&p.inv.planks<16&&missingDefense(p.team).length>2&&G.time<220;},"wood"],
     /* iron opening: wool, sword, wool, tools */
     [function(){return p.inv.wool<32;},"wool"],
     [function(){return p.inv.sword<1;},"sword1"],
@@ -2704,7 +2808,7 @@ function botBuy(p){
     [function(){return p.inv.gapple<1&&p.res.gold>=3&&(p.inv.sword>=2||p.res.gold>=10);},"gapple"],
     [function(){return rush&&p.inv.milk<1&&p.res.gold>=4&&ai.attacks>=2;},"milk"],
     [function(){return p.inv.armor<2&&p.res.gold>=12;},"armor3"],
-    [function(){return !rush&&p.inv.bowTier<1&&p.res.gold>=12&&G.time>70&&(p.inv.armor>=2||p.res.gold>=24);},"bow"],
+    [function(){return defendBuy&&p.inv.bowTier<1&&p.res.gold>=12&&G.time>70&&(p.inv.armor>=2||p.res.gold>=24);},"bow"],
     [function(){return !rush&&p.inv.bowTier<2&&p.res.gold>=24&&G.time>160;},"bow2"],
     [function(){return p.inv.bow&&p.inv.arrows<24&&p.res.gold>=2&&(p.inv.armor>=2||p.res.gold>=14);},"arrows"],
     [function(){return p.inv.pick<3&&p.inv.pick>=0&&G.time>110&&(p.inv.armor>=2||p.res.gold>=18);},"pick"],
@@ -2712,8 +2816,8 @@ function botBuy(p){
     /* late iron sinks: fireball, bedbug, defender, tower */
     [function(){return !rush&&p.inv.wool<48&&G.time>55;},"wool"],
     [function(){return p.inv.fireball<1&&p.res.iron>=40&&G.time>55&&ai.attacks>=1;},"fireball"],
-    [function(){return !rush&&p.inv.bedbug<1&&p.res.iron>=30&&G.time>90;},"bedbug"],
-    [function(){return !rush&&p.inv.defender<1&&p.res.iron>=120&&G.time>130;},"defender"],
+    [function(){return defendBuy&&p.inv.bedbug<1&&p.res.iron>=30&&G.time>90;},"bedbug"],
+    [function(){return defendBuy&&p.inv.defender<1&&p.res.iron>=120&&G.time>130;},"defender"],
     [function(){return rush&&p.inv.tower<1&&p.res.iron>=24&&ai.attacks>=2&&G.time>120;},"tower"],
     [function(){return !p.inv.shears&&G.time>90;},"shears"],
     [function(){return p.inv.pick<0;},"pick"],
@@ -2732,7 +2836,10 @@ function botBuy(p){
 function loadoutReady(p){
   var cfg=botCfg(),ai=p.ai;
   if(p.inv.sword<1)return false;
-  if(ai.attacks===0)return p.inv.wool>=cfg.rushWool&&G.time>=cfg.rushDelay;
+  if(ai.attacks===0){
+    var needWool=curMode.id==="1v1"?32:cfg.rushWool; /* duel map is tighter */
+    return p.inv.wool>=needWool&&G.time>=cfg.rushDelay;
+  }
   if(p.inv.wool<48)return false;
   if(G.time>70&&ai.stateT<38&&!(p.inv.pick>=0&&p.inv.shears&&p.inv.axe>=0))return false;
   if(ai.attacks>=3&&G.time>150&&ai.stateT<38&&p.inv.tnt<1&&p.inv.fireball<1)return false;
@@ -2756,7 +2863,7 @@ function segCost(ax,az,bx,bz){
 function planRoute(p,dest,destKey){
   var ai=p.ai;
   var nodes=[];
-  for(var t=0;t<4;t++)nodes.push({key:"base"+t,x:teamBase[t].cx,z:teamBase[t].cz});
+  for(var t=0;t<teamCount();t++)nodes.push({key:"base"+t,x:teamBase[t].cx,z:teamBase[t].cz});
   diaIslands.forEach(function(d,i){nodes.push({key:"dia"+i,x:d.x,z:d.z});});
   nodes.push({key:"mid",x:0.5,z:0.5});
   var N=nodes.length,START=N,DEST=N+1;
@@ -2785,7 +2892,8 @@ function planRoute(p,dest,destKey){
   var route=[],cur=DEST;
   while(cur>0&&cur!==START){route.unshift({x:pts[cur].x,z:pts[cur].z});cur=prev[cur];}
   if(!route.length)route=[{x:dest.x,z:dest.z}];
-  ai.route=route;ai.routeI=0;ai.routeKey=destKey;ai.replanT=4;
+  ai.route=route;ai.routeI=0;ai.routeKey=destKey;
+  ai.replanT=G.players.length>12?6.5:4;
 }
 function routeWaypoint(p,dest,destKey,dt){
   var ai=p.ai;
@@ -2871,7 +2979,8 @@ function travelTo(p,dt,dest,destKey,speedMul,opts){
   if(!opts.direct){
     ai.pathT=(ai.pathT||0)-dt;
     if(ai.pathKey!==destKey||ai.pathT<=0){
-      ai.path=findSupportPath(p,dest);ai.pathI=0;ai.pathKey=destKey;ai.pathT=5;
+      ai.path=findSupportPath(p,dest);ai.pathI=0;ai.pathKey=destKey;
+      ai.pathT=G.players.length>12?9:5;
     }
     if(ai.path&&ai.path.length){
       var pathLen=ai.path.length;
@@ -2902,7 +3011,7 @@ function travelTo(p,dt,dest,destKey,speedMul,opts){
 }
 function genStandPoint(p){
   var base=teamBase[p.team];
-  var side={x:Math.abs(base.inward.z),z:Math.abs(base.inward.x)};
+  var side=base.side||{x:Math.abs(base.inward.z),z:Math.abs(base.inward.x)};
   var off=p.role==="defend"?0.75:-0.5;
   return {x:base.gen.x+side.x*0.85+base.inward.x*off,
           z:base.gen.z+side.z*0.85+base.inward.z*off};
@@ -2929,7 +3038,11 @@ function decideNext(p){
     }
     setBotState(p,"guard");return;
   }
-  /* rusher */
+  /* rusher (solo: patch the bed defense between attacks) */
+  if(perTeam()===1&&ai.attacks>=1&&G.bedAlive[p.team]&&
+     missingDefense(p.team).length>2&&defenseBlocks(p)>0){
+    setBotState(p,"build");return;
+  }
   if(p.hp<11||!loadoutReady(p)){setBotState(p,"gather");return;}
   if(G.diff>0&&G.time>140&&G.time-ai.lastEmeRun>100&&(p.inv.sword<3||p.inv.armor<3)&&p.inv.wool>=48){
     ai.lastEmeRun=G.time;ai.afterCollect="return";ai.collectT=20;
@@ -3024,7 +3137,7 @@ function botThink(p){
       else if(ai.stateT>55&&p.inv.wool>=32&&p.inv.sword>=1){decideNext(p);return;}
       return;
     case "guard":case "build":
-      if(p.role!=="defend"){decideNext(p);return;}
+      if(p.role!=="defend"&&perTeam()!==1){decideNext(p);return;}
       var mate2=teammateOf(p);
       if(mate2&&mate2.isBot&&(mate2.ai.state==="bedbreak"||
          (mate2.ai.state==="attack"&&G.time>130&&missingDefense(p.team).length===0))){
@@ -3264,7 +3377,10 @@ function updateBot(p,dt){
   if(!p.alive)return;
   ai.stateT+=dt;ai.bowCd-=dt;ai.fireCd-=dt;
   ai.think-=dt;
-  if(ai.think<=0){ai.think=rand(cfg.think[0],cfg.think[1])/ai.skill;botThink(p);}
+  if(ai.think<=0){
+    var budget=G.players.length>12?1.6:G.players.length>8?1.3:1;
+    ai.think=rand(cfg.think[0],cfg.think[1])*budget/ai.skill;botThink(p);
+  }
   var speedMul=cfg.speed*(0.97+ai.skill*0.03);
   var base=teamBase[p.team];
   switch(ai.state){
@@ -3605,34 +3721,48 @@ function applyInput(p,dt,speedMul){
 
 /* ================= match flow ================= */
 function startMatch(config){
-  /* config: {mode, myTeam, humans:[{name,team,remoteId}], fillBots, diff} */
+  /* config: {mode, gameMode, myTeam, humans:[{name,team,remoteId}], fillBots, diff} */
+  curMode=modeById(config.gameMode||curMode.id);
   clearDynamic();
   genWorld();
-  G.mode=config.mode;G.myTeam=config.myTeam;G.diff=config.diff!==undefined?config.diff:G.diff;
-  G.running=true;G.paused=false;G.time=0;G.winner=-1;G.bedAlive=[true,true,true,true];
-  G.upgrades=freshUpgrades();G.feed=[];G.eventsDone={};G.stats={kills:0,beds:0};G.bedThreat=[-99,-99,-99,-99];
+  G.mode=config.mode;G.myTeam=clamp(config.myTeam|0,0,teamCount()-1);
+  G.diff=config.diff!==undefined?config.diff:G.diff;
+  G.running=true;G.paused=false;G.time=0;G.winner=-1;
+  G.bedAlive=[];for(var bi=0;bi<teamCount();bi++)G.bedAlive.push(true);
+  G.upgrades=freshUpgrades();G.feed=[];G.eventsDone={};G.stats={kills:0,beds:0};
+  G.bedThreat=[];for(var bj=0;bj<teamCount();bj++)G.bedThreat.push(-99);
   G.coins=0;teamsSig="";
   G.players=[];nextId=1;
   var usedNames={};
   function botName(){var n;do{n=BOT_NAMES[randi(0,BOT_NAMES.length-1)];}while(usedNames[n]);usedNames[n]=1;return n;}
-  var humans=config.humans||[{name:config.myName||"Mason",team:config.myTeam}];
-  var slotsPerTeam=[0,0,0,0];
+  var humans=(config.humans||[{name:config.myName||"Mason",team:G.myTeam}])
+    .slice(0,teamCount()*perTeam());
+  var slotsPerTeam=[];for(var si=0;si<teamCount();si++)slotsPerTeam.push(0);
+  var ROLES=["rush","defend","rush","defend"];
+  function spawnOffset(team,slot){
+    var base=teamBase[team],off=(slot-(perTeam()-1)/2)*1.15;
+    return {x:base.spawn.x+base.side.x*off,z:base.spawn.z+base.side.z*off};
+  }
   humans.forEach(function(h){
-    var isLocal=(config.mode!=="host"&&h.team===config.myTeam&&!h.remoteId)||
+    h.team=clamp(h.team|0,0,teamCount()-1);
+    if(slotsPerTeam[h.team]>=perTeam()){ /* overflow: first team with room */
+      for(var ft=0;ft<teamCount();ft++)if(slotsPerTeam[ft]<perTeam()){h.team=ft;break;}
+    }
+    var isLocal=(config.mode!=="host"&&h.team===G.myTeam&&!h.remoteId)||
                 (config.mode==="host"&&!h.remoteId);
-    var p=makePlayer(h.name,h.team,false,isLocal,"rush");
-    var hsp=teamBase[h.team].spawn;p.x=hsp.x;p.z=hsp.z;
+    var p=makePlayer(h.name,h.team,false,isLocal,ROLES[slotsPerTeam[h.team]]||"rush");
+    var hsp=spawnOffset(h.team,slotsPerTeam[h.team]);p.x=hsp.x;p.z=hsp.z;
+    p.px=p.rx=p.x;p.pz=p.rz=p.z;
     p.remoteId=h.remoteId||null;
     if(isLocal)G.me=p;
     G.players.push(p);slotsPerTeam[h.team]++;
   });
   if(config.fillBots!==false){
-    for(var t=0;t<4;t++){
-      while(slotsPerTeam[t]<2){
-        var role=slotsPerTeam[t]===0?"rush":"defend";
-        var bp=makePlayer(botName(),t,true,false,role);
-        var inw=teamBase[t].inward;
-        bp.x-=inw.z*1.4;bp.z-=inw.x*1.4; /* generator side of the pad, out of your face */
+    for(var t=0;t<teamCount();t++){
+      while(slotsPerTeam[t]<perTeam()){
+        var bp=makePlayer(botName(),t,true,false,ROLES[slotsPerTeam[t]]||"rush");
+        var bsp=spawnOffset(t,slotsPerTeam[t]);bp.x=bsp.x;bp.z=bsp.z;
+        bp.px=bp.rx=bp.x;bp.pz=bp.rz=bp.z;
         G.players.push(bp);slotsPerTeam[t]++;
       }
     }
@@ -3648,8 +3778,9 @@ function startMatch(config){
   $("respawn").classList.add("hidden");
   closeShop();renderFeed();renderTeams();renderHotbar();renderRes();renderHearts();
   resetControls();showCtrlHint();
-  announce("BED WARS","Protect your bed and destroy the enemy beds!","#ffe082");
-  feedMsg('<span style="color:#ffff55"><b>Bed Wars</b></span> <span style="color:#aaaaaa">2v2v2v2 — protect your bed!</span>');
+  announce("BED WARS",curMode.label+" — protect your bed and destroy the enemy beds!","#ffe082");
+  feedMsg('<span style="color:#ffff55"><b>Bed Wars</b></span> <span style="color:#aaaaaa">'+
+    curMode.label+' — protect your bed!</span>');
   SFX.level();
   updateHeldView();
 }
@@ -3714,11 +3845,11 @@ function simStep(dt){
         announce(e[2]+"!",e[3],"#ff5555");SFX.bed();
         feedMsg('<span style="color:#ff5555"><b>'+e[2]+"</b></span> — "+e[3]);
       }
-      if(e[1]==="bedBreak"){for(var t=0;t<4;t++)if(G.bedAlive[t])destroyBed(t,null);}
+      if(e[1]==="bedBreak"){for(var t=0;t<teamCount();t++)if(G.bedAlive[t])destroyBed(t,null);}
       if(e[1]==="suddenDeath")spawnDragons();
       if(e[1]==="gameEnd"&&G.winner<0){
         var best=-1,bs=-1;
-        for(var gt=0;gt<4;gt++){
+        for(var gt=0;gt<teamCount();gt++){
           if(!teamAlive(gt))continue;
           var score=G.players.filter(function(q){return q.team===gt&&!q.finalDead;}).length*100+
             G.players.filter(function(q){return q.team===gt;})
@@ -3829,7 +3960,8 @@ function renderTeams(){
     Math.floor(G.time)+","+G.coins+","+(ev?ev[1]:"");
   if(sig===teamsSig)return;teamsSig=sig;
   $("teams").innerHTML="";$("timer").textContent="";
-  var rows=TEAMS.map(function(tm,t){
+  $("sidebar").classList.toggle("many",teamCount()>4);
+  var rows=TEAMS.slice(0,teamCount()).map(function(tm,t){
     var alive=G.players.filter(function(p){return p.team===t&&!p.finalDead;}).length;
     var icon,iconCol;
     if(G.bedAlive[t]){icon="✔";iconCol="#55ff55";}
@@ -3841,7 +3973,7 @@ function renderTeams(){
   }).join("");
   $("sidebar").innerHTML=
     '<div class="sbTitle">BED WARS</div>'+
-    '<div class="sbDim">2v2v2v2 • '+fmtTime(G.time)+"</div>"+
+    '<div class="sbDim">'+curMode.label+' • '+fmtTime(G.time)+"</div>"+
     (ev?'<div class="sbEv">'+ev[2].replace(" Generators","")+" "+(ev[3].indexOf("Tier")===0?ev[3].replace("Tier ",""):"")+
       ' in <span style="color:#55ff55">'+fmtTime(ev[0]-G.time)+"</span></div>"
       :'<div class="sbEv" style="color:#ff5555">SUDDEN DEATH</div>')+
@@ -3851,7 +3983,7 @@ function renderTeams(){
 }
 function renderTabList(){
   var html='<div style="color:#ffff55;text-align:center"><b>BED WARS</b></div>';
-  for(var t=0;t<4;t++){
+  for(var t=0;t<teamCount();t++){
     html+='<div style="color:'+TEAMS[t].css+'"><b>'+TEAMS[t].name+"</b> "+
       (G.bedAlive[t]?'<span style="color:#55ff55">✔ bed</span>':'<span style="color:#ff5555">✖ bed</span>')+"</div>";
     G.players.filter(function(p){return p.team===t;}).forEach(function(p){
@@ -3883,7 +4015,9 @@ function slotName(p,slot){
 /* hand-drawn Minecraft-style item icons (SVG): isometric blocks, diagonal tools */
 var TIER_COL=["#b08a4f","#9e9e9e","#eceff1","#4dd0e1"];
 var WOOL_SHADES=[["#e53935","#c62828","#8e1414"],["#1e88e5","#1565c0","#0d3f73"],
-  ["#43a047","#2e7d32","#1b4d1e"],["#fdd835","#f9a825","#b26a00"]];
+  ["#43a047","#2e7d32","#1b4d1e"],["#fdd835","#f9a825","#b26a00"],
+  ["#26c6da","#00acc1","#006978"],["#ffffff","#f5f5f5","#bdbdbd"],
+  ["#f48fb1","#ec407a","#ad1457"],["#9e9e9e","#757575","#424242"]];
 function cubeIcon(top,left,right,extra){
   return '<svg viewBox="0 0 48 48"><polygon points="24,5 42,14 24,23 6,14" fill="'+top+'"/>'+
     '<polygon points="6,14 24,23 24,43 6,34" fill="'+left+'"/>'+
@@ -4667,7 +4801,8 @@ var BROKERS=["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt
 var mp={client:null,connected:false,code:null,isHost:false,myId:"p"+Math.random().toString(36).slice(2,9),
   name:"Mason",ready:false,roster:[],brokerIdx:0,presenceTimer:null,snapTimer:0,inputTimer:0,
   pendingEvents:[],lastDiffSent:0,actionSeq:{attack:0,place:0},buyQueue:[],started:false,
-  hostInputs:{},guestSnap:null,guestPrev:null,guestSnapT:0,fillBots:true};
+  hostInputs:{},guestSnap:null,guestPrev:null,guestSnapT:0,fillBots:true,gameMode:"2v2v2v2"};
+function mpCapacity(){var m=modeById(mp.gameMode);return m.teams*m.per;}
 function mpTopic(sub){return "bedwars-muse/"+mp.code+"/"+sub;}
 function mpStatus(txt){$("mpStatus").textContent=txt;}
 function mpConnect(code,isHost,cb){
@@ -4728,11 +4863,14 @@ function mpPublishRoster(){
   var list=Object.keys(lobbySeen).map(function(k){return lobbySeen[k];})
     .filter(function(p){return now-p.t<6500;})
     .sort(function(a,b){return (b.host?1:0)-(a.host?1:0);})
-    .slice(0,4);
-  /* assign teams by join order */
-  list.forEach(function(p,i){p.team=i;});
+    .slice(0,mpCapacity());
+  /* spread players across teams by join order (1v1: host vs guest,
+     2v2: 1st+3rd vs 2nd+4th, solo: everyone their own team) */
+  var m=modeById(mp.gameMode);
+  list.forEach(function(p,i){p.team=i%m.teams;});
   mp.roster=list;
-  mp.client.publish(mpTopic("roster"),JSON.stringify({players:list,fillBots:mp.fillBots}),true);
+  mp.client.publish(mpTopic("roster"),
+    JSON.stringify({players:list,fillBots:mp.fillBots,gameMode:mp.gameMode}),true);
   renderLobby();
 }
 function renderLobby(){
@@ -4745,7 +4883,9 @@ function renderLobby(){
       ' — <span style="color:'+TEAMS[p.team].css+'">'+TEAMS[p.team].name+"</span> "+
       (p.ready?'<span style="color:#69f0ae">READY ✓</span>':'<span style="color:#b0bec5">not ready</span>')+"</div>";
   }).join("");
-  var empty=4-mp.roster.length;
+  html='<div style="color:#ffe082"><b>'+modeById(mp.gameMode).label+'</b> — '+
+    mpCapacity()+' players</div>'+html;
+  var empty=mpCapacity()-mp.roster.length;
   if(empty>0)html+='<div style="color:#90a4ae">'+empty+" empty slot"+(empty>1?"s":"")+
     (mp.fillBots?" — bots will fill in 🤖":"")+"</div>";
   $("lobbyList").innerHTML=html||"Waiting for players…";
@@ -4761,19 +4901,29 @@ function mpOnMessage(topic,payload){
     if(typeof data.id==="string"&&data.id!==mp.myId)lobbySeen[data.id]=data;
     mpPublishRoster();
   }else if(sub==="roster"&&!mp.isHost){
-    mp.roster=(data.players||[]).slice(0,4).map(function(pl,i){
+    mp.gameMode=modeById(data.gameMode).id;
+    var rm=modeById(mp.gameMode);
+    mp.roster=(data.players||[]).slice(0,mpCapacity()).map(function(pl,i){
       return {id:String(pl.id||""),name:cleanName(pl.name),ready:!!pl.ready,
-        host:!!pl.host,team:clamp(pl.team|0,0,3)};});
+        host:!!pl.host,team:clamp(pl.team|0,0,rm.teams-1)};});
     mp.fillBots=data.fillBots;
     $("fillBots").checked=!!data.fillBots;
+    if(curMode.id!==mp.gameMode){ /* host changed mode: sync picker + map preview */
+      curMode=modeById(mp.gameMode);
+      if(!G.running){clearDynamic();genWorld();rebuildWorldMesh();spawnShopNpcs();spawnGenVisuals();}
+    }
+    syncModePickers();
     renderLobby();
   }else if(sub==="start"&&!mp.isHost&&data.matchId!==mp.lastMatchId){
     mp.started=true;mp.lastMatchId=data.matchId;guestSeenDiff=0;
     var mine=data.players.filter(function(p){return p.id===mp.myId;})[0];
     if(!mine)return;
-    startMatch({mode:"guest",myTeam:clamp(mine.team|0,0,3),myName:mp.name,fillBots:data.fillBots,
-      humans:data.players.slice(0,4).map(function(p){return {name:cleanName(p.name),
-        team:clamp(p.team|0,0,3),remoteId:p.id===mp.myId?null:String(p.id)};})});
+    mp.gameMode=modeById(data.gameMode).id;
+    var gm=modeById(mp.gameMode);
+    startMatch({mode:"guest",gameMode:mp.gameMode,
+      myTeam:clamp(mine.team|0,0,gm.teams-1),myName:mp.name,fillBots:data.fillBots,
+      humans:data.players.slice(0,mpCapacity()).map(function(p){return {name:cleanName(p.name),
+        team:clamp(p.team|0,0,gm.teams-1),remoteId:p.id===mp.myId?null:String(p.id)};})});
     announce("GO!","Protect your bed!","#69f0ae");
   }else if(sub.indexOf("input/")===0&&mp.isHost){
     mpApplyGuestInput(data);
@@ -4797,8 +4947,10 @@ function mpStartAsHost(){
   mpPublishRoster();
   var players=mp.roster.map(function(p){return {id:p.id,name:p.name,team:p.team};});
   mp.started=true;
-  mp.client.publish(mpTopic("start"),JSON.stringify({players:players,fillBots:mp.fillBots,matchId:Date.now()}),true);
-  startMatch({mode:"host",myTeam:0,myName:mp.name,fillBots:mp.fillBots,
+  mp.client.publish(mpTopic("start"),
+    JSON.stringify({players:players,fillBots:mp.fillBots,gameMode:mp.gameMode,matchId:Date.now()}),true);
+  startMatch({mode:"host",gameMode:mp.gameMode,myTeam:players[0]?players[0].team:0,
+    myName:mp.name,fillBots:mp.fillBots,
     humans:players.map(function(p){return {name:p.name,team:p.team,
       remoteId:p.id===mp.myId?null:p.id};})});
   mp.lastDiffSent=0;
@@ -4952,6 +5104,29 @@ function mpApplySnapshot(snap){
 
 /* ================= menu wiring ================= */
 var pickedTeam=0;
+function syncModePickers(){
+  Array.prototype.forEach.call(document.querySelectorAll(".modePick button"),function(b){
+    b.classList.toggle("on",b.getAttribute("data-mode")===curMode.id);});
+  /* team buttons beyond this mode's team count are off */
+  Array.prototype.forEach.call($("teamPick").children,function(b){
+    b.disabled=+b.getAttribute("data-team")>=teamCount();});
+  if(pickedTeam>=teamCount()){
+    pickedTeam=0;
+    Array.prototype.forEach.call($("teamPick").children,function(b){
+      b.classList.toggle("on",+b.getAttribute("data-team")===0);});
+  }
+  $("btnSolo").textContent="PLAY — "+curMode.label+" vs BOTS";
+  $("soloHint").textContent=curMode.desc+
+    " Protect your bed, break theirs!";
+}
+function pickMode(id){
+  curMode=modeById(id);mp.gameMode=curMode.id;
+  syncModePickers();
+  /* preview the map behind the menu */
+  if(!G.running){clearDynamic();genWorld();rebuildWorldMesh();spawnShopNpcs();spawnGenVisuals();}
+  if(mp.isHost&&mp.connected)mpPublishRoster();
+  else if(mp.connected&&!mp.isHost)renderLobby();
+}
 function segWire(id,attr,cb){
   var el=$(id);
   Array.prototype.forEach.call(el.children,function(btn){
@@ -4982,6 +5157,17 @@ function setupMenu(){
       btn.classList.add("on");pickedTeam=+btn.getAttribute("data-team");audio();
     });
   });
+  Array.prototype.forEach.call(document.querySelectorAll(".modePick button"),function(btn){
+    btn.addEventListener("click",function(){
+      if(mp.connected&&!mp.isHost){
+        mpStatus("The host picks the mode — it's "+modeById(mp.gameMode).label);
+        SFX.deny();return;
+      }
+      audio();tone(700,0.06,"square",0.05);
+      pickMode(btn.getAttribute("data-mode"));
+    });
+  });
+  syncModePickers();
   segWire("botDiff","data-d",function(v){G.diff=+v;});
   segWire("gfxPick","data-g",function(v){gfxMode=v;applyGfx();syncGfxSegs();});
   segWire("gfxPick2","data-g",function(v){gfxMode=v;applyGfx();syncGfxSegs();});
@@ -4990,7 +5176,7 @@ function setupMenu(){
     audio();
     var name=($("playerName").value||"Mason").trim()||"Mason";
     $("mpName").value=name;
-    startMatch({mode:"solo",myTeam:pickedTeam,myName:name,fillBots:true});
+    startMatch({mode:"solo",gameMode:curMode.id,myTeam:pickedTeam,myName:name,fillBots:true});
   });
   $("btnCreate").addEventListener("click",function(){
     audio();
@@ -5030,7 +5216,7 @@ function setupMenu(){
   $("btnRestart").addEventListener("click",function(){
     G.paused=false;$("pause").classList.add("hidden");
     if(G.mode==="host"){mpStartAsHost();}
-    else startMatch({mode:"solo",myTeam:G.myTeam,myName:G.me?G.me.name:"Mason",fillBots:true});
+    else startMatch({mode:"solo",gameMode:curMode.id,myTeam:G.myTeam,myName:G.me?G.me.name:"Mason",fillBots:true});
   });
   $("btnQuit").addEventListener("click",quitToMenu);
   $("btnEndMenu").addEventListener("click",quitToMenu);
@@ -5038,7 +5224,7 @@ function setupMenu(){
     $("endScreen").classList.add("hidden");
     if(G.mode==="host")mpStartAsHost();
     else if(G.mode==="guest")announce("Waiting for host","The host starts the rematch","#ffe082");
-    else startMatch({mode:"solo",myTeam:G.myTeam,myName:G.me?G.me.name:"Mason",fillBots:true});
+    else startMatch({mode:"solo",gameMode:curMode.id,myTeam:G.myTeam,myName:G.me?G.me.name:"Mason",fillBots:true});
   });
 }
 
