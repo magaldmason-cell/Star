@@ -529,7 +529,7 @@
       <b>Resources:</b> iron &amp; gold spawn at your base. Diamonds on the side islands buy team upgrades. Emeralds at mid buy the best gear.<br><br>
       <b>Shop:</b> two villagers at your base — Item Shop and Team Upgrades (diamonds). Exact Hypixel prices: Wool 4 iron, Stone Sword 10 iron, Chainmail 40 iron, Fireball 40 iron, and solo/doubles upgrades are cheaper than 3s/4s (Sharpness 4 diamonds, TNT 4 gold)…<br><br>
       <b>Inventory:</b> tap the <b>BAG</b> button right of your hotbar (or press <b>E</b>) for your full Minecraft inventory — 27 storage slots + 9 hotbar slots + armor. Tap or drag items to move them anywhere, double-tap to quick-move, long-press to split a stack. Items you buy land in storage; <b>you</b> choose what goes in your bar and in what order.<br><br>
-      <b>Potions:</b> Speed, Jump and Invisibility potions are real bottles in your inventory. Put one in your hotbar, select it, then <b>press and hold</b> to drink it (watch the bar fill) — you keep the empty glass bottle, just like Minecraft. Golden apples work the same: hold to eat.<br><br>
+      <b>Potions:</b> Speed, Jump and Invisibility potions are real bottles in your inventory. Put one in your hotbar, select it, then <b>press and hold</b> to drink it (watch the bar fill) — you keep the empty glass bottle, just like Minecraft. Golden apples work the same: hold to eat. <b>Invisibility (30s):</b> your body, armor and name vanish and bots can't see you — but your <b>held item still floats</b> and your footsteps puff particles, so hold an empty slot and sneak past. Attacking or taking damage reveals you for a few seconds. Magic Milk first stops traps from revealing you.<br><br>
       <b>Compass:</b> you spawn with a Hypixel tracker compass in slot 9 — hold it to track the nearest enemy.<br><br><b>Bow:</b> hold to draw, let go to shoot — full draw flies far and hits hard, and you slow down while drawing, just like PE.<br><br><b>Phone (like Minecraft):</b> left stick moves — tilt a little to walk slow, push it far forward (or double-tap forward) to sprint. Drag the right side to look, <b>tap</b> to place a block, <b>hold with wool out</b> to keep placing while you move (bridging!), <b>hold with a sword or tool out</b> to mine or fight. Big button jumps (auto-jump hops up 1-block ledges like PE — toggle in pause), SNEAK crouches so you don't walk off edges while bridging. Tap the hotbar to switch items, tap <b>BAG</b> to arrange your inventory. Look speed and stick size are on the play screen and in pause.<br><br>
       <b>Computer:</b> WASD + mouse (click to lock), Space jump, Shift sprint, hold C to sneak, hold click to mine/attack, right-click to place / hold right-click to drink or eat, 1–9 hotbar, <b>E inventory</b>, F shop, Tab teams.<br><br>
       <b>Watch out:</b> the void kills you, traps guard enemy bases, and the clock is Hypixel's, scaled: Diamond II 2:00, Emerald II 4:00, Diamond III 6:00, Emerald III 8:00, Bed Destruction 10:00, Sudden Death dragons 13:20, Game End 16:40.
@@ -1401,7 +1401,8 @@ function buildModel(team,armorTier,seed){
   box(0.53,0.1,0.28,new THREE.MeshLambertMaterial({
     color:new THREE.Color(TEAMS[team].color).multiplyScalar(0.75)}),0,0.72,0);
   /* arms: skin with team sleeves */
-  var armL=box(0.21,0.66,0.23,skin,-0.37,1.32,0),armR=box(0.21,0.66,0.23,skin,0.37,1.32,0);
+  var armL=box(0.21,0.66,0.23,skin,-0.37,1.32,0),
+      armR=box(0.21,0.66,0.23,skin.clone(),0.37,1.32,0); /* own material: invis fades it alone */
   armL.geometry.translate(0,-0.26,0);armR.geometry.translate(0,-0.26,0);
   box(0.24,0.3,0.26,shirt,0,-0.1,0,armL);
   box(0.24,0.3,0.26,shirt,0,-0.1,0,armR);
@@ -1442,7 +1443,14 @@ function buildModel(team,armorTier,seed){
   setArmor(armorTier);
   /* held item in right hand */
   var hand=new THREE.Group();hand.position.set(0,-0.58,-0.05);armR.add(hand);
+  /* everything invisibility hides: body, armor, sleeves — but NOT the
+     hand group, so the held item floats on its own like Hypixel */
+  var bodyParts=grp.children.filter(function(c){return c!==armR;});
+  armR.children.forEach(function(c){if(c!==hand)bodyParts.push(c);});
+  /* armR itself stays visible (three.js hides children with the parent,
+     which would take the held item too) — syncModel fades its material */
   return {grp:grp,legL:legL,legR:legR,armL:armL,armR:armR,head:head,torso:torso,hand:hand,armorGrp:armorGrp,
+    bodyParts:bodyParts,
     setArmor:setArmor,shirt:shirt,skin:skin,heldKind:null,flash:0};
 }
 var blockMatCache={};
@@ -1821,16 +1829,39 @@ function updateHeld(p){
   hm.rotation.set(-0.55,0.35,0.25); /* tip up and forward, PE style */
   p.model.hand.add(hm);
 }
+/* ---- invisibility (Hypixel rules) ----
+   Body + armor + name tag hidden; the HELD ITEM still floats where
+   your hand is, and footsteps puff particles — hold an empty slot to
+   be truly unseen. Attacking or taking damage reveals you (body,
+   armor and name flash back) for a few seconds. Bots/mobs only
+   perceive you while revealed or if you bump right into them. */
+function isInvis(p){return !!(p&&p.fx&&p.fx.invis>0);}
+function revealPlayer(p,secs){
+  if(isInvis(p))p.fx.revealed=Math.max(p.fx.revealed||0,secs||3);
+}
+function canSeePlayer(viewer,q){
+  if(!isInvis(q)||q.fx.revealed>0)return true;
+  if(!viewer)return false;
+  return Math.hypot(q.x-viewer.x,q.z-viewer.z)<1.7&&Math.abs(q.y-viewer.y)<2;
+}
 function syncModel(p,dt){
   if(!p.model)return;
   var m=p.model;
   var rx=p.rx!==undefined?p.rx:p.x,ry=p.ry!==undefined?p.ry:p.y,rz=p.rz!==undefined?p.rz:p.z;
   m.grp.position.set(rx,ry,rz);
   m.grp.rotation.y=p.yaw;
-  var invis=p.fx&&p.fx.invis>0;
-  m.grp.visible=p.alive&&!p.isLocal&&!invis;
+  var hidden=isInvis(p)&&!(p.fx.revealed>0);
+  m.grp.visible=p.alive&&!p.isLocal; /* group stays up so the held item shows */
+  if(m.bodyParts)for(var bi=0;bi<m.bodyParts.length;bi++)
+    m.bodyParts[bi].visible=!hidden;
+  if(m.armR&&m.armR.material){
+    m.armR.material.transparent=hidden;
+    m.armR.material.opacity=hidden?0:1;
+    m.armR.castShadow=!hidden;
+  }
+  if(m.hand)m.hand.visible=true;
   if(p.nameTag){p.nameTag.position.set(rx,ry+2.25,rz);
-    p.nameTag.visible=p.alive&&!p.isLocal&&(!invis||(p.fx&&p.fx.revealed>0));}
+    p.nameTag.visible=p.alive&&!p.isLocal&&!hidden;}
   var sp=Math.hypot(p.vx,p.vz);
   if(p.alive&&sp>0.4&&p.onGround)p.walkPhase+=dt*sp*2.4;
   var sw=Math.sin(p.walkPhase)*clamp(sp/5,0,1)*0.75;
@@ -2401,13 +2432,19 @@ function renderFeed(){
   $("feed").innerHTML=G.feed.map(function(f){return "<div>"+f.html+"</div>";}).join("");
 }
 var announceTimer=null;
-function announce(big,sub,color){
+function announce(big,sub,color,localOnly){
   var a=$("announce"),s=$("subAnnounce");
   a.textContent=big;a.style.color=color||"#fff";a.style.opacity=1;
   s.textContent=sub||"";s.style.opacity=sub?1:0;
   clearTimeout(announceTimer);
   announceTimer=setTimeout(function(){a.style.opacity=0;s.style.opacity=0;},2600);
-  if(G.mode==="host")mpQueueEvent({k:"announce",big:big,sub:sub||"",color:color||"#fff"});
+  if(G.mode==="host"&&!localOnly)mpQueueEvent({k:"announce",big:big,sub:sub||"",color:color||"#fff"});
+}
+function flashHint(text){
+  var el=$("slotName");if(!el)return;
+  el.textContent=text;el.style.opacity=1;
+  clearTimeout(slotNameTimer);
+  slotNameTimer=setTimeout(function(){el.style.opacity=0;},1600);
 }
 function pName(p){return '<span style="color:'+TEAMS[p.team].css+'">'+escapeHtml(p.name)+"</span>";}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){
@@ -2416,6 +2453,10 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){
 /* ================= combat ================= */
 function damagePlayer(victim,amount,attacker,cause,kx,kz,kbPow){
   if(!victim.alive||G.winner>=0)return;
+  /* Hypixel: landing a hit reveals an invisible attacker, even if the
+     victim's hurt-immunity eats the damage */
+  if(attacker&&attacker!==victim&&
+     (cause==="melee"||cause==="arrow"||cause==="boom"))revealPlayer(attacker,3);
   /* Minecraft hurt immunity: one hit per half second from combat */
   if((cause==="melee"||cause==="arrow"||cause==="mob"||cause==="dragon")&&victim.hurtCd>0)return;
   if(cause==="melee"||cause==="arrow"||cause==="mob"||cause==="dragon")victim.hurtCd=0.5; /* Minecraft half-second immunity */
@@ -2423,7 +2464,7 @@ function damagePlayer(victim,amount,attacker,cause,kx,kz,kbPow){
   amount*= (1-Math.min(red,0.8));
   if(victim.absorb>0){var soaked=Math.min(victim.absorb,amount);victim.absorb-=soaked;amount-=soaked;}
   victim.hp-=amount;victim.hurtT=0.35;
-  if(attacker&&victim.fx&&victim.fx.invis>0)victim.fx.revealed=Math.max(victim.fx.revealed,1.2);
+  if(amount>0)revealPlayer(victim,2); /* taking damage flashes you visible */
   if(victim.model)victim.model.flash=0.18;
   burst(victim.x,victim.y+1.2,victim.z,0xff5252,7,2.2,0.4,6);
   if(kbPow){
@@ -2570,8 +2611,7 @@ function enemyInFront(p,range){
   var e=eyePos(p,_eye),d=lookDir(p,_dir),best=null,bestScore=range;
   G.players.forEach(function(q){
     if(q===p||!q.alive||q.team===p.team)return;
-    if(p.isBot&&q.fx&&q.fx.invis>0&&q.fx.revealed<=0&&
-       Math.hypot(q.x-p.x,q.z-p.z)>3.2)return;
+    if(p.isBot&&!canSeePlayer(p,q))return; /* bots can't swing at what they can't see */
     var nx=clamp(e.x,q.x-P_HALF,q.x+P_HALF),
         ny=clamp(e.y,q.y,q.y+P_HEIGHT),
         nz=clamp(e.z,q.z-P_HALF,q.z+P_HALF);
@@ -2836,7 +2876,7 @@ function drinkItem(p,variant){
   if(p.isLocal){SFX.drink();setTimeout(function(){SFX.burp();},300);
     announce({potSpeed:"Speed II",potJump:"Jump Boost V",potInvis:"Invisibility",milk:"Magic Milk"}[variant],
       variant==="milk"?"Traps won't trigger for 30s":
-      variant==="potInvis"?"30 seconds — armor hidden":"45 seconds","#c4b5fd");
+      variant==="potInvis"?"30 seconds — body + armor hidden, held item shows":"45 seconds","#c4b5fd",true);
     renderHotbar();}
 }
 var USE_TIME=1.6; /* Minecraft drink/eat time */
@@ -2954,7 +2994,7 @@ function updateMobs(dt){
     var target=null,bd=1e9;
     G.players.forEach(function(q){
       if(!q.alive||q.team===m.team)return;
-      if(q.fx&&q.fx.invis>0&&q.fx.revealed<=0)return;
+      if(!canSeePlayer(m,q))return;
       var d=dist2(q.x,q.z,m.x,m.z);
       if(d<bd){bd=d;target=q;}
     });
@@ -3062,7 +3102,7 @@ function updateDragons(dt){
         if(targets.length){
           var tt=targets[randi(0,targets.length-1)];
           var prey=null;
-          G.players.forEach(function(q){if(q.team===tt&&q.alive)prey=q;});
+          G.players.forEach(function(q){if(q.team===tt&&q.alive&&canSeePlayer(null,q))prey=q;});
           if(prey&&Math.random()<0.6){d.tx=prey.x;d.ty=prey.y+1;d.tz=prey.z;}
           else{var bc=teamBase[tt].bedCenter;d.tx=bc.x;d.ty=2.2;d.tz=bc.z;}
           d.swooping=3.2;SFX.roar();
@@ -3874,17 +3914,17 @@ function nearestEnemy(p,maxDist){
   var best=null,bd=maxDist*maxDist;
   G.players.forEach(function(q){
     if(q.team===p.team||!q.alive)return;
-    if(q.fx&&q.fx.invis>0&&q.fx.revealed<=0&&
-       Math.hypot(q.x-p.x,q.z-p.z)>4)return;
+    if(!canSeePlayer(p,q))return; /* invisible = not a target unless revealed/bumped */
     var d=dist2(p.x,p.z,q.x,q.z)+Math.pow(q.y-p.y,2);
     if(d<bd){bd=d;best=q;}
   });
   return best;
 }
-function enemyNearBase(team,radius){
+function enemyNearBase(team,radius,viewer){
   var base=teamBase[team],best=null,bd=radius*radius;
   G.players.forEach(function(q){
     if(q.team===team||!q.alive)return;
+    if(!canSeePlayer(viewer||null,q))return; /* an invisible raider does not trip base defense */
     var d=dist2(q.x,q.z,base.cx,base.cz);
     if(d<bd){bd=d;best=q;}
   });
@@ -4209,12 +4249,12 @@ function botThink(p){
   }
   if(p.role==="defend"&&atBase){
     if(p.inv.defender>0)spawnMobItem(p,"defender");
-    else if(p.inv.bedbug>0&&enemyNearBase(p.team,20))spawnMobItem(p,"bedbug");
+    else if(p.inv.bedbug>0&&enemyNearBase(p.team,20,p))spawnMobItem(p,"bedbug");
   }
   if(ai.state==="attack"&&p.inv.bedbug>0&&foe&&foeDist<9&&foeDist>4&&Math.random()<0.5)
     spawnMobItem(p,"bedbug");
   /* bed defense emergency */
-  var raider=G.bedAlive[p.team]?enemyNearBase(p.team,12.5):null;
+  var raider=G.bedAlive[p.team]?enemyNearBase(p.team,12.5,p):null;
   var threatFresh=G.bedThreat&&G.time-G.bedThreat[p.team]<9;
   if(raider&&(p.role==="defend"||atBase||dist2(p.x,p.z,base.cx,base.cz)<700)){
     if(ai.state!=="fight"||ai.targetId!==raider.id){
@@ -4249,9 +4289,10 @@ function botThink(p){
       }
     }else return;
   }
-  if(ai.state==="fight"){ /* foe gone/dead/far: back to the plan */
+  if(ai.state==="fight"){ /* foe gone/dead/far/invisible: back to the plan */
     var cur=null;G.players.forEach(function(q){if(q.id===ai.targetId)cur=q;});
-    if(!cur||!cur.alive||Math.hypot(cur.x-p.x,cur.z-p.z)>20){
+    if(!cur||!cur.alive||Math.hypot(cur.x-p.x,cur.z-p.z)>20||!canSeePlayer(p,cur)){
+      ai.targetId=0;
       if(p.hp<15&&p.inv.gapple>0&&p.eatCd<=0)eatGapple(p);
       if(p.role==="defend"&&G.bedAlive[p.team]&&G.time<260)setBotState(p,atBase?"guard":"return");
       else if(p.hp<9&&G.bedAlive[p.team])setBotState(p,"return");
@@ -4429,7 +4470,7 @@ function botBedbreak(p,dt,speedMul){
     return;
   }
   var cell=breachCell(p,ai.goalTeam);
-  var defenders=enemyNearBase(ai.goalTeam,9);
+  var defenders=enemyNearBase(ai.goalTeam,9,p);
   /* TNT a strong defense, then back off and rush the hole */
   if(cell&&p.inv.tnt>0&&defenseStrength(ai.goalTeam)>7&&bedDist<5.4&&
      (!defenders||Math.hypot(defenders.x-p.x,defenders.z-p.z)>1.8)){
@@ -4518,6 +4559,7 @@ function updateBot(p,dt){
   switch(ai.state){
     case "fight":{
       var foe=null;G.players.forEach(function(q){if(q.id===ai.targetId)foe=q;});
+      if(foe&&foe.alive&&!canSeePlayer(p,foe))foe=null; /* lost them: they drank invis */
       if(foe&&foe.alive){
         var fd=Math.hypot(foe.x-p.x,foe.z-p.z);
         if(fd>13&&!(p.inv.bow&&fd<27)){
@@ -4531,6 +4573,7 @@ function updateBot(p,dt){
     }
     case "retreat":{
       var rf=null;G.players.forEach(function(q){if(q.id===ai.targetId)rf=q;});
+      if(rf&&!canSeePlayer(p,rf))rf=null;
       var rd=rf&&rf.alive?Math.hypot(rf.x-p.x,rf.z-p.z):1e9;
       if(p.inv.gapple>0&&p.eatCd<=0&&(rd>6.5||p.hp<=5.5))eatGapple(p);
       /* wall off a close chaser with wool */
@@ -4564,7 +4607,7 @@ function updateBot(p,dt){
       var tb=teamBase[ai.goalTeam];
       var bedDist=Math.hypot(p.x-tb.bedCenter.x,p.z-tb.bedCenter.z);
       if(G.bedAlive[ai.goalTeam]&&G.diff>0&&bedDist>4.5&&bedDist<18&&p.inv.wool>=10&&
-         enemyNearBase(ai.goalTeam,15)&&p.y<4.2&&ai.sky!==2){
+         enemyNearBase(ai.goalTeam,15,p)&&p.y<4.2&&ai.sky!==2){
         ai.sky=1;ai.skyT=(ai.skyT||0)+dt;
         if(ai.skyT>8){ai.sky=2;ai.skyT=0;}
         faceToward(p,tb.bedCenter.x,p.y+1.1,tb.bedCenter.z,dt,cfg.face);
@@ -5076,7 +5119,10 @@ function simStep(dt){
     if(p.eatCd>0)p.eatCd-=dt;
     if(p.useT>0)p.useT-=dt;
     if(p.trapCd>0)p.trapCd-=dt;
-    if(p.fx)for(var fk in p.fx)if(p.fx[fk]>0)p.fx[fk]=Math.max(0,p.fx[fk]-dt);
+    if(p.fx)for(var fk in p.fx)if(p.fx[fk]>0){
+      if(fk==="invis"&&p.isLocal&&p.fx[fk]-dt<=0)flashHint("Invisibility expired — you're visible again!");
+      p.fx[fk]=Math.max(0,p.fx[fk]-dt);
+    }
     if(!p.alive){
       if(!p.finalDead&&G.bedAlive[p.team]){
         p.respawnT-=dt;
@@ -5111,9 +5157,12 @@ function simStep(dt){
       burst(p.x,p.y+0.08,p.z,below==="grass"?0x5fae3f:isWool(below)?
         TEAMS[p.team].color:0x9a9a9a,1,0.8,0.45,5);
     }
-    /* invisibility footstep particles (Hypixel tell) */
-    if(p.fx&&p.fx.invis>0&&p.onGround&&Math.hypot(p.vx,p.vz)>1.2&&Math.random()<dt*7)
-      burst(p.x,p.y+0.12,p.z,0xffffff,2,0.5,0.55,1);
+    /* invisibility particles (Hypixel tell): footsteps while moving,
+       faint sparkles even standing still */
+    if(isInvis(p)&&p.onGround&&Math.hypot(p.vx,p.vz)>1.2&&Math.random()<dt*9)
+      burst(p.x,p.y+0.12,p.z,0xe9e4ff,2,0.5,0.55,1);
+    else if(isInvis(p)&&Math.random()<dt*2.5)
+      burst(p.x+rand(-0.3,0.3),p.y+rand(0.4,1.6),p.z+rand(-0.3,0.3),0xc4b5fd,1,0.25,0.7,-0.5);
     if(p.inWater&&!p.wasWater&&p.isLocal)SFX.splash();
     p.wasWater=p.inWater;
     /* fall damage: 1 HP per block past 3, water/ladder safe */
@@ -5864,6 +5913,7 @@ function updateTargetFx(dt){
     var walk=p.onGround?Math.sin(bobPhase)*16*clamp(Math.hypot(p.vx,p.vz)/5,0,1):0;
     $("dollArmL").setAttribute("transform","rotate("+walk+" 10 17)");
     $("paperDoll").style.display=G.running&&p.alive?"block":"none";
+    $("paperDoll").style.opacity=isInvis(p)&&!(p.fx.revealed>0)?0.3:1;
   }
   /* Hypixel compass: hold it to track the nearest enemy */
   var ab=$("actionBar");
@@ -6469,6 +6519,16 @@ function updateCamera(dt){
   }
   var p=G.me;
   viewModel.visible=p.alive;
+  /* your own arm goes ghostly while invisible (item stays solid,
+     exactly what enemies see floating) */
+  var vmGhost=isInvis(p)&&!(p.fx.revealed>0);
+  [vmArm,vmFist].forEach(function(grp){
+    if(!grp)return;
+    grp.traverse(function(o){
+      if(o.material){o.material.transparent=vmGhost;
+        o.material.opacity=vmGhost?0.32:1;}
+    });
+  });
   var sp=Math.hypot(p.vx,p.vz);
   if(p.onGround&&sp>0.5)bobPhase+=dt*sp*1.55;
   /* bob amount eases in/out: toggling it with onGround made the camera
@@ -6957,7 +7017,16 @@ function mpApplySnapshot(snap){
     var wasAlive=p.alive;
     p.hp=sp.hp;p.alive=!!sp.alive;p.finalDead=!!sp.final;
     p.kills=sp.kills;p.finalKills=sp.finalKills||0;p.bedsBroken=sp.beds;p.absorb=sp.absorb||0;
-    if(sp.fx)p.fx=sp.fx;
+    if(sp.fx){
+      if(p===G.me){
+        var wasInvis=p.fx&&p.fx.invis>0,nowInvis=sp.fx.invis>0;
+        if(!wasInvis&&nowInvis)announce("Invisibility",
+          "30 seconds — body + armor hidden, held item shows","#c4b5fd",true);
+        else if(wasInvis&&!nowInvis&&p.alive)
+          flashHint("Invisibility expired — you're visible again!");
+      }
+      p.fx=sp.fx;
+    }
     if(sp.sel&&p!==G.me)p.sel=sp.sel;
     if(sp.swing&&p.swingT<=0)p.swingT=0.28;
     if(sp.slot!==p.slot){p.slot=sp.slot;updateHeld(p);if(p===G.me){updateHeldView();renderHotbar();}}
@@ -6969,7 +7038,19 @@ function mpApplySnapshot(snap){
       tnt:0,fireball:0,gapple:0,pearl:0,egg:0,bedbug:0,defender:0,water:0,milk:0,
       sponge:0,tower:0,potSpeed:0,potJump:0,potInvis:0,compass:1},inv);
     if(sp.bag&&p!==G.me){var cleanBag=sanitizeBag(sp.bag);if(cleanBag)p.bag=cleanBag;}
-    if(p===G.me)reconcileBag(p); /* keep my arrangement, host owns the counts */
+    if(p===G.me){
+      /* keep my arrangement, host owns the counts — but empty bottles/
+         buckets aren't in the count ledger, so mirror any the host
+         left in my bag after a drink */
+      var hostEmpties={glassBottle:0,bucket:0},myEmpties={glassBottle:0,bucket:0};
+      (sp.bag||[]).forEach(function(st){if(st&&hostEmpties[st.id]!==undefined)hostEmpties[st.id]+=st.count;});
+      (p.bag||[]).forEach(function(st){if(st&&myEmpties[st.id]!==undefined)myEmpties[st.id]+=st.count;});
+      reconcileBag(p);
+      ["glassBottle","bucket"].forEach(function(id){
+        var missing=hostEmpties[id]-myEmpties[id];
+        if(missing>0&&p.bag){addToBag(p,id,missing);touchBag(p);}
+      });
+    }
     if(p.model)p.model.heldKind=null;updateHeld(p);
     if(p===G.me)updateHeldView();
     if(p===G.me){
