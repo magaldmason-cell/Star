@@ -741,7 +741,7 @@ var RES={iron:{name:"Iron",css:"#e0e0e0",color:0xd8d8d8},gold:{name:"Gold",css:"
 var BLOCKS={
   grass:{hard:0.55,tool:null},dirt:{hard:0.45,tool:null},stone:{hard:1.6,tool:"pick"},
   cobble:{hard:1.7,tool:"pick"},planks:{hard:1.1,tool:"axe"},log:{hard:1.2,tool:"axe"},
-  leaves:{hard:0.18,tool:null},endstone:{hard:2.6,tool:"pick"},obsidian:{hard:14,tool:"pick"},
+  leaves:{hard:0.18,tool:null},endstone:{hard:2.6,tool:"pick"},obsidian:{hard:30,tool:"pick"},
   wool0:{hard:0.35,tool:"shears"},wool1:{hard:0.35,tool:"shears"},wool2:{hard:0.35,tool:"shears"},wool3:{hard:0.35,tool:"shears"},
   wool4:{hard:0.35,tool:"shears"},wool5:{hard:0.35,tool:"shears"},wool6:{hard:0.35,tool:"shears"},wool7:{hard:0.35,tool:"shears"},
   clay0:{hard:1.3,tool:"pick"},clay1:{hard:1.3,tool:"pick"},clay2:{hard:1.3,tool:"pick"},clay3:{hard:1.3,tool:"pick"},
@@ -758,6 +758,7 @@ function isWool(t){return t&&t.indexOf("wool")===0;}
 
 /* ================= three setup ================= */
 var renderer,scene,camera,sunLight,cloudGroup,viewModel,heldMesh=null;
+var vmScene,vmCamera,vmLayout=null,vmBase={rotZ:0,rotY:0,yOff:0},vmFrame=0;
 var gfxMode="auto",gfxApplied="",pixelRatioCap=1.75,dynPR=1.75,shadowR=46;
 var dynFrameMs=16,dynFrameCount=0;
 function initThree(){
@@ -806,18 +807,29 @@ function initThree(){
       m.position.set(j*rand(2.5,5)-n*1.8,0,rand(-2.5,2.5));cl.add(m);}
     cl.position.set(rand(-130,130),rand(44,58),rand(-130,130));cloudGroup.add(cl);}
   scene.add(cloudGroup);
-  /* view model (held item) */
-  viewModel=new THREE.Group();camera.add(viewModel);scene.add(camera);
-  viewModel.position.set(0.52,-0.5,-0.85);viewModel.rotation.set(0.15,-0.25,0);
+  /* view model (held item): its OWN scene + fixed-FOV camera, rendered
+     as a second pass. The old one rode the main camera, so portrait
+     aspect/FOV stretched it giant and pushed the blade off-screen while
+     the fist sat a fifth of the screen away from the handle. Now the
+     item is sized in screen-height units and anchored by its grip. */
+  vmScene=new THREE.Scene();
+  vmCamera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.01,10);
+  vmScene.add(new THREE.HemisphereLight(0xffffff,0x8a7a5e,1.15));
+  var vmSun=new THREE.DirectionalLight(0xfff6e0,1.1);
+  vmSun.position.set(0.6,1,0.8);vmScene.add(vmSun);
+  viewModel=new THREE.Group();vmScene.add(viewModel);
+  viewModel.position.set(0.1,-0.32,-1);
   onResize();applyGfx(true);
 }
 var baseFov=74,sneakEye=0;
 function onResize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;
+  layoutViewModel();
   baseFov=(camera.aspect<0.7?86:camera.aspect<1?80:74)+SETTINGS.fov;
   camera.fov=baseFov;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);}
 addEventListener("resize",onResize);
+if(window.visualViewport)visualViewport.addEventListener("resize",onResize);
 function applyGfx(force){
   if(!renderer)return;var mode=gfxMode;
   if(mode==="auto"){var small=Math.min(innerWidth,innerHeight)<560;
@@ -1986,16 +1998,21 @@ function movePhysics(p,dt){
     p.inWater=feetBlock==="water"||bodyBlock==="water";
     p.onLadder=feetBlock==="ladder"||bodyBlock==="ladder";
     if(p.inWater){
-      /* Minecraft swimming: slow sink, jump swims up, heavy drag */
-      p.vy+=( (p.input.jump?3.4:-2.6)-p.vy)*Math.min(1,7*sdt);
+      /* Minecraft swimming: gentle sink, jump swims up, heavy drag */
+      p.vy+=( (p.input.jump?2.2:-1.2)-p.vy)*Math.min(1,5*sdt);
       p.vx*=Math.exp(-2.4*sdt);p.vz*=Math.exp(-2.4*sdt);
       if(Math.random()<sdt*6)burst(p.x,p.y+0.4,p.z,0x5b8cff,2,1.1,0.5,3);
     }else if(p.onLadder&&!p.onGround){
-      p.vy=p.input.sneak?0:(p.input.jump||p.input.mz>0.2)?3.4:Math.max(p.vy,-2.4);
-    }else if(!p.onGround){p.vy-=32*sdt;p.vy*=Math.exp(-0.2*sdt);}else p.vy=-1;
-    p.vy=Math.max(p.vy,-60);
-    if(!moveHorizontal(p,"x",p.vx*sdt,wasGround&&p.vy<=0.1))p.vx=0;
-    if(!moveHorizontal(p,"z",p.vz*sdt,wasGround&&p.vy<=0.1))p.vz=0;
+      p.vy=p.input.sneak?0:(p.input.jump||p.input.mz>0.2)?2.4:Math.max(p.vy,-2.4);
+    }else if(!p.onGround){p.vy-=32*sdt;p.vy*=Math.exp(-0.4*sdt);p.fallDist=(p.fallDist||0)+Math.max(0,-p.vy)*sdt;}else p.vy=-1;
+    p.vy=Math.max(p.vy,-78); /* Minecraft terminal velocity */
+    var preSp=Math.hypot(p.vx,p.vz);
+    var hitX=!moveHorizontal(p,"x",p.vx*sdt,wasGround&&p.vy<=0.1);
+    if(hitX)p.vx=0;
+    var hitZ=!moveHorizontal(p,"z",p.vz*sdt,wasGround&&p.vy<=0.1);
+    if(hitZ)p.vz=0;
+    /* Minecraft: sprinting into a wall cancels the sprint */
+    if((hitX||hitZ)&&p.isLocal&&preSp>4.6)sprintLatch=false;
     p.onGround=false;
     var dy=p.vy*sdt;
     var movedY=sweptMove(p,"y",dy);
@@ -2390,7 +2407,7 @@ function damagePlayer(victim,amount,attacker,cause,kx,kz,kbPow){
   if(!victim.alive||G.winner>=0)return;
   /* Minecraft hurt immunity: one hit per half second from combat */
   if((cause==="melee"||cause==="arrow"||cause==="mob"||cause==="dragon")&&victim.hurtCd>0)return;
-  if(cause==="melee"||cause==="arrow"||cause==="mob"||cause==="dragon")victim.hurtCd=0.45;
+  if(cause==="melee"||cause==="arrow"||cause==="mob"||cause==="dragon")victim.hurtCd=0.5; /* Minecraft half-second immunity */
   var red=ARMOR_RED[victim.inv.armor]+G.upgrades[victim.team].prot*0.045;
   amount*= (1-Math.min(red,0.8));
   if(victim.absorb>0){var soaked=Math.min(victim.absorb,amount);victim.absorb-=soaked;amount-=soaked;}
@@ -2400,11 +2417,11 @@ function damagePlayer(victim,amount,attacker,cause,kx,kz,kbPow){
   burst(victim.x,victim.y+1.2,victim.z,0xff5252,7,2.2,0.4,6);
   if(kbPow){
     var len=Math.hypot(kx,kz)||1;
-    victim.vx+=kx/len*kbPow;victim.vz+=kz/len*kbPow;victim.vy=Math.max(victim.vy,4.6);
-    victim.onGround=false;victim.kbT=0.3;
+    victim.vx+=kx/len*kbPow;victim.vz+=kz/len*kbPow;victim.vy=Math.max(victim.vy,4.8);
+    victim.onGround=false;victim.kbT=0.35;
   }
   if(attacker){victim.lastAttacker=attacker;victim.lastAttackT=G.time;}
-  if(victim.isLocal){SFX.hurt();hurtFlash();G.shake=Math.min(0.5,G.shake+0.22);}
+  if(victim.isLocal){SFX.hurt();hurtFlash();G.shake=Math.min(0.5,G.shake+0.12);}
   else if(attacker&&attacker.isLocal){SFX.hit();showHitmark();}
   if(victim.hp<=0)killPlayer(victim,attacker,cause);
 }
@@ -2486,7 +2503,7 @@ function respawnPlayer(p){
   p.inv.sword=0;p.inv.kb=false;
   if(p.inv.pick>=0)p.inv.pick--;
   if(p.inv.axe>=0)p.inv.axe--;
-  p.absorb=0;p.fallPeak=p.y;p.useProg=0;p.useKind=null;
+  p.absorb=0;p.fallPeak=p.y;p.fallDist=0;p.useProg=0;p.useKind=null;
   reconcileBag(p); /* downgraded tools rename in the slot you put them in */
   if(p.isLocal)renderHotbar();
   burst(p.x,p.y+1,p.z,0xffffff,16,2.4,0.6,3);
@@ -2534,18 +2551,25 @@ function destroyBed(team,attacker){
 /* ================= actions: attack / mine / place / use ================= */
 function playerReachTarget(p){
   var e=eyePos(p,_eye),d=lookDir(p,_dir);
-  return raycastBlocks(e.x,e.y,e.z,d.x,d.y,d.z,5.2);
+  return raycastBlocks(e.x,e.y,e.z,d.x,d.y,d.z,5); /* Bedrock block reach */
 }
 function enemyInFront(p,range){
+  /* Minecraft melee reach: 3 blocks from eye to the victim's hitbox
+     edge (the old center-distance + 0.6 tolerance reached ~4) */
   var e=eyePos(p,_eye),d=lookDir(p,_dir),best=null,bestScore=range;
   G.players.forEach(function(q){
     if(q===p||!q.alive||q.team===p.team)return;
     if(p.isBot&&q.fx&&q.fx.invis>0&&q.fx.revealed<=0&&
        Math.hypot(q.x-p.x,q.z-p.z)>3.2)return;
+    var nx=clamp(e.x,q.x-P_HALF,q.x+P_HALF),
+        ny=clamp(e.y,q.y,q.y+P_HEIGHT),
+        nz=clamp(e.z,q.z-P_HALF,q.z+P_HALF);
+    var dist=Math.hypot(nx-e.x,ny-e.y,nz-e.z);
+    if(dist>range||dist>=bestScore)return;
     var cx=q.x-e.x,cy=(q.y+0.95)-e.y,cz=q.z-e.z;
-    var dist=Math.hypot(cx,cy,cz);if(dist>range+0.6)return;
-    var dot=(cx*d.x+cy*d.y+cz*d.z)/(dist||1);
-    if(dot>0.72&&dist<bestScore){bestScore=dist;best=q;}
+    var cd=Math.hypot(cx,cy,cz)||1;
+    var dot=(cx*d.x+cy*d.y+cz*d.z)/cd;
+    if(dot>0.72){bestScore=dist;best=q;}
   });
   return best;
 }
@@ -2555,7 +2579,7 @@ function swing(p){
   /* your bow draws while you hold and fires when you let go (see simStep);
      bots loose at near-full draw */
   if(isBowV(variant)&&p.isLocal&&G.mode!=="guest")return false;
-  p.swingCd=p.isBot?[0.68,0.46,0.36][G.diff]*rand(0.9,1.1)/((p.ai&&p.ai.skill)||1):0.4;
+  p.swingCd=p.isBot?[0.68,0.46,0.36][G.diff]*rand(0.9,1.1)/((p.ai&&p.ai.skill)||1):0.25;
   p.swingT=0.28;
   if(p.isLocal||dist2(p.x,p.z,G.me.x,G.me.z)<400)SFX.swing();
   if(isBowV(variant)){shootBow(p,p.isBot?rand(0.75,1):1);return true;}
@@ -2565,7 +2589,7 @@ function swing(p){
       if(variant==="gapple")eatGapple(p);else drinkItem(p,variant);
       return true;
     }
-    if(!enemyInFront(p,3.4)){
+    if(!enemyInFront(p,3)){
       if(p.isLocal)showUseHint(variant);
       return false;
     } /* tapping an enemy with a bottle/apple in hand still hits them */
@@ -2575,21 +2599,22 @@ function swing(p){
   if(variant==="bedbug"||variant==="defender"){spawnMobItem(p,variant);return true;}
   if(isPlaceItem(variant)){placeBlock(p);return true;}
   /* melee */
-  var victim=enemyInFront(p,3.4);
+  var victim=enemyInFront(p,3);
   if(victim){
     var dmg;
     if(isSwordV(variant))dmg=SWORD_DMG[p.inv.sword]+G.upgrades[p.team].sharp;
     else if(variant==="kb")dmg=1;
     else if(isPickV(variant)||isAxeV(variant)||variant==="shears")dmg=2;
     else dmg=1; /* fists, blocks, bottles — whatever is in your hand */
-    var d=lookDir(p);
-    /* Minecraft: sprint hits knock much further; hitting while falling crits */
+    /* Minecraft: sprint hits knock much further; falling hits crit
+       (never while sprinting, swimming, or on a ladder) */
     var sprintHit=p.input.sprint&&p.input.mz>0.2;
-    var crit=!p.onGround&&p.vy<-1.5;
+    var crit=!p.onGround&&p.vy<-0.5&&!sprintHit&&!p.inWater&&!p.onLadder;
     if(crit){dmg*=1.5;burst(victim.x,victim.y+1.3,victim.z,0xffd740,16,2.6,0.5,5);
       if(p.isLocal)SFX.crit();}
-    damagePlayer(victim,dmg,p,"melee",d.x,d.z,
-      variant==="kb"?11.5:sprintHit?8.6:5.6); /* Knockback Stick = KB II */
+    /* knockback pushes away from the ATTACKER, not along the look ray */
+    damagePlayer(victim,dmg,p,"melee",victim.x-p.x,victim.z-p.z,
+      variant==="kb"?12.5:sprintHit?9:6.2); /* Knockback Stick = KB II */
     if(crit)burst(victim.x,victim.y+1.3,victim.z,0xffffff,10,2.2,0.5,2); /* crit stars */
     if(sprintHit&&p.isLocal){sprintLatch=false;} /* sprint resets on hit, like Minecraft */
     return victim;
@@ -2600,16 +2625,17 @@ function mineSpeed(p,type){
   var mult=1,held=heldVariant(p);
   if(def.tool==="pick"&&isPickV(held))mult=[1.9,2.8,4.2,6][p.inv.pick];
   else if(def.tool==="axe"&&isAxeV(held))mult=[1.9,2.8,4.2,6][p.inv.axe];
-  else if(def.tool==="shears"&&held==="shears")mult=7;
+  else if(def.tool==="shears"&&held==="shears")mult=2.2;
   if(type==="obsidian"&&!(isPickV(held)&&p.inv.pick>=3))mult=0.3; /* needs a diamond pick in hand */
   mult*=1+G.upgrades[p.team].haste*0.45;        /* Maniac Miner */
   if(p.fx&&p.fx.fatigue>0)mult*=0.3;            /* Miner Fatigue trap */
-  if(!p.onGround&&!p.inWater)mult*=0.5;         /* airborne mining penalty */
+  if(!p.onGround)mult*=0.25;                    /* airborne mining penalty */
+  if(p.inWater)mult*=0.25;                      /* underwater mining penalty */
   return mult/def.hard; /* progress per second */
 }
 function updateMining(p,dt){
   if(!p.input.attack||!p.alive||!canMineVariant(heldVariant(p))){p.mineTarget=null;p.mineProg=0;return;}
-  if(enemyInFront(p,3.4)){p.mineTarget=null;p.mineProg=0;return;}
+  if(enemyInFront(p,3)){p.mineTarget=null;p.mineProg=0;return;}
   var hit=playerReachTarget(p);
   if(!hit){p.mineTarget=null;p.mineProg=0;return;}
   var key=hit.x+","+hit.y+","+hit.z;
@@ -2754,11 +2780,11 @@ function shootBow(p,power){
   power=clamp(power===undefined?1:power,0.2,1);
   p.swingT=0.3;
   p.inv.arrows--;reconcileBag(p);
-  var e=eyePos(p,_eye),d=lookDir(p,_dir),spd=10+26*power;
+  var e=eyePos(p,_eye),d=lookDir(p,_dir),spd=8+44*power;
   var mesh=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.06,0.7),
     new THREE.MeshLambertMaterial({color:0xd7ccc8}));
   mesh.position.set(e.x,e.y,e.z);scene.add(mesh);
-  G.projectiles.push({kind:"arrow",x:e.x,y:e.y,z:e.z,vx:d.x*spd,vy:d.y*spd+1.2*power,vz:d.z*spd,
+  G.projectiles.push({kind:"arrow",x:e.x,y:e.y,z:e.z,vx:d.x*spd,vy:d.y*spd+0.25*power,vz:d.z*spd,
     owner:p,mesh:mesh,life:4,tier:p.inv.bowTier||1,power:power});
   if(power>=0.98)burst(e.x+d.x,e.y+d.y,e.z+d.z,0xffffff,6,1.2,0.35,1); /* full-draw crit sparkle */
   if(p.isLocal||dist2(p.x,p.z,G.me.x,G.me.z)<600)SFX.bow();
@@ -3109,7 +3135,7 @@ function updateWaterSponge(dt){
 function updateProjectiles(dt){
   for(var i=G.projectiles.length-1;i>=0;i--){
     var pr=G.projectiles[i];pr.life-=dt;
-    if(pr.kind==="arrow")pr.vy-=17*dt;
+    if(pr.kind==="arrow")pr.vy-=20*dt;
     if(pr.kind==="pearl")pr.vy-=20*dt;
     if(pr.kind==="egg"){pr.vy-=13*dt;
       /* Bridge Egg: lays team wool under its flight path */
@@ -3170,7 +3196,7 @@ function pearlLand(pr,x,y,z){
   if(!p.alive)return;
   burst(p.x,p.y+1,p.z,0x2dd4bf,22,2.4,0.6,3);
   p.x=p.px=p.rx=x;p.y=p.py=p.ry=Math.max(y,0.2);p.z=p.pz=p.rz=z;
-  p.vx=p.vz=0;p.vy=0;p.yOff=0;p.fallPeak=p.y;
+  p.vx=p.vz=0;p.vy=0;p.yOff=0;p.fallPeak=p.y;p.fallDist=0;
   burst(x,y+1,z,0x2dd4bf,26,2.8,0.7,3);
   SFX.teleport();
   damagePlayer(p,4,null,"fall",0,0,0); /* pearl damage */
@@ -4779,11 +4805,11 @@ function applyInput(p,dt,speedMul){
   /* Minecraft speeds: walk 4.3, sprint 5.6, sneak 1.3 m/s */
   var speed=(inp.sneak?1.3:sprinting?5.6:4.3)*(speedMul||1);
   if(p.useProg>0)speed=Math.min(speed,1.3); /* drinking/eating slows you */
-  if(p.bowDraw>0)speed=Math.min(speed,1.9); /* drawing a bow slows you */
+  if(p.bowDraw>0)speed=Math.min(speed,1.6); /* drawing a bow slows you */
   if(p.fx){
     if(p.fx.speed>0)speed*=1.4;                 /* Speed II */
     if(p.fx.slow>0)speed*=0.55;                 /* trap slowness */
-    if(p.inWater)speed*=0.62;                   /* swimming drag */
+    if(p.inWater)speed*=sprinting?0.92:0.62;    /* swim drag; sprint-swim is fast */
   }
   var sin=Math.sin(p.yaw),cos=Math.cos(p.yaw);
   var wx=(-sin*inp.mz)+(cos*inp.mx);
@@ -4792,15 +4818,18 @@ function applyInput(p,dt,speedMul){
   if(len>1){wx/=len;wz/=len;}
   /* snappy ground response, real air control; knockback gets a brief
      window where input doesn't instantly cancel it */
-  var accel=p.onGround?30:3.2; /* Minecraft: grippy ground, momentum-y air */
-  if(p.kbT>0){p.kbT-=dt;accel=Math.min(accel,5.5);}
+  /* Minecraft response: ground friction stops you in ~2 ticks of slide,
+     air control is weak so jumps keep their momentum */
+  var accel=p.onGround?16:1.7;
+  if(p.inWater)accel=Math.min(accel,6);
+  if(p.kbT>0){p.kbT-=dt;accel=Math.min(accel,4);}
   p.vx+=(wx*speed-p.vx)*Math.min(1,accel*dt);
   p.vz+=(wz*speed-p.vz)*Math.min(1,accel*dt);
-  if(p.onGround)p.coyote=0.11;else p.coyote-=dt;
-  if(inp.jump&&!p.prevJump)p.jumpBuf=0.15;else p.jumpBuf-=dt;
+  if(p.onGround)p.coyote=0.08;else p.coyote-=dt;
+  if(inp.jump&&!p.prevJump)p.jumpBuf=0.12;else p.jumpBuf-=dt;
   p.prevJump=!!inp.jump;
   if(p.jumpBuf>0&&(p.onGround||p.coyote>0)){
-    p.vy=(p.fx&&p.fx.jump>0)?13.6:9.45; /* 1.25-block jump; Jump V ≈ 2.6 blocks */
+    p.vy=(p.fx&&p.fx.jump>0)?13.6:9.55; /* 1.25-block jump like Minecraft; Jump V ≈ 2.5 blocks */
     p.onGround=false;p.coyote=0;p.jumpBuf=0;
     if(p.fx&&p.fx.invis>0)burst(p.x,p.y+0.2,p.z,0xffffff,4,0.8,0.5,2);
   }
@@ -4812,7 +4841,7 @@ function applyInput(p,dt,speedMul){
     var wall=getBlock(ajx,ajy,ajz);
     if(wall&&isSolidType(wall)&&!isBed(wall)&&
        !isSolidType(getBlock(ajx,ajy+1,ajz))&&!isSolidType(getBlock(ajx,ajy+2,ajz))){
-      p.vy=(p.fx&&p.fx.jump>0)?13.6:9.45;p.onGround=false;p.coyote=0;
+      p.vy=(p.fx&&p.fx.jump>0)?13.6:9.55;p.onGround=false;p.coyote=0;
     }
   }
   /* sneak edge-guard (Minecraft bridging): never walk off a ledge while sneaking */
@@ -5012,7 +5041,7 @@ function simStep(dt){
     for(var j=0;j<G.players.length;j++){
       var p=G.players[j];
       if(!p.alive)continue;
-      if(Math.abs(p.x-it.x)<2.0&&Math.abs(p.z-it.z)<2.0&&Math.abs((p.y+0.9)-it.y)<2.1){
+      if(Math.abs(p.x-it.x)<1.6&&Math.abs(p.z-it.z)<1.6&&Math.abs((p.y+0.9)-it.y)<2.0){
         if(p.bag&&!canFitOne(p,it.type))continue; /* full bag: leave it on the ground */
         p.res[it.type]++;reconcileBag(p);
         /* split with nearby teammate */
@@ -5055,7 +5084,7 @@ function simStep(dt){
     /* bow draw: hold attack to draw, release to loose */
     if(p.isLocal&&G.mode!=="guest"){
       if(p.input.attack&&isBowV(heldVariant(p))&&p.inv.arrows>0){
-        p.bowDraw=Math.min(1,(p.bowDraw||0)+dt/0.95);
+        p.bowDraw=Math.min(1,(p.bowDraw||0)+dt/1.0); /* Minecraft 1s full draw */
         if(p.bowDraw>=1&&!p.bowFull){p.bowFull=true;tone(1150,0.07,"sine",0.05);}
       }else if(p.bowDraw>0){
         if(p.bowDraw>0.12)shootBow(p,p.bowDraw);
@@ -5074,18 +5103,20 @@ function simStep(dt){
     /* invisibility footstep particles (Hypixel tell) */
     if(p.fx&&p.fx.invis>0&&p.onGround&&Math.hypot(p.vx,p.vz)>1.2&&Math.random()<dt*7)
       burst(p.x,p.y+0.12,p.z,0xffffff,2,0.5,0.55,1);
+    if(p.inWater&&!p.wasWater&&p.isLocal)SFX.splash();
+    p.wasWater=p.inWater;
     /* fall damage: 1 HP per block past 3, water/ladder safe */
     if(p.onGround||p.inWater||p.onLadder){
       if(!p.wasGround&&p.alive&&!p.inWater&&!p.onLadder){
-        var drop=p.fallPeak-p.y;
+        var drop=p.fallDist||0; /* downward distance only, jump apex excluded */
         if(drop>0.9){ /* PE landing poof + thud */
           burst(p.x,p.y+0.1,p.z,0xcacaca,Math.min(16,4+drop*2.5),1.6,0.5,4);
           if(p.isLocal&&drop>1.4)SFX.land();
         }
-        if(drop>3.6)damagePlayer(p,Math.floor(drop-3),
+        if(drop>3.2)damagePlayer(p,Math.max(1,Math.ceil(drop-3)),
           (G.time-p.lastAttackT<6)?p.lastAttacker:null,"fall",0,0,0);
       }
-      p.fallPeak=p.y;
+      p.fallPeak=p.y;p.fallDist=0;
     }else if(p.y>p.fallPeak)p.fallPeak=p.y;
     p.wasGround=p.onGround;
     /* heal pool + golden apple regen + slow natural regen (hunger never drains) */
@@ -5538,9 +5569,9 @@ function tapAction(){
     if(G.mode==="guest")mpAction("attack");else shootBow(G.me,0.45);
     return;
   }
-  if(isConsumable(v)&&!enemyInFront(G.me,3.4)){showUseHint(v);return;} /* tap never drinks */
-  if(enemyInFront(G.me,3.4)&&canMineVariant(v)){localAttackPress();return;}
-  if(isPlaceItem(v)&&!enemyInFront(G.me,3.4))localPlacePress();
+  if(isConsumable(v)&&!enemyInFront(G.me,3)){showUseHint(v);return;} /* tap never drinks */
+  if(enemyInFront(G.me,3)&&canMineVariant(v)){localAttackPress();return;}
+  if(isPlaceItem(v)&&!enemyInFront(G.me,3))localPlacePress();
   else localAttackPress();
 }
 function controlsActive(){
@@ -5664,7 +5695,7 @@ function handleDown(key,x,y,target,isMouse){
       committed:null,lookOnly:false,nextPlace:0};
     activeTouches[key]=t;
     if(role==="look")lookState.key=key;else actionState.key=key;
-    if(G.me&&G.me.alive&&enemyInFront(G.me,3.4)&&canMineVariant(heldVariant(G.me))){
+    if(G.me&&G.me.alive&&enemyInFront(G.me,3)&&canMineVariant(heldVariant(G.me))){
       t.committed="mine";setAttack(key,true);localAttackPress();
     }
     return true;
@@ -5679,7 +5710,7 @@ function handleMove(key,x,y){
     if(G.me&&!shopOpen&&!G.paused){
       var sens=LOOK_SENS*SETTINGS.sens;
       G.me.yaw-=dx*sens;
-      G.me.pitch=clamp(G.me.pitch-dy*sens,-1.45,1.45);
+      G.me.pitch=clamp(G.me.pitch-dy*sens,-1.54,1.54);
     }
     t.x=x;t.y=y;
     return true;
@@ -5727,7 +5758,7 @@ function checkLookHold(){
     var p=G.me,v=p?heldVariant(p):"hand";
     if(p&&isConsumable(v)&&p.inv[v]>0){
       t.committed="use";setUse(key,true); /* hold to drink/eat */
-    }else if(p&&isBlockItem(v)&&p.inv[v]>0&&!enemyInFront(p,3.4)){
+    }else if(p&&isBlockItem(v)&&p.inv[v]>0&&!enemyInFront(p,3)){
       t.committed="place";t.nextPlace=now+PLACE_REPEAT_S*1000;
       localPlacePress();
     }else{
@@ -5780,7 +5811,7 @@ function updateCracks(dt){
     if(G.mode==="guest"){
       /* host simulates mining; mirror the progress locally for the cracks */
       var hit=(attackHeld&&canMineVariant(heldVariant(G.me))&&
-        !enemyInFront(G.me,3.4))?playerReachTarget(G.me):null;
+        !enemyInFront(G.me,3))?playerReachTarget(G.me):null;
       if(hit){
         key=hit.x+","+hit.y+","+hit.z;
         if(guestMine.key!==key){guestMine.key=key;guestMine.prog=0;}
@@ -5883,7 +5914,7 @@ function setupInput(){
     if(!G.running||!G.me||shopOpen||G.paused)return;
     if(document.pointerLockElement===cvs){
       G.me.yaw-=e.movementX*0.0024*SETTINGS.sens;
-      G.me.pitch=clamp(G.me.pitch-e.movementY*0.0024*SETTINGS.sens,-1.45,1.45);
+      G.me.pitch=clamp(G.me.pitch-e.movementY*0.0024*SETTINGS.sens,-1.54,1.54);
     }
   });
   /* ---- touch: Pointer Events on the window (region + finger-id tracking) ---- */
@@ -6288,45 +6319,106 @@ function setupInventory(){
 }
 
 /* ================= camera + viewmodel ================= */
+/* PE first-person poses. size is in screen-height units (the vm camera
+   frustum is 1.108 tall at the grip plane, so 0.27 = ~1/4 screen height
+   in ANY aspect). gx/gy = the grip point inside the 16x16 sprite, in
+   unit-sprite coords: the mesh is offset so the group origin IS the
+   grip, and the fist is built around that origin — the handle can
+   never drift out of the hand again. */
 function heldPose(kind){
-  /* PE first-person poses per item family: [scale, x, y, rotX, rotY, rotZ] */
-  if(!kind||kind==="hand")return [1,0,0,0,0,0];
-  if(isSwordV(kind)||kind==="kb")return [0.54,0.04,-0.04,0.05,0.42,-0.06];
-  if(isPickV(kind)||isAxeV(kind)||kind==="shears")return [0.54,0.04,-0.04,0.05,0.42,-0.06];
-  if(isBowV(kind))return [0.52,0.02,0.0,0.02,0.3,0.08];
-  if(isBlockItem(kind)||kind==="tnt"||kind==="sponge"||kind==="tower")
-    return [1.05,0.03,-0.06,0.12,-0.45,0]; /* cube: see top + two sides */
-  if(kind==="ladder")return [0.62,0.03,-0.03,0.05,0.35,0];
-  /* potions, apple, milk, pearl, egg, fireball, compass, ingots, gems:
+  if(!kind||kind==="hand")return {size:0,rotZ:0,rotY:0,gx:0,gy:0,yOff:-0.03};
+  if(isSwordV(kind)||kind==="kb")
+    return {size:0.27,rotZ:0.42,rotY:-0.14,gx:-0.34,gy:-0.28,yOff:0};
+  if(isPickV(kind)||isAxeV(kind))
+    return {size:0.27,rotZ:0.42,rotY:-0.14,gx:-0.27,gy:-0.30,yOff:0};
+  if(kind==="shears")
+    return {size:0.22,rotZ:0.18,rotY:-0.14,gx:0,gy:-0.33,yOff:0};
+  if(isBowV(kind))
+    return {size:0.28,rotZ:-0.06,rotY:-0.2,gx:-0.16,gy:0,yOff:0.02};
+  if(isBlockItem(kind)||kind==="sponge")
+    return {size:0.115,rotZ:0,rotY:0,gx:0,gy:0,yOff:0,cube:true};
+  if(kind==="compass")
+    return {size:0.155,rotZ:-0.05,rotY:-0.12,gx:0,gy:-0.32,yOff:0};
+  if(kind==="tnt"||kind==="tower")
+    return {size:0.20,rotZ:-0.05,rotY:-0.14,gx:0,gy:-0.34,yOff:0};
+  /* potions, apple, milk, pearl, egg, fireball, ingots, gems, bucket:
      upright sprite gripped at the bottom, like PE */
-  return [0.42,0.03,-0.07,0.04,0.3,0];
+  return {size:0.19,rotZ:-0.06,rotY:-0.14,gx:0,gy:-0.35,yOff:0};
+}
+/* Where the fist sits on screen, in vm-camera units at z=-1. Anchored
+   to the hotbar's real top edge (so app chrome / safe-area padding
+   that lifts the hotbar lifts the hand with it) and to the right edge
+   in height units (so portrait and landscape both keep the blade
+   on-screen, sized by height, never stretched by width). */
+function layoutViewModel(){
+  if(!vmCamera)return;
+  var aspect=innerWidth/Math.max(1,innerHeight);
+  vmCamera.aspect=aspect;vmCamera.updateProjectionMatrix();
+  var halfH=Math.tan(vmCamera.fov*Math.PI/360),halfW=halfH*aspect;
+  var hb=$("hotbarWrap"),topFrac=1-64/Math.max(1,innerHeight);
+  if(hb){var r=hb.getBoundingClientRect();
+    if(r.height>0)topFrac=r.top/Math.max(1,innerHeight);}
+  var gripFracY=clamp(topFrac-0.135,0.52,0.9);
+  vmLayout={halfW:halfW,halfH:halfH,
+    gripX:halfW-clamp(halfW*0.62,0.16,0.24),
+    gripY:(0.5-gripFracY)*2*halfH};
 }
 function updateHeldView(){
-  if(!G.me)return;
+  if(!G.me||!viewModel)return;
   while(viewModel.children.length)viewModel.remove(viewModel.children[0]);
   var kind=slotKind(G.me,G.me.slot);
-  /* PE arm: forearm rises from the bottom-right corner to a fist that
-     grips the item at its base; team-color sleeve at the wrist */
-  var arm=new THREE.Group();
-  var fore=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.38,0.13),
-    new THREE.MeshLambertMaterial({color:SKIN[0]}));
-  fore.position.set(0.19,-0.42,-0.04);fore.rotation.set(0.35,0,-0.5);
-  var sleeve=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.18,0.16),
-    new THREE.MeshLambertMaterial({color:TEAMS[G.me.team].color}));
-  sleeve.position.set(0.29,-0.5,0.0);sleeve.rotation.set(0.35,0,-0.5);
-  var fist=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.15,0.15),
-    new THREE.MeshLambertMaterial({color:SKIN[0]}));
-  fist.position.set(0.02,-0.2,0.0);fist.rotation.set(0.2,0.3,0);
-  arm.add(fore);arm.add(sleeve);arm.add(fist);
-  viewModel.add(arm);
+  var pose=heldPose(kind);
+  vmBase={rotZ:pose.rotZ,rotY:pose.rotY,yOff:pose.yOff||0};
+  /* item first (behind the fist), grip exactly at the group origin */
   if(kind&&kind!=="hand"){
-    var pose=heldPose(kind);
-    var m=heldItemMesh(kind,G.me.team);
-    m.scale.set(pose[0],pose[0],pose[0]);
-    m.position.set(pose[1],pose[2],-0.05);
-    m.rotation.set(pose[3],pose[4],pose[5]);
-    viewModel.add(m);
+    var blockType={wool:"wool"+G.me.team,clay:"clay"+G.me.team,
+      endstone:"endstone",planks:"planks",glass:"glass",
+      obsidian:"obsidian",sponge:"sponge",ladder:"ladder"}[kind];
+    if(pose.cube&&blockType){
+      var cube=blockCubeMesh(blockType,pose.size);
+      cube.position.set(0,pose.size*0.62,-0.02);
+      cube.rotation.set(0.18,-0.55,0); /* top + front + side, like PE */
+      viewModel.add(cube);
+    }else{
+      var tex=pixelItemTexture(kind,G.me.team);
+      if(tex){
+        var holder=new THREE.Group();
+        /* dark back plate offset a hair = the extruded edge PE items have */
+        var back=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+          new THREE.MeshBasicMaterial({map:tex,transparent:true,
+            alphaTest:0.05,side:THREE.DoubleSide,color:0x6a6a6a}));
+        back.position.set(-pose.gx+0.02,-pose.gy-0.01,-0.045);
+        var sp=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+          new THREE.MeshBasicMaterial({map:tex,transparent:true,
+            alphaTest:0.05,side:THREE.DoubleSide}));
+        sp.position.set(-pose.gx,-pose.gy,0);
+        holder.add(back);holder.add(sp);
+        holder.scale.set(pose.size,pose.size,pose.size);
+        viewModel.add(holder);
+      }
+    }
   }
+  /* PE arm: fist wrapped around the grip, forearm running down-right
+     out of the corner, team-color sleeve at the wrist end */
+  var skinM=new THREE.MeshLambertMaterial({color:SKIN[0]});
+  var skinD=new THREE.MeshLambertMaterial({
+    color:new THREE.Color(SKIN[0]).multiplyScalar(0.82)});
+  var fist=new THREE.Mesh(new THREE.BoxGeometry(0.085,0.085,0.085),skinD);
+  fist.position.set(0,-0.012,0.022);fist.rotation.set(0.15,-0.2,0.1);
+  var thumb=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.075,0.05),skinD);
+  thumb.position.set(-0.052,0.012,0.045);thumb.rotation.set(0.2,0,0.45);
+  var dirX=Math.sin(0.5),dirY=-Math.cos(0.5);
+  var fore=new THREE.Mesh(new THREE.BoxGeometry(0.068,0.32,0.068),skinM);
+  fore.position.set(dirX*0.17,dirY*0.17-0.01,-0.015);
+  fore.rotation.set(0.12,0,0.5);
+  var sleeve=new THREE.Mesh(new THREE.BoxGeometry(0.088,0.15,0.088),
+    new THREE.MeshLambertMaterial({color:TEAMS[G.me.team].color}));
+  sleeve.position.set(dirX*0.3,dirY*0.3-0.01,-0.02);
+  sleeve.rotation.set(0.12,0,0.5);
+  viewModel.add(fore);viewModel.add(sleeve);
+  viewModel.add(fist);viewModel.add(thumb);
+  viewModel.traverse(function(o){o.castShadow=false;o.receiveShadow=false;});
+  layoutViewModel();
 }
 var menuAngle=0,bobPhase=0,bobAmtSm=0,stepAcc=0,underWater=false,equipT=0,blockK=0;
 function updateCamera(dt){
@@ -6371,7 +6463,7 @@ function updateCamera(dt){
   var targetFov=baseFov+((p.input.sprint&&sp>4.6)?7:0)-(p.bowDraw||0)*6; /* bow zoom */
   if(Math.abs(camera.fov-targetFov)>0.05){
     camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*7);camera.updateProjectionMatrix();}
-  sneakEye+=((p.input.sneak?0.3:0)-sneakEye)*Math.min(1,dt*10);
+  sneakEye+=((p.input.sneak?0.24:0)-sneakEye)*Math.min(1,dt*10);
   var rx=p.rx!==undefined?p.rx:p.x,ry=p.ry!==undefined?p.ry:p.y,rz=p.rz!==undefined?p.rz:p.z;
   camera.position.set(rx+shx,ry+EYE-sneakEye+bobY+shy,rz);
   var eyeInWater=getBlock(Math.floor(rx),Math.floor(ry+EYE-sneakEye),Math.floor(rz))==="water";
@@ -6383,28 +6475,29 @@ function updateCamera(dt){
   camera.lookAt(rx+d.x,ry+EYE-sneakEye+bobY+d.y,rz+d.z);
   camera.rotation.z+=Math.sin(bobPhase)*0.007*bobAmtSm; /* slight Minecraft head tilt */
   if(p.hurtT>0)camera.rotation.z+=Math.sin(clamp(p.hurtT/0.35,0,1)*Math.PI)*0.055; /* damage tilt */
-  /* viewmodel swing/bob */
+  /* viewmodel swing/bob — pivots at the grip, sized by screen height */
   var sw=p.swingT>0?Math.sin((1-p.swingT/0.28)*Math.PI):0;
-  var vmX=camera.aspect<1?0.21:0.42;
   var useK=p.useProg>0?0.82+Math.sin(performance.now()/95)*0.09:
     p.useT>0?Math.sin(clamp(1-p.useT/0.8,0,1)*Math.PI):0;
   if(equipT>0)equipT=Math.max(0,equipT-dt*5.5);
-  var equipDip=Math.sin(equipT*Math.PI)*0.22;
+  var equipDip=Math.sin(equipT*Math.PI)*0.12;
   var bowK=p.bowDraw||0;
   /* 1.8-style sword block: sneak with a sword out angles it across you */
   var wantBlock=(p.input.sneak&&isSwordV(heldVariant(p)))?1:0;
   blockK+=(wantBlock-blockK)*Math.min(1,dt*12);
   /* PE walk bob is a figure-8: side sway + dip, not a bounce up */
-  var bobX=Math.sin(bobPhase)*0.028*bobAmtSm;
-  var bobDip=-Math.abs(Math.cos(bobPhase))*0.03*bobAmtSm;
+  var bobX=Math.sin(bobPhase)*0.014*bobAmtSm;
+  var bobDip=-Math.abs(Math.cos(bobPhase))*0.016*bobAmtSm;
+  if((++vmFrame%20)===0)layoutViewModel(); /* track chrome/safe-area shifts */
+  var L=vmLayout||{gripX:0.1,gripY:-0.32};
   viewModel.position.set(
-    vmX*(1-useK*0.85-bowK*0.5)-bobX-sw*0.09-blockK*0.12,
-    -0.33+bobDip-sw*0.1+useK*0.17+bowK*0.09-equipDip,
-    -0.82-sw*0.16+useK*0.1+bowK*0.1);
+    L.gripX*(1-useK*0.88-bowK*0.45)-bobX-sw*0.05-blockK*0.1,
+    L.gripY+(vmBase.yOff||0)+bobDip-sw*0.06+useK*0.2+bowK*0.06-equipDip,
+    -1-sw*0.05+useK*0.08);
   viewModel.rotation.set(
-    0.1-sw*0.85-useK*0.55-bowK*0.18-blockK*0.25,
-    -0.22+bowK*0.18+blockK*0.3,
-    -0.08-sw*0.38+blockK*0.65);
+    -sw*0.75-useK*0.5-bowK*0.1-blockK*0.2,
+    vmBase.rotY+bowK*0.25+blockK*0.35-sw*0.25,
+    vmBase.rotZ-sw*0.55+useK*0.35+blockK*0.6);
   /* highlight targeted block */
   updateHighlight(p);
 }
@@ -6677,7 +6770,7 @@ function mpApplyGuestInput(data){
   p.input.mx=clamp(data.mx||0,-1,1);p.input.mz=clamp(data.mz||0,-1,1);
   p.input.jump=!!data.jump;p.input.sprint=!!data.sprint;p.input.sneak=!!data.sneak;p.input.attack=!!data.attack;
   p.input.use=!!data.use;
-  p.yaw=data.yaw;p.pitch=clamp(data.pitch,-1.45,1.45);
+  p.yaw=data.yaw;p.pitch=clamp(data.pitch,-1.54,1.54);
   if(data.bag&&p.bag){
     var clean=sanitizeBag(data.bag);
     if(clean&&bagTotalsEqual(bagTotals(clean),bagTotals(p.bag))){
@@ -7033,7 +7126,7 @@ function frame(ts){
       checkLookHold();
       /* place repeat while held (mouse right-click) */
       placeRepeat-=dt;
-      if(placeHeld&&placeRepeat<=0){placeRepeat=0.14;
+      if(placeHeld&&placeRepeat<=0){placeRepeat=0.16;
         if(G.me&&isBlockItem(heldVariant(G.me)))localPlacePress();}
       updateHud(dt);
     }
@@ -7057,6 +7150,10 @@ function frame(ts){
     updateParticles(dt);
     updateCamera(dt);
     renderer.render(scene,camera);
+    if(viewModel.visible){ /* held item on top, depth cleared, fixed FOV */
+      renderer.autoClear=false;renderer.clearDepth();
+      renderer.render(vmScene,vmCamera);renderer.autoClear=true;
+    }
   }catch(err){
     var d=$("err");d.style.display="block";d.textContent="Error: "+err.message;
     if(window.console)console.error(err);
