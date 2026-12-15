@@ -187,6 +187,11 @@
   .slot .cnt{position:absolute;right:3px;bottom:1px;font-size:16px;font-weight:900;color:#fff;
     text-shadow:2px 2px 0 #000;pointer-events:none;line-height:1}
   .slot.dim .icwrap{opacity:.3}
+  #paperDoll{position:absolute;left:6px;top:182px;width:36px;height:52px;pointer-events:none;opacity:.92;
+    filter:drop-shadow(2px 2px 0 rgba(0,0,0,.35))}
+  #actionBar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
+    background:rgba(0,0,0,.45);color:#fff;font-size:14px;font-weight:700;padding:4px 12px;pointer-events:none;
+    text-shadow:2px 2px 0 rgba(0,0,0,.6);white-space:nowrap;opacity:0;transition:opacity .2s;z-index:5}
   #slotName{position:absolute;left:50%;transform:translateX(calc(-50% - 31px));pointer-events:none;
     bottom:calc(86px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
     font-size:19px;font-weight:900;color:#fff;text-shadow:2px 2px 0 #000;white-space:nowrap;
@@ -213,7 +218,7 @@
     font-weight:800;text-align:center;max-width:94vw;text-shadow:1px 1px 0 #000;pointer-events:none}
   /* Minecraft PE touch controls. The stick is PURELY VISUAL (pointer-events:none):
      touches are tracked on the window, so the stick can never eat its own input. */
-  #stick{position:absolute;left:14px;bottom:calc(118px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
+  #stick{position:absolute;left:14px;bottom:calc(150px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
     width:var(--stick-size,150px);height:var(--stick-size,150px);border-radius:50%;
     background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.45);
     pointer-events:none;touch-action:none}
@@ -234,8 +239,8 @@
   .tbtn .ic{display:block;font-size:26px;line-height:1}
   .tbtn.active{background:rgba(255,255,255,.45)}
   #btnJump{right:14px;bottom:calc(112px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)));
-    width:98px;height:98px;font-size:14px;z-index:2}
-  #btnSneak{right:128px;bottom:calc(100px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
+    width:98px;height:98px;font-size:13px;letter-spacing:0;z-index:2}
+  #btnSneak{font-size:10px;letter-spacing:0;right:128px;bottom:calc(100px + max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))}
   #btnSneak.on{background:rgba(251,140,0,.65);border-color:#ffe082}
   #vitals *,#effects,#feed,#resbar,#announce,#subAnnounce,#objective,#teams,#timer,#cross{pointer-events:none}
   #btnShop{position:absolute;z-index:30;right:10px;top:calc(max(8px,env(safe-area-inset-top)) + 30px);pointer-events:auto;touch-action:none;
@@ -400,6 +405,21 @@
   <div id="hitmark">+</div>
   <div id="ctrlHint" class="hidden">Left stick: move &bull; Drag: look &bull; Tap: place &bull; Hold wool: keep placing &bull; Hold sword/tool: mine &bull; Hold potion/apple: drink/eat &bull; BAG: inventory</div>
   <div id="slotName"></div>
+  <div id="actionBar"></div>
+  <svg id="paperDoll" viewBox="0 0 44 64" aria-hidden="true">
+    <g id="dollBody">
+      <rect x="15" y="2" width="14" height="14" fill="#c89666"/>
+      <rect x="15" y="2" width="14" height="5" fill="#3b2a1a"/>
+      <rect x="18" y="10" width="3" height="3" fill="#fff"/><rect x="24" y="10" width="3" height="3" fill="#fff"/>
+      <rect x="19" y="10" width="2" height="3" fill="#4a3aff"/><rect x="25" y="10" width="2" height="3" fill="#4a3aff"/>
+      <rect x="20" y="14" width="5" height="2" fill="#a9744f"/>
+      <rect id="dollShirt" x="14" y="16" width="16" height="20" fill="#d32f2f"/>
+      <g id="dollArmL"><rect x="7" y="16" width="7" height="20" fill="#c89666"/><rect x="7" y="16" width="7" height="7" fill="#b71c1c" id="dollSleeveL"/></g>
+      <g id="dollArmR"><rect x="30" y="16" width="7" height="20" fill="#c89666"/><rect x="30" y="16" width="7" height="7" fill="#b71c1c" id="dollSleeveR"/></g>
+      <rect x="14" y="36" width="7" height="24" fill="#3f51b5"/><rect x="23" y="36" width="7" height="24" fill="#3f51b5"/>
+      <rect x="14" y="56" width="7" height="5" fill="#616161"/><rect x="23" y="56" width="7" height="5" fill="#616161"/>
+    </g>
+  </svg>
   <div id="vitals"><div id="vitalsLeft"><div id="armorBar"></div><div id="hearts"></div></div><div id="hunger"></div></div>
   <div id="xpbar"><div id="xpfill"></div></div><div id="xpLevel"></div>
   <div id="useBar" class="hidden"><span id="useBarTxt">Drinking…</span><div id="useBarTrack"><div id="useBarFill"></div></div></div>
@@ -507,10 +527,10 @@
       <b>Goal:</b> your bed lets you respawn. Break enemy beds, then knock out their whole team. Last team alive wins.<br><br>
       <b>Modes:</b> 1v1 duel, 2v2, 3v3, 4v4 (two bases facing off), 2v2v2v2 / 3v3v3v3 / 4v4v4v4 (four teams), 8-team Solo, and 2v2v2v2v2v2v2v2 (eight teams of two, 16 players). The map grows with the mode; bots fill every slot you don't.<br><br>
       <b>Resources:</b> iron &amp; gold spawn at your base. Diamonds on the side islands buy team upgrades. Emeralds at mid buy the best gear.<br><br>
-      <b>Shop:</b> two villagers at your base — Item Shop and Team Upgrades (diamonds). Exact Hypixel prices: Wool 4 iron, Stone Sword 10 iron, Chainmail 30 iron, Fireball 40 iron, and solo/doubles upgrades are cheaper than 3s/4s (Sharpness 4 diamonds, TNT 4 gold)…<br><br>
+      <b>Shop:</b> two villagers at your base — Item Shop and Team Upgrades (diamonds). Exact Hypixel prices: Wool 4 iron, Stone Sword 10 iron, Chainmail 40 iron, Fireball 40 iron, and solo/doubles upgrades are cheaper than 3s/4s (Sharpness 4 diamonds, TNT 4 gold)…<br><br>
       <b>Inventory:</b> tap the <b>BAG</b> button right of your hotbar (or press <b>E</b>) for your full Minecraft inventory — 27 storage slots + 9 hotbar slots + armor. Tap or drag items to move them anywhere, double-tap to quick-move, long-press to split a stack. Items you buy land in storage; <b>you</b> choose what goes in your bar and in what order.<br><br>
       <b>Potions:</b> Speed, Jump and Invisibility potions are real bottles in your inventory. Put one in your hotbar, select it, then <b>press and hold</b> to drink it (watch the bar fill) — you keep the empty glass bottle, just like Minecraft. Golden apples work the same: hold to eat.<br><br>
-      <b>Bow:</b> hold to draw, let go to shoot — full draw flies far and hits hard, and you slow down while drawing, just like PE.<br><br><b>Phone (like Minecraft):</b> left stick moves — tilt a little to walk slow, push it far forward (or double-tap forward) to sprint. Drag the right side to look, <b>tap</b> to place a block, <b>hold with wool out</b> to keep placing while you move (bridging!), <b>hold with a sword or tool out</b> to mine or fight. Big button jumps, SNEAK crouches so you don't walk off edges while bridging. Tap the hotbar to switch items, tap <b>BAG</b> to arrange your inventory. Look speed and stick size are on the play screen and in pause.<br><br>
+      <b>Compass:</b> you spawn with a Hypixel tracker compass in slot 9 — hold it to track the nearest enemy.<br><br><b>Bow:</b> hold to draw, let go to shoot — full draw flies far and hits hard, and you slow down while drawing, just like PE.<br><br><b>Phone (like Minecraft):</b> left stick moves — tilt a little to walk slow, push it far forward (or double-tap forward) to sprint. Drag the right side to look, <b>tap</b> to place a block, <b>hold with wool out</b> to keep placing while you move (bridging!), <b>hold with a sword or tool out</b> to mine or fight. Big button jumps (auto-jump hops up 1-block ledges like PE — toggle in pause), SNEAK crouches so you don't walk off edges while bridging. Tap the hotbar to switch items, tap <b>BAG</b> to arrange your inventory. Look speed and stick size are on the play screen and in pause.<br><br>
       <b>Computer:</b> WASD + mouse (click to lock), Space jump, Shift sprint, hold C to sneak, hold click to mine/attack, right-click to place / hold right-click to drink or eat, 1–9 hotbar, <b>E inventory</b>, F shop, Tab teams.<br><br>
       <b>Watch out:</b> the void kills you, traps guard enemy bases, and the clock is Hypixel's, scaled: Diamond II 2:00, Emerald II 4:00, Diamond III 6:00, Emerald III 8:00, Bed Destruction 10:00, Sudden Death dragons 13:20, Game End 16:40.
     </div>
@@ -520,7 +540,7 @@
 <div id="shop" class="hidden"><div id="shopPanel">
   <button id="btnCloseShopTop" aria-label="Close shop">✕</button>
   <h2 id="shopTitle">Item Shop</h2>
-  <div class="shopTabs"><button id="tabItemShop" class="on">ITEM SHOP</button><button id="tabUpShop">TEAM UPGRADES</button><button id="btnInvShop">BAG</button></div>
+  <div class="shopTabs"><button id="tabQuickShop">QUICK BUY</button><button id="tabItemShop" class="on">ITEM SHOP</button><button id="tabUpShop">TEAM UPGRADES</button><button id="btnInvShop">BAG</button></div>
   <div id="shopRes"></div>
   <div id="shopMsg"></div>
   <div id="shopBody"></div>
@@ -568,6 +588,11 @@
     <div class="row"><label>Field of view</label>
       <input type="range" class="fovSlider" min="-12" max="16" step="2" value="0" aria-label="Field of view">
       <span class="setVal fovVal">74</span></div>
+    <div class="row"><label>Auto-jump (PE)</label>
+      <div class="seg" id="autoJumpPick">
+        <button data-a="on" class="on">On</button><button data-a="off">Off</button>
+      </div>
+    </div>
     <div class="row"><label>Sound</label>
       <div class="seg" id="soundPick">
         <button data-s="on" class="on">On</button><button data-s="off">Off</button>
@@ -660,7 +685,11 @@ var SFX={
   gulp:function(){tone(240+Math.random()*80,0.11,"sine",0.09,520);noiseBurst(0.05,0.04,700);},
   burp:function(){tone(150,0.22,"sawtooth",0.07,80);},
   land:function(){noiseBurst(0.09,0.09,420);},
-  thunder:function(){noiseBurst(0.7,0.22,260);tone(55,0.6,"sine",0.16,32);}
+  thunder:function(){noiseBurst(0.7,0.22,260);tone(55,0.6,"sine",0.16,32);},
+  chest:function(){noiseBurst(0.14,0.08,500);tone(180,0.16,"triangle",0.06,320);},
+  fuse:function(){noiseBurst(0.5,0.05,5200);},
+  click:function(){tone(720,0.05,"square",0.045,540);},
+  firework:function(){noiseBurst(0.4,0.16,900);tone(1200,0.3,"sine",0.05,2400);}
 };
 
 /* ================= constants ================= */
@@ -1467,7 +1496,7 @@ var PLACE_ITEMS=BLOCK_ITEMS.concat(["tnt","water","sponge","tower"]);
 var CONSUMABLES=["potSpeed","potJump","potInvis","milk","gapple"];
 var COUNT_ITEMS=["wool","clay","glass","endstone","planks","obsidian","ladder","arrows",
   "tnt","fireball","gapple","pearl","egg","bedbug","defender","water","milk","sponge","tower",
-  "potSpeed","potJump","potInvis","iron","gold","diamond","emerald"];
+  "potSpeed","potJump","potInvis","compass","iron","gold","diamond","emerald"];
 var ITEM_NAMES={hand:"Empty Hand",kb:"Knockback Stick",clay:"Hardened Clay",glass:"Blast-Proof Glass",
   endstone:"End Stone",planks:"Oak Planks",obsidian:"Obsidian",ladder:"Ladder",shears:"Shears",
   arrows:"Arrow",tnt:"TNT",fireball:"Fireball",pearl:"Ender Pearl",egg:"Bridge Egg",
@@ -1475,9 +1504,9 @@ var ITEM_NAMES={hand:"Empty Hand",kb:"Knockback Stick",clay:"Hardened Clay",glas
   sponge:"Sponge",tower:"Pop-up Tower",gapple:"Golden Apple",
   potSpeed:"Speed II Potion",potJump:"Jump Boost V Potion",potInvis:"Invisibility Potion",
   iron:"Iron Ingot",gold:"Gold Ingot",diamond:"Diamond",emerald:"Emerald",
-  glassBottle:"Glass Bottle",bucket:"Bucket"};
+  glassBottle:"Glass Bottle",bucket:"Bucket",compass:"Tracker Compass"};
 /* Minecraft stack sizes: potions/buckets/tools don't stack, pearls stack to 16 */
-var ITEM_MAX={potSpeed:1,potJump:1,potInvis:1,milk:1,water:1,kb:1,shears:1,pearl:16,egg:16};
+var ITEM_MAX={potSpeed:1,potJump:1,potInvis:1,milk:1,water:1,kb:1,shears:1,pearl:16,egg:16,compass:1};
 function itemMax(id){
   if(ITEM_MAX[id])return ITEM_MAX[id];
   if(/^(sword|pick|axe|bow)\d$/.test(id))return 1;
@@ -1501,7 +1530,7 @@ function isBlockItem(v){return BLOCK_ITEMS.indexOf(v)>=0;}
 function isPlaceItem(v){return PLACE_ITEMS.indexOf(v)>=0;}
 function canMineVariant(v){
   return isSwordV(v)||isPickV(v)||isAxeV(v)||v==="kb"||v==="shears"||v==="hand"||
-    v==="iron"||v==="gold"||v==="diamond"||v==="emerald"||v==="glassBottle"||v==="bucket"||v==="arrows";
+    v==="iron"||v==="gold"||v==="diamond"||v==="emerald"||v==="glassBottle"||v==="bucket"||v==="arrows"||v==="compass";
 }
 function familyOf(id){
   var m=/^(sword|pick|axe|bow)\d$/.exec(id||"");
@@ -1511,6 +1540,7 @@ var invOpen=false,invCursor=null; /* stack held on the inventory cursor */
 function freshBag(){
   var bag=[];for(var i=0;i<36;i++)bag.push(null);
   bag[0]={id:"sword0",count:1}; /* Hypixel spawn: wooden sword, slot 1 */
+  bag[8]={id:"compass",count:1}; /* Hypixel tracker compass, slot 9 */
   return bag;
 }
 function touchBag(p){p.bagVer=(p.bagVer||0)+1;}
@@ -1649,9 +1679,9 @@ function shopAdditions(p,item){
     case "pick":return [["@pick","pick"+(p.inv.pick+1)]];
     case "axe":return [["@axe","axe"+(p.inv.axe+1)]];
     case "arrows":return [["arrows",8]];
-    case "bow":return [["@bow","bow1"],["arrows",8]];
-    case "bow2":return [["@bow","bow2"],["arrows",8]];
-    case "bow3":return [["@bow","bow3"],["arrows",8]];
+    case "bow":return [["@bow","bow1"]];
+    case "bow2":return [["@bow","bow2"]];
+    case "bow3":return [["@bow","bow3"]];
     case "sponge":return [["sponge",4]];
     default:
       if(COUNT_ITEMS.indexOf(item.id)>=0)return [[item.id,1]];
@@ -1736,7 +1766,7 @@ function makePlayer(name,team,isBot,isLocal,role){
     inv:{sword:0,kb:false,armor:0,pick:-1,axe:-1,shears:false,bow:false,bowTier:0,arrows:0,
       wool:0,clay:0,glass:0,endstone:0,planks:0,obsidian:0,ladder:0,
       tnt:0,fireball:0,gapple:0,pearl:0,egg:0,bedbug:0,defender:0,water:0,milk:0,sponge:0,tower:0,
-      potSpeed:0,potJump:0,potInvis:0},
+      potSpeed:0,potJump:0,potInvis:0,compass:1},
     sel:{},absorb:0,finalKills:0,coins:0,bag:isBot?null:freshBag(),bagVer:0,
     useProg:0,useKind:null,useSndT:0,
     fx:{speed:0,jump:0,invis:0,milk:0,blind:0,slow:0,fatigue:0,revealed:0,regen:0},
@@ -2175,6 +2205,26 @@ function spawnGenVisuals(){
       }
       tuft.position.set(gx,1.42,gz);decorGroup.add(tuft);
     }
+    /* team chest + ender chest beside the shopkeepers, like Hypixel */
+    [[teamBase[ti].shop,1.9,0xb07a3f,0x8a5a28],[teamBase[ti].upg,-1.9,0x1a2b33,0x0d1519]].forEach(function(cfg){
+      var cx2=cfg[0].x+cfg[1],cz2=cfg[0].z+0.9;
+      if(!getBlock(Math.floor(cx2),0,Math.floor(cz2)))return;
+      if(getBlock(Math.floor(cx2),1,Math.floor(cz2)))return;
+      var chest=new THREE.Group();
+      var cbody=new THREE.Mesh(new THREE.BoxGeometry(0.88,0.62,0.88),
+        new THREE.MeshLambertMaterial({color:cfg[2]}));
+      cbody.position.y=0.31;cbody.castShadow=true;chest.add(cbody);
+      var clid=new THREE.Mesh(new THREE.BoxGeometry(0.92,0.2,0.92),
+        new THREE.MeshLambertMaterial({color:cfg[3]}));
+      clid.position.y=0.72;clid.castShadow=true;chest.add(clid);
+      var latch=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.24,0.08),
+        new THREE.MeshLambertMaterial({color:cfg[2]===0xb07a3f?0xd8d8d8:0x26c6da,
+          emissive:new THREE.Color(cfg[2]===0xb07a3f?0x222222:0x0a4a52)}));
+      latch.position.set(0,0.58,0.47);chest.add(latch);
+      chest.position.set(cx2,1,cz2);
+      chest.rotation.y=Math.atan2(teamBase[ti].inward.x,teamBase[ti].inward.z);
+      decorGroup.add(chest);
+    });
     /* torches flanking the shop and generator */
     [teamBase[ti].shop,teamBase[ti].gen].forEach(function(spot){
       var tx=spot.x+1.6,tz=spot.z+0.4;
@@ -2402,7 +2452,7 @@ function killPlayer(victim,attacker,cause){
   victim.inv={sword:0,kb:false,armor:keepArmor,pick:keepPick,axe:keepAxe,shears:keepShears,
     bow:false,bowTier:0,arrows:0,wool:0,clay:0,glass:0,endstone:0,planks:0,obsidian:0,ladder:0,
     tnt:0,fireball:0,gapple:0,pearl:0,egg:0,bedbug:0,defender:0,water:0,milk:0,sponge:0,tower:0,
-    potSpeed:0,potJump:0,potInvis:0};
+    potSpeed:0,potJump:0,potInvis:0,compass:1};
   victim.absorb=0;victim.useProg=0;victim.useKind=null;
   if(victim.bag){ /* empty bottles/buckets are lost with everything else */
     for(var bi2=0;bi2<36;bi2++)
@@ -2473,6 +2523,10 @@ function destroyBed(team,attacker){
   /* anyone dead awaiting respawn is now out for good */
   G.players.forEach(function(p){if(p.team===team&&!p.alive)p.finalDead=true;});
   if(G.me&&G.me.team===team){G.shake=0.6;}
+  var victimBot=G.players.filter(function(q){return q.team===team&&q.isBot&&!q.finalDead;})[0];
+  if(victimBot&&attacker)setTimeout(function(){
+    feedMsg(pName(victimBot)+' <span style="color:#fff">'+
+      ["my bed!!","nooo my bed","defend defend!","gg go next"][randi(0,3)]+"</span>");},700);
   renderTeams();
   checkWin();
 }
@@ -2667,8 +2721,8 @@ function placeTnt(p){
     new THREE.MeshLambertMaterial({color:0xf5f5f5}));
   mesh.add(body);mesh.add(band);mesh.position.set(x+0.5,y+0.5,z+0.5);
   mesh.castShadow=true;scene.add(mesh);
-  G.tnts.push({x:x+0.5,y:y+0.5,z:z+0.5,t:3.2,owner:p,mesh:mesh,bx:x,by:y,bz:z});
-  tone(1200,0.08,"square",0.05);
+  G.tnts.push({x:x+0.5,y:y+0.5,z:z+0.5,t:3.2,owner:p,mesh:mesh,body:body,bx:x,by:y,bz:z});
+  SFX.fuse();
 }
 function explode(x,y,z,radius,owner,maxDmg){
   SFX.boom();
@@ -3103,6 +3157,9 @@ function updateProjectiles(dt){
     var t=G.tnts[k];t.t-=dt;
     var s=1+Math.sin(G.time*18)*0.06*(t.t<1?2:1);
     t.mesh.scale.set(s,s,s);
+    /* primed TNT flashes white, faster as the fuse runs down (Minecraft) */
+    if(t.body)t.body.material.color.setHex(
+      Math.sin(G.time*(t.t<1?26:14))>0.25?0xffffff:0xd32f2f);
     if(Math.random()<dt*14)burst(t.x,t.y+0.55,t.z,0x424242,2,0.8,0.5,-1);
     if(t.t<=0){scene.remove(t.mesh);G.tnts.splice(k,1);explode(t.x,t.y,t.z,3.4,t.owner,15);}
   }
@@ -3136,7 +3193,7 @@ var SHOP=[
  {id:"sword3",icon:"sword3",name:"Diamond Sword",cost:null,costFn:function(){return{emerald:smallMode()?4:3};},cond:function(p){return p.inv.sword<3;},give:function(p){p.inv.sword=3;p.sel[0]="sword";}},
  {id:"kb",icon:"kb",name:"Knockback Stick",desc:"Knockback II — void people",cost:{gold:5},cond:function(p){return !p.inv.kb;},give:function(p){p.inv.kb=true;p.sel[0]="kb";}},
  {sec:"ARMOR (permanent)",shop:"item"},
- {id:"armor2",icon:"armor1",name:"Chainmail Armor",cost:{iron:30},cond:function(p){return p.inv.armor<1;},give:function(p){p.inv.armor=1;}},
+ {id:"armor2",icon:"armor1",name:"Chainmail Armor",cost:{iron:40},cond:function(p){return p.inv.armor<1;},give:function(p){p.inv.armor=1;}},
  {id:"armor3",icon:"armor2",name:"Iron Armor",cost:{gold:12},cond:function(p){return p.inv.armor<2;},give:function(p){p.inv.armor=2;}},
  {id:"armor4",icon:"armor3",name:"Diamond Armor",cost:{emerald:6},cond:function(p){return p.inv.armor<3;},give:function(p){p.inv.armor=3;}},
  {sec:"TOOLS (downgrade on death)",shop:"item"},
@@ -3151,24 +3208,24 @@ var SHOP=[
    give:function(p){p.inv.axe++;p.sel[4]="axe";}},
  {sec:"RANGED",shop:"item"},
  {id:"arrows",icon:"arrows",name:"Arrow ×8",cost:{gold:2},give:function(p){p.inv.arrows+=8;}},
- {id:"bow",icon:"bow",name:"Bow",cost:{gold:12},cond:function(p){return p.inv.bowTier<1;},give:function(p){p.inv.bow=true;p.inv.bowTier=1;p.inv.arrows+=8;}},
- {id:"bow2",icon:"bow",name:"Power Bow",desc:"Power I — more damage",cost:{gold:24},cond:function(p){return p.inv.bowTier<2;},give:function(p){p.inv.bow=true;p.inv.bowTier=2;p.inv.arrows+=8;}},
- {id:"bow3",icon:"bow",name:"Punch Bow",desc:"Punch I — huge knockback",cost:{emerald:6},cond:function(p){return p.inv.bowTier<3;},give:function(p){p.inv.bow=true;p.inv.bowTier=3;p.inv.arrows+=8;}},
+ {id:"bow",icon:"bow",name:"Bow",cost:{gold:12},cond:function(p){return p.inv.bowTier<1;},give:function(p){p.inv.bow=true;p.inv.bowTier=1;}},
+ {id:"bow2",icon:"bow",name:"Power Bow",desc:"Power I — more damage",cost:{gold:24},cond:function(p){return p.inv.bowTier<2;},give:function(p){p.inv.bow=true;p.inv.bowTier=2;}},
+ {id:"bow3",icon:"bow",name:"Punch Bow",desc:"Punch I — huge knockback",cost:{emerald:6},cond:function(p){return p.inv.bowTier<3;},give:function(p){p.inv.bow=true;p.inv.bowTier=3;}},
  {sec:"POTIONS",shop:"item"},
  {id:"potSpeed",icon:"potSpeed",name:"Speed II Potion",desc:"45 seconds",cost:{emerald:1},give:function(p){p.inv.potSpeed++;p.sel[8]="potSpeed";}},
  {id:"potJump",icon:"potJump",name:"Jump Boost V Potion",desc:"45 seconds",cost:{emerald:1},give:function(p){p.inv.potJump++;p.sel[8]="potJump";}},
  {id:"potInvis",icon:"potInvis",name:"Invisibility Potion",desc:"30 seconds, armor hidden",cost:{emerald:2},give:function(p){p.inv.potInvis++;p.sel[8]="potInvis";}},
  {sec:"UTILITY",shop:"item"},
  {id:"gapple",icon:"gapple",name:"Golden Apple",desc:"Heal + absorption",cost:{gold:3},give:function(p){p.inv.gapple++;p.sel[8]="gapple";}},
- {id:"bedbug",icon:"bedbug",name:"Bedbug",desc:"Silverfish hunts enemies",cost:{iron:30},give:function(p){p.inv.bedbug++;p.sel[7]="bedbug";}},
+ {id:"bedbug",icon:"bedbug",name:"Bedbug",desc:"Silverfish hunts enemies",cost:{iron:40},give:function(p){p.inv.bedbug++;p.sel[7]="bedbug";}},
  {id:"defender",icon:"defender",name:"Dream Defender",desc:"Iron golem guard",cost:{iron:120},give:function(p){p.inv.defender++;p.sel[7]="defender";}},
  {id:"fireball",icon:"fireball",name:"Fireball",desc:"Explodes — also fireball-jump",cost:{iron:40},give:function(p){p.inv.fireball++;p.sel[6]="fireball";}},
  {id:"tnt",icon:"tnt",name:"TNT",desc:"Ignites when placed",cost:null,costFn:function(){return{gold:smallMode()?4:8};},give:function(p){p.inv.tnt++;p.sel[6]="tnt";}},
  {id:"pearl",icon:"pearl",name:"Ender Pearl",desc:"Teleport where it lands",cost:{emerald:4},give:function(p){p.inv.pearl++;p.sel[7]="pearl";}},
  {id:"water",icon:"water",name:"Water Bucket",desc:"Clutch falls, slow enemies",cost:null,costFn:function(){return{gold:smallMode()?3:6};},give:function(p){p.inv.water++;p.sel[7]="water";}},
- {id:"egg",icon:"egg",name:"Bridge Egg",desc:"Builds a bridge as it flies",cost:{emerald:2},give:function(p){p.inv.egg++;p.sel[7]="egg";}},
+ {id:"egg",icon:"egg",name:"Bridge Egg",desc:"Builds a bridge as it flies",cost:null,costFn:function(){return{emerald:smallMode()?2:1};},give:function(p){p.inv.egg++;p.sel[7]="egg";}},
  {id:"milk",icon:"milk",name:"Magic Milk",desc:"Traps won't trigger (30s)",cost:{gold:4},give:function(p){p.inv.milk++;p.sel[7]="milk";}},
- {id:"sponge",icon:"sponge",name:"Sponge ×4",desc:"Soaks up water",cost:null,costFn:function(){return{gold:smallMode()?3:6};},give:function(p){p.inv.sponge+=4;p.sel[7]="sponge";}},
+ {id:"sponge",icon:"sponge",name:"Sponge ×6",desc:"Soaks up water",cost:null,costFn:function(){return{gold:smallMode()?3:6};},give:function(p){p.inv.sponge+=6;p.sel[7]="sponge";}},
  {id:"tower",icon:"tower",name:"Pop-up Tower",desc:"Instant tower with ladder",cost:{iron:24},give:function(p){p.inv.tower++;p.sel[7]="tower";}},
  {sec:"TEAM UPGRADES",shop:"up"},
  {id:"upSharp",icon:"sharp",name:"Sharpened Swords",desc:"+1 sword damage, whole team",cost:null,costFn:function(){return{diamond:smallMode()?4:8};},shop:"up",
@@ -3193,16 +3250,16 @@ var SHOP=[
  {id:"upDragon",icon:"dragon",name:"Dragon Buff",desc:"+1 dragon in Sudden Death",cost:{diamond:5},shop:"up",
    cond:function(p){return G.upgrades[p.team].dragon<1;},give:function(p){G.upgrades[p.team].dragon=1;}},
  {sec:"TRAPS (queue up to 3)",shop:"up"},
- {id:"trapBlind",icon:"trap",name:"It's a Trap!",desc:"Blindness + slowness",cost:null,costFn:function(p){return{diamond:[1,2,4][G.upgrades[p.team].traps.length]||4};},shop:"up",
+ {id:"trapBlind",icon:"trap",name:"It's a Trap!",desc:"Blindness + slowness",cost:null,costFn:function(p){return{diamond:[1,2,3][G.upgrades[p.team].traps.length]||3};},shop:"up",
    cond:function(p){return G.upgrades[p.team].traps.length<3;},
    give:function(p){G.upgrades[p.team].traps.push("blind");}},
- {id:"trapAlarm",icon:"trap",name:"Alarm Trap",desc:"Reveals invisible players",cost:null,costFn:function(p){return{diamond:[1,2,4][G.upgrades[p.team].traps.length]||4};},shop:"up",
+ {id:"trapAlarm",icon:"trap",name:"Alarm Trap",desc:"Reveals invisible players",cost:null,costFn:function(p){return{diamond:[1,2,3][G.upgrades[p.team].traps.length]||3};},shop:"up",
    cond:function(p){return G.upgrades[p.team].traps.length<3;},
    give:function(p){G.upgrades[p.team].traps.push("alarm");}},
- {id:"trapFatigue",icon:"trap",name:"Miner Fatigue Trap",desc:"Slows enemy mining",cost:null,costFn:function(p){return{diamond:[1,2,4][G.upgrades[p.team].traps.length]||4};},shop:"up",
+ {id:"trapFatigue",icon:"trap",name:"Miner Fatigue Trap",desc:"Slows enemy mining",cost:null,costFn:function(p){return{diamond:[1,2,3][G.upgrades[p.team].traps.length]||3};},shop:"up",
    cond:function(p){return G.upgrades[p.team].traps.length<3;},
    give:function(p){G.upgrades[p.team].traps.push("fatigue");}},
- {id:"trapCounter",icon:"trap",name:"Counter-Offensive Trap",desc:"Speed + jump for defenders",cost:null,costFn:function(p){return{diamond:[1,2,4][G.upgrades[p.team].traps.length]||4};},shop:"up",
+ {id:"trapCounter",icon:"trap",name:"Counter-Offensive Trap",desc:"Speed + jump for defenders",cost:null,costFn:function(p){return{diamond:[1,2,3][G.upgrades[p.team].traps.length]||3};},shop:"up",
    cond:function(p){return G.upgrades[p.team].traps.length<3;},
    give:function(p){G.upgrades[p.team].traps.push("counter");}}
 ];
@@ -3235,7 +3292,7 @@ function buyItem(p,itemId){
     if((item.shop||"item")==="item"){
       $("btnInv").classList.add("new"); /* badge: something new in your bag */
       var msg=$("shopMsg");msg.className="ok";
-      msg.textContent=isConsumable(item.id)?
+      msg.textContent=(item.id.indexOf("bow")===0&&G.me.inv.arrows===0)?"Bow added to your BAG — grab Arrows too (2 gold ×8), Hypixel bows don't come loaded!":isConsumable(item.id)?
         item.name+" is in your BAG — move it to your hotbar, select it, hold to drink.":
         "Added to your BAG (storage) — tap 🎒 BAG to arrange your hotbar.";
     }}
@@ -3366,6 +3423,13 @@ function pixelGridFor(kind,p){
     a.disc(7.5,10,5.2,"#f5b800");a.disc(6,8.5,2.6,"#ffd740");
     a.set(5,7,"#fff3a6");a.set(6,7,"#fff3a6");
     [[4,13],[11,13],[7,15]].forEach(function(q){a.set(q[0],q[1],"#d69a00");});
+    return a.g;
+  }
+  if(kind==="compass"){
+    a.disc(7.5,7.5,6.4,"#8a8a8a");a.disc(7.5,7.5,5.2,"#e8e8e8");
+    a.line(8,8,11,4,"#d32f2f",2);a.line(7,7,4,11,"#616161",2);
+    a.set(7,7,"#212121");a.set(8,8,"#212121");
+    a.set(7,1,"#bdbdbd");a.set(8,1,"#bdbdbd");
     return a.g;
   }
   if(kind==="fireball"){
@@ -3591,6 +3655,7 @@ function shopIcon(kind,p){
     case "bucket":return '<svg viewBox="0 0 48 48"><path d="M12 14 L36 14 L33 42 L15 42 Z" fill="#90a4ae"/>'+
       '<rect x="13" y="14" width="22" height="7" fill="#546e7a"/>'+
       '<path d="M14 14 Q24 4 34 14" fill="none" stroke="#78909c" stroke-width="3"/></svg>';
+    case "compass":return '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" fill="#8a8a8a"/><circle cx="24" cy="24" r="13" fill="#e8e8e8"/><polygon points="24,24 33,13 27,27" fill="#d32f2f"/><polygon points="24,24 15,35 21,21" fill="#616161"/><circle cx="24" cy="24" r="2.6" fill="#212121"/></svg>';
     case "sword0":return '<svg viewBox="0 0 48 48"><polygon points="40,2 46,8 24,34 14,24" fill="#b08a4f"/>'+
       '<rect x="10" y="28" width="14" height="5" transform="rotate(45 17 30)" fill="#6d4c41"/>'+
       '<rect x="6" y="34" width="10" height="5" transform="rotate(45 11 36)" fill="#4e342e"/></svg>';
@@ -3601,8 +3666,9 @@ function renderShop(){
   var p=G.me;if(!p)return;
   $("shopRes").innerHTML=["iron","gold","diamond","emerald"].map(function(k){
     return '<span style="color:'+COST_CSS[k]+'">■ '+p.res[k]+" "+RES[k].name+"</span>";}).join(" &nbsp; ");
-  $("shopTitle").textContent=shopTab==="up"?"Team Upgrades":"Item Shop";
+  $("shopTitle").textContent=shopTab==="up"?"Team Upgrades":shopTab==="quick"?"Quick Buy":"Item Shop";
   $("tabItemShop").classList.toggle("on",shopTab==="item");
+  $("tabQuickShop").classList.toggle("on",shopTab==="quick");
   $("tabUpShop").classList.toggle("on",shopTab==="up");
   var html="",gridOpen=false;
   if(shopTab==="up"){
@@ -3612,8 +3678,11 @@ function renderShop(){
       "/2 • Forge "+up.forge+"/4 • Heal Pool "+(up.heal?"✓":"—")+
       " • Traps queued: "+(up.traps.length?up.traps.map(function(t){return TRAP_NAMES[t];}).join(", "):"none")+"</div>";
   }
+  var QUICK=["wool","sword1","armor2","shears","pick","axe","tnt","fireball","gapple","endstone","wood","kb","potInvis","pearl","egg","milk"];
+  if(shopTab==="quick"){html+='<div class="shopSec">QUICK BUY — the essentials</div><div class="shopGrid">';gridOpen=true;}
   SHOP.forEach(function(s){
-    if((s.shop||"item")!==shopTab)return;
+    if(shopTab==="quick"){if(QUICK.indexOf(s.id)<0)return;}
+    else if((s.shop||"item")!==shopTab)return;
     if(s.sec){if(gridOpen)html+="</div>";html+='<div class="shopSec">'+s.sec+'</div><div class="shopGrid">';gridOpen=true;return;}
     var cost=shopCost(s,p),owned=s.cond&&!s.cond(p),afford=canAfford(p,cost);
     html+='<button class="item'+(owned?" owned":afford?"":" cant")+'" data-buy="'+s.id+'">'+
@@ -3825,7 +3894,7 @@ function botBuy(p){
     [function(){return rush&&p.inv.pick<0;},"pick"],
     [function(){return rush&&ai.attacks>=1&&!p.inv.shears;},"shears"],
     [function(){return rush&&p.inv.axe<0&&ai.attacks>=1;},"axe"],
-    [function(){return p.inv.armor<1&&p.res.iron>=30&&G.time>45&&p.inv.wool>=32;},"armor2"],
+    [function(){return p.inv.armor<1&&p.res.iron>=40&&G.time>45&&p.inv.wool>=32;},"armor2"],
     /* gold: iron sword/armor, kb stick, consumables */
     [function(){return !rush&&p.inv.armor<2&&p.res.gold>=12;},"armor3"],
     [function(){return p.inv.sword<2&&p.res.gold>=7;},"sword2"],
@@ -3836,13 +3905,13 @@ function botBuy(p){
     [function(){return p.inv.armor<2&&p.res.gold>=12;},"armor3"],
     [function(){return defendBuy&&p.inv.bowTier<1&&p.res.gold>=12&&G.time>70&&(p.inv.armor>=2||p.res.gold>=24);},"bow"],
     [function(){return !rush&&p.inv.bowTier<2&&p.res.gold>=24&&G.time>160;},"bow2"],
-    [function(){return p.inv.bow&&p.inv.arrows<24&&p.res.gold>=2&&(p.inv.armor>=2||p.res.gold>=14);},"arrows"],
+    [function(){return p.inv.bow&&p.inv.arrows<24&&p.res.gold>=2&&(p.inv.armor>=2||p.res.gold>=14||p.inv.arrows===0);},"arrows"],
     [function(){return p.inv.pick<3&&p.inv.pick>=0&&G.time>110&&(p.inv.armor>=2||p.res.gold>=18);},"pick"],
     [function(){return p.inv.axe<3&&p.inv.axe>=0&&G.time>110&&(p.inv.armor>=2||p.res.gold>=18);},"axe"],
     /* late iron sinks: fireball, bedbug, defender, tower */
     [function(){return !rush&&p.inv.wool<48&&G.time>55;},"wool"],
     [function(){return p.inv.fireball<1&&p.res.iron>=40&&G.time>55&&ai.attacks>=1;},"fireball"],
-    [function(){return defendBuy&&p.inv.bedbug<1&&p.res.iron>=30&&G.time>90;},"bedbug"],
+    [function(){return defendBuy&&p.inv.bedbug<1&&p.res.iron>=40&&G.time>90;},"bedbug"],
     [function(){return defendBuy&&p.inv.defender<1&&p.res.iron>=120&&G.time>130;},"defender"],
     [function(){return rush&&p.inv.tower<1&&p.res.iron>=24&&ai.attacks>=2&&G.time>120;},"tower"],
     [function(){return !p.inv.shears&&G.time>90;},"shears"],
@@ -4735,6 +4804,17 @@ function applyInput(p,dt,speedMul){
     p.onGround=false;p.coyote=0;p.jumpBuf=0;
     if(p.fx&&p.fx.invis>0)burst(p.x,p.y+0.2,p.z,0xffffff,4,0.8,0.5,2);
   }
+  /* Pocket Edition auto-jump: hop up 1-block ledges while moving
+     (toggle in pause; never while sneaking/bridging) */
+  if(p.isLocal&&SETTINGS.autoJump&&p.onGround&&!inp.sneak&&inp.mz>0.3&&len>0.4){
+    var ajx=Math.floor(p.x+wx*0.66),ajz=Math.floor(p.z+wz*0.66);
+    var ajy=Math.floor(p.y+0.4);
+    var wall=getBlock(ajx,ajy,ajz);
+    if(wall&&isSolidType(wall)&&!isBed(wall)&&
+       !isSolidType(getBlock(ajx,ajy+1,ajz))&&!isSolidType(getBlock(ajx,ajy+2,ajz))){
+      p.vy=(p.fx&&p.fx.jump>0)?13.6:9.45;p.onGround=false;p.coyote=0;
+    }
+  }
   /* sneak edge-guard (Minecraft bridging): never walk off a ledge while sneaking */
   if(inp.sneak&&p.onGround&&p.vy<=0){
     var nx=p.x+p.vx*dt,nz=p.z+p.vz*dt;
@@ -4822,6 +4902,19 @@ function endMatch(winnerTeam){
   var won=winnerTeam===G.myTeam;
   announce(won?"VICTORY!":"DEFEAT",TEAMS[winnerTeam].name+" team wins the game!",won?"#69f0ae":"#ff8a80");
   if(won)SFX.win();else SFX.lose();
+  /* victory fireworks over mid + bots say gg, like Hypixel chat */
+  for(var fw=0;fw<7;fw++)(function(fw){
+    setTimeout(function(){
+      var fx=rand(-16,16),fz=rand(-16,16),fy=rand(12,20);
+      var cols=[0xff5252,0xffd740,0x69f0ae,0x40c4ff,0xea80fc,0xffffff];
+      burst(fx,fy,fz,cols[fw%cols.length],46,5.5,1.15,5);
+      burst(fx,fy,fz,0xffffff,14,3,0.8,4);
+      if(G.me&&dist2(fx,fz,G.me.x,G.me.z)<1600)SFX.firework();
+    },fw*420);
+  })(fw);
+  var ggBots=G.players.filter(function(q){return q.isBot;}).slice(0,4);
+  ggBots.forEach(function(q,i){
+    setTimeout(function(){feedMsg(pName(q)+' <span style="color:#fff">gg</span>');},900+i*650);});
   if(G.mode==="host")mpQueueEvent({k:"end",winner:winnerTeam});
   setTimeout(function(){
     $("endTitle").textContent=won?"VICTORY!":"DEFEAT";
@@ -4947,7 +5040,9 @@ function simStep(dt){
     if(!p.alive){
       if(!p.finalDead&&G.bedAlive[p.team]){
         p.respawnT-=dt;
-        if(p.isLocal)$("respawnTxt").textContent="Respawning in "+Math.ceil(p.respawnT)+"…";
+        if(p.isLocal){var rs=Math.ceil(p.respawnT);
+          $("respawnTxt").textContent="Respawning in "+rs+"…";
+          if(p._rsTick!==rs){p._rsTick=rs;SFX.click();}}
         if(p.respawnT<=0)respawnPlayer(p);
       }
       return;
@@ -5348,7 +5443,7 @@ function updateHud(dt){
      walk slow but still move; base follows the thumb past the rim.
    - tap/hold commit after 90ms (was 260ms, and the old hold timer reset
      whenever the look finger moved, so mining never started while tracking). */
-var SETTINGS={sens:1,stick:150,fov:0};
+var SETTINGS={sens:1,stick:150,fov:0,autoJump:true};
 var LOOK_SENS=0.0064,JOY_DEADZONE=0.08,HOLD_COMMIT_MS=90,PLACE_REPEAT_S=0.19;
 function applySettings(){
   document.documentElement.style.setProperty("--stick-size",SETTINGS.stick+"px");
@@ -5372,6 +5467,14 @@ function setupSettings(){
     el.addEventListener("input",function(){SETTINGS.stick=+el.value;applySettings();stickHome();});});
   Array.prototype.forEach.call(document.querySelectorAll(".fovSlider"),function(el){
     el.addEventListener("input",function(){SETTINGS.fov=+el.value;applySettings();onResize();});});
+  var aj=$("autoJumpPick");
+  if(aj)Array.prototype.forEach.call(aj.querySelectorAll("button"),function(b){
+    b.addEventListener("click",function(){
+      SETTINGS.autoJump=b.getAttribute("data-a")==="on";
+      Array.prototype.forEach.call(aj.querySelectorAll("button"),function(x){
+        x.classList.toggle("on",x===b);});
+      SFX.click();
+    });});
   applySettings();
   segWireSound();
 }
@@ -5699,6 +5802,47 @@ function updateCracks(dt){
   crackMesh.position.set(bx+0.5,by+(isBed(type)?0.275:0.5),bz+0.5);
   crackMesh.scale.y=isBed(type)?0.55:1;
 }
+
+/* Minecraft targeted-block outline + PE paper doll + compass tracker */
+function updateTargetFx(dt){
+  var p=G.me;
+  /* paper doll mirrors you: team shirt, sneak crouch, swing arm */
+  var doll=$("dollBody");
+  if(doll&&p){
+    var shirt=TEAMS[p.team].css;
+    if(doll._shirt!==shirt){doll._shirt=shirt;
+      $("dollShirt").setAttribute("fill",shirt);
+      $("dollSleeveL").setAttribute("fill",shirt);
+      $("dollSleeveR").setAttribute("fill",shirt);}
+    var crouch=p.input&&p.input.sneak?5:0;
+    var air=p.onGround?0:-3;
+    doll.setAttribute("transform","translate(0,"+(crouch+air)+")");
+    var sw=p.swingT>0?Math.sin((1-p.swingT/0.28)*Math.PI)*-70:0;
+    $("dollArmR").setAttribute("transform","rotate("+sw+" 33 17)");
+    var walk=p.onGround?Math.sin(bobPhase)*16*clamp(Math.hypot(p.vx,p.vz)/5,0,1):0;
+    $("dollArmL").setAttribute("transform","rotate("+walk+" 10 17)");
+    $("paperDoll").style.display=G.running&&p.alive?"block":"none";
+  }
+  /* Hypixel compass: hold it to track the nearest enemy */
+  var ab=$("actionBar");
+  if(ab){
+    if(G.running&&p&&p.alive&&heldVariant(p)==="compass"){
+      var best=null,bd=1e9;
+      G.players.forEach(function(q){
+        if(q===p||!q.alive||q.team===p.team)return;
+        var d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd){bd=d;best=q;}});
+      if(best){
+        var ang=Math.atan2(-(best.x-p.x),-(best.z-p.z));
+        var rel=ang-p.yaw;
+        while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;
+        var arrow=Math.abs(rel)<0.4?"⬆":rel>2.6||rel<-2.6?"⬇":rel>0?"➡":"⬅";
+        ab.textContent="Tracking "+best.name+" ("+TEAMS[best.team].name+") "+arrow+" "+Math.round(bd)+"m"+
+          (G.bedAlive[best.team]?"":" — FINAL!");
+        ab.style.opacity=1;
+      }else{ab.textContent="No enemies left!";ab.style.opacity=1;}
+    }else ab.style.opacity=0;
+  }
+}
 function setupInput(){
   var cvs=renderer.domElement;
   /* keyboard */
@@ -5803,6 +5947,7 @@ function setupInput(){
   tapBtn("btnPause",function(){togglePause();});
   tapBtn("btnInv",function(){toggleInventory();});
   $("tabItemShop").addEventListener("click",function(){shopTab="item";renderShop();audio();});
+  $("tabQuickShop").addEventListener("click",function(){shopTab="quick";renderShop();SFX.click&&SFX.click();});
   $("tabUpShop").addEventListener("click",function(){shopTab="up";renderShop();audio();});
   $("sidebar").addEventListener("pointerdown",function(e){
     e.stopPropagation();renderTabList();
@@ -6143,26 +6288,47 @@ function setupInventory(){
 }
 
 /* ================= camera + viewmodel ================= */
+function heldPose(kind){
+  /* PE first-person poses per item family: [scale, x, y, rotX, rotY, rotZ] */
+  if(!kind||kind==="hand")return [1,0,0,0,0,0];
+  if(isSwordV(kind)||kind==="kb")return [0.54,0.04,-0.04,0.05,0.42,-0.06];
+  if(isPickV(kind)||isAxeV(kind)||kind==="shears")return [0.54,0.04,-0.04,0.05,0.42,-0.06];
+  if(isBowV(kind))return [0.52,0.02,0.0,0.02,0.3,0.08];
+  if(isBlockItem(kind)||kind==="tnt"||kind==="sponge"||kind==="tower")
+    return [1.05,0.03,-0.06,0.12,-0.45,0]; /* cube: see top + two sides */
+  if(kind==="ladder")return [0.62,0.03,-0.03,0.05,0.35,0];
+  /* potions, apple, milk, pearl, egg, fireball, compass, ingots, gems:
+     upright sprite gripped at the bottom, like PE */
+  return [0.42,0.03,-0.07,0.04,0.3,0];
+}
 function updateHeldView(){
   if(!G.me)return;
   while(viewModel.children.length)viewModel.remove(viewModel.children[0]);
   var kind=slotKind(G.me,G.me.slot);
-  /* PE first-person arm coming in from the bottom-right corner */
+  /* PE arm: forearm rises from the bottom-right corner to a fist that
+     grips the item at its base; team-color sleeve at the wrist */
   var arm=new THREE.Group();
-  var fore=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.44,0.14),
+  var fore=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.38,0.13),
     new THREE.MeshLambertMaterial({color:SKIN[0]}));
-  fore.position.set(0.15,-0.4,0.12);fore.rotation.set(0.9,0,-0.5);
-  var sleeve=new THREE.Mesh(new THREE.BoxGeometry(0.17,0.2,0.17),
+  fore.position.set(0.19,-0.42,-0.04);fore.rotation.set(0.35,0,-0.5);
+  var sleeve=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.18,0.16),
     new THREE.MeshLambertMaterial({color:TEAMS[G.me.team].color}));
-  sleeve.position.set(0.27,-0.54,0.24);sleeve.rotation.set(0.9,0,-0.5);
-  arm.add(fore);arm.add(sleeve);
+  sleeve.position.set(0.29,-0.5,0.0);sleeve.rotation.set(0.35,0,-0.5);
+  var fist=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.15,0.15),
+    new THREE.MeshLambertMaterial({color:SKIN[0]}));
+  fist.position.set(0.02,-0.2,0.0);fist.rotation.set(0.2,0.3,0);
+  arm.add(fore);arm.add(sleeve);arm.add(fist);
   viewModel.add(arm);
-  var m=heldItemMesh(kind,G.me.team);
-  m.scale.set(0.6,0.6,0.6);m.rotation.set(0.08,0.5,0.05);
-  m.position.set(0.02,0.02,-0.06);
-  viewModel.add(m);
+  if(kind&&kind!=="hand"){
+    var pose=heldPose(kind);
+    var m=heldItemMesh(kind,G.me.team);
+    m.scale.set(pose[0],pose[0],pose[0]);
+    m.position.set(pose[1],pose[2],-0.05);
+    m.rotation.set(pose[3],pose[4],pose[5]);
+    viewModel.add(m);
+  }
 }
-var menuAngle=0,bobPhase=0,bobAmtSm=0,stepAcc=0,underWater=false,equipT=0;
+var menuAngle=0,bobPhase=0,bobAmtSm=0,stepAcc=0,underWater=false,equipT=0,blockK=0;
 function updateCamera(dt){
   cloudGroup.children.forEach(function(c){c.position.x+=dt*0.7;if(c.position.x>125)c.position.x=-125;});
   if(!G.running||!G.me){
@@ -6216,18 +6382,29 @@ function updateCamera(dt){
   var d=lookDir(p,_dir);
   camera.lookAt(rx+d.x,ry+EYE-sneakEye+bobY+d.y,rz+d.z);
   camera.rotation.z+=Math.sin(bobPhase)*0.007*bobAmtSm; /* slight Minecraft head tilt */
+  if(p.hurtT>0)camera.rotation.z+=Math.sin(clamp(p.hurtT/0.35,0,1)*Math.PI)*0.055; /* damage tilt */
   /* viewmodel swing/bob */
   var sw=p.swingT>0?Math.sin((1-p.swingT/0.28)*Math.PI):0;
-  var vmX=camera.aspect<1?0.2:0.52;
+  var vmX=camera.aspect<1?0.21:0.42;
   var useK=p.useProg>0?0.82+Math.sin(performance.now()/95)*0.09:
     p.useT>0?Math.sin(clamp(1-p.useT/0.8,0,1)*Math.PI):0;
   if(equipT>0)equipT=Math.max(0,equipT-dt*5.5);
-  var equipDip=Math.sin(equipT*Math.PI)*0.34;
+  var equipDip=Math.sin(equipT*Math.PI)*0.22;
   var bowK=p.bowDraw||0;
-  viewModel.position.set(vmX*(1-useK*0.75-bowK*0.45)-Math.sin(bobPhase)*0.02*bobAmtSm,
-    -0.36+Math.abs(Math.cos(bobPhase))*0.022*bobAmtSm-sw*0.14+useK*0.22+bowK*0.1-equipDip,
-    -0.85-sw*0.28+useK*0.18+bowK*0.12);
-  viewModel.rotation.set(0.12-sw*1.15-useK*0.7-bowK*0.25,-0.28+bowK*0.2,-0.12);
+  /* 1.8-style sword block: sneak with a sword out angles it across you */
+  var wantBlock=(p.input.sneak&&isSwordV(heldVariant(p)))?1:0;
+  blockK+=(wantBlock-blockK)*Math.min(1,dt*12);
+  /* PE walk bob is a figure-8: side sway + dip, not a bounce up */
+  var bobX=Math.sin(bobPhase)*0.028*bobAmtSm;
+  var bobDip=-Math.abs(Math.cos(bobPhase))*0.03*bobAmtSm;
+  viewModel.position.set(
+    vmX*(1-useK*0.85-bowK*0.5)-bobX-sw*0.09-blockK*0.12,
+    -0.33+bobDip-sw*0.1+useK*0.17+bowK*0.09-equipDip,
+    -0.82-sw*0.16+useK*0.1+bowK*0.1);
+  viewModel.rotation.set(
+    0.1-sw*0.85-useK*0.55-bowK*0.18-blockK*0.25,
+    -0.22+bowK*0.18+blockK*0.3,
+    -0.08-sw*0.38+blockK*0.65);
   /* highlight targeted block */
   updateHighlight(p);
 }
@@ -6615,7 +6792,7 @@ function mpApplySnapshot(snap){
     p.inv=Object.assign({sword:0,kb:false,armor:0,pick:-1,axe:-1,shears:false,bow:false,
       bowTier:0,arrows:0,wool:0,clay:0,glass:0,endstone:0,planks:0,obsidian:0,ladder:0,
       tnt:0,fireball:0,gapple:0,pearl:0,egg:0,bedbug:0,defender:0,water:0,milk:0,
-      sponge:0,tower:0,potSpeed:0,potJump:0,potInvis:0},inv);
+      sponge:0,tower:0,potSpeed:0,potJump:0,potInvis:0,compass:1},inv);
     if(sp.bag&&p!==G.me){var cleanBag=sanitizeBag(sp.bag);if(cleanBag)p.bag=cleanBag;}
     if(p===G.me)reconcileBag(p); /* keep my arrangement, host owns the counts */
     if(p.model)p.model.heldKind=null;updateHeld(p);
@@ -6874,6 +7051,7 @@ function frame(ts){
     });
     updateSun();
     updateCracks(dt);
+    updateTargetFx(dt);
     updateGenVisuals(dt);
     syncItems(dt);
     updateParticles(dt);
