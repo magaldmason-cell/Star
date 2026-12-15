@@ -652,7 +652,17 @@ function noiseBurst(dur,vol,fc){if(!SOUND_ON)return;var ac=audio();if(!ac)return
   var src=ac.createBufferSource();src.buffer=buf;var f=ac.createBiquadFilter();f.type="lowpass";f.frequency.value=fc||900;
   var g=ac.createGain();g.gain.value=vol||0.15;src.connect(f);f.connect(g);g.connect(ac.destination);src.start();}
 var SFX={
-  swing:function(){noiseBurst(0.07,0.035,2600);},
+  swing:function(){ /* PE whoosh: band-passed noise sweeping down */
+    if(!SOUND_ON)return;var ac=audio();if(!ac)return;
+    var dur=0.16,n=Math.floor(ac.sampleRate*dur);
+    var buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+    for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n);
+    var src=ac.createBufferSource();src.buffer=buf;
+    var f=ac.createBiquadFilter();f.type="bandpass";f.Q.value=1.1;
+    f.frequency.setValueAtTime(1900,ac.currentTime);
+    f.frequency.exponentialRampToValueAtTime(420,ac.currentTime+dur);
+    var g=ac.createGain();g.gain.value=0.14;
+    src.connect(f);f.connect(g);g.connect(ac.destination);src.start();},
   hit:function(){noiseBurst(0.06,0.09,1100);tone(200,0.08,"square",0.05,110);},
   hurt:function(){tone(340+Math.random()*40,0.13,"square",0.075,150);}, /* the classic "oof" */
   place:function(){noiseBurst(0.045,0.11,750+Math.random()*350);},
@@ -759,6 +769,7 @@ function isWool(t){return t&&t.indexOf("wool")===0;}
 /* ================= three setup ================= */
 var renderer,scene,camera,sunLight,cloudGroup,viewModel,heldMesh=null;
 var vmScene,vmCamera,vmLayout=null,vmBase={rotZ:0,rotY:0,yOff:0},vmFrame=0;
+var vmItem=null,vmArm=null,vmFist=null,vmGhosts=[];
 var gfxMode="auto",gfxApplied="",pixelRatioCap=1.75,dynPR=1.75,shadowR=46;
 var dynFrameMs=16,dynFrameCount=0;
 function initThree(){
@@ -6327,10 +6338,14 @@ function setupInventory(){
    never drift out of the hand again. */
 function heldPose(kind){
   if(!kind||kind==="hand")return {size:0,rotZ:0,rotY:0,gx:0,gy:0,yOff:-0.03};
-  if(isSwordV(kind)||kind==="kb")
-    return {size:0.27,rotZ:0.42,rotY:-0.14,gx:-0.34,gy:-0.28,yOff:0};
-  if(isPickV(kind)||isAxeV(kind))
-    return {size:0.27,rotZ:0.42,rotY:-0.14,gx:-0.27,gy:-0.30,yOff:0};
+  if(isSwordV(kind))
+    return {size:0.27,rotZ:1.32,rotY:-0.1,gx:-0.31,gy:-0.27,yOff:0};
+  if(kind==="kb")
+    return {size:0.26,rotZ:1.3,rotY:-0.1,gx:-0.2,gy:-0.26,yOff:0};
+  if(isPickV(kind))
+    return {size:0.27,rotZ:1.25,rotY:-0.1,gx:-0.24,gy:-0.3,yOff:0};
+  if(isAxeV(kind))
+    return {size:0.27,rotZ:1.25,rotY:-0.1,gx:-0.25,gy:-0.31,yOff:0};
   if(kind==="shears")
     return {size:0.22,rotZ:0.18,rotY:-0.14,gx:0,gy:-0.33,yOff:0};
   if(isBowV(kind))
@@ -6358,30 +6373,51 @@ function layoutViewModel(){
   var hb=$("hotbarWrap"),topFrac=1-64/Math.max(1,innerHeight);
   if(hb){var r=hb.getBoundingClientRect();
     if(r.height>0)topFrac=r.top/Math.max(1,innerHeight);}
-  var gripFracY=clamp(topFrac-0.135,0.52,0.9);
+  var gripFracY=clamp(topFrac-0.045,0.55,0.93);
   vmLayout={halfW:halfW,halfH:halfH,
-    gripX:halfW-clamp(halfW*0.62,0.16,0.24),
+    gripX:halfW*0.7,
     gripY:(0.5-gripFracY)*2*halfH};
 }
 function updateHeldView(){
   if(!G.me||!viewModel)return;
   while(viewModel.children.length)viewModel.remove(viewModel.children[0]);
+  vmGhosts=[];
   var kind=slotKind(G.me,G.me.slot);
   var pose=heldPose(kind);
   vmBase={rotZ:pose.rotZ,rotY:pose.rotY,yOff:pose.yOff||0};
-  /* item first (behind the fist), grip exactly at the group origin */
+  /* Three sub-groups sharing the grip origin, so a swing can rotate the
+     item at the wrist while the forearm stays anchored to the corner:
+     vmItem (sword, full chop rotation), vmFist (most of it), vmArm
+     (barely). Rotating all three together was the old "moving weird"
+     look — the sleeve ended up beside the fist, pointing right. */
+  vmItem=new THREE.Group();vmFist=new THREE.Group();vmArm=new THREE.Group();
+  viewModel.add(vmArm);viewModel.add(vmItem);viewModel.add(vmFist);
   if(kind&&kind!=="hand"){
     var blockType={wool:"wool"+G.me.team,clay:"clay"+G.me.team,
       endstone:"endstone",planks:"planks",glass:"glass",
       obsidian:"obsidian",sponge:"sponge",ladder:"ladder"}[kind];
     if(pose.cube&&blockType){
       var cube=blockCubeMesh(blockType,pose.size);
-      cube.position.set(0,pose.size*0.62,-0.02);
+      cube.position.set(0,pose.size*0.58,-0.02);
       cube.rotation.set(0.18,-0.55,0); /* top + front + side, like PE */
-      viewModel.add(cube);
+      vmItem.add(cube);
     }else{
       var tex=pixelItemTexture(kind,G.me.team);
       if(tex){
+        /* ghost copies lagging the chop = the PE motion-blur arc;
+           opacity is driven by swing speed in updateCamera */
+        for(var gi=0;gi<2;gi++){
+          var ghost=new THREE.Group();
+          var gm=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+            new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0,
+              alphaTest:0.05,side:THREE.DoubleSide,depthWrite:false}));
+          gm.position.set(-pose.gx,-pose.gy,-0.01-gi*0.012);
+          ghost.add(gm);
+          ghost.scale.set(pose.size,pose.size,pose.size);
+          ghost.visible=false;
+          viewModel.add(ghost);
+          vmGhosts.push({grp:ghost,mat:gm.material,lag:0.26+gi*0.26});
+        }
         var holder=new THREE.Group();
         /* dark back plate offset a hair = the extruded edge PE items have */
         var back=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
@@ -6394,29 +6430,30 @@ function updateHeldView(){
         sp.position.set(-pose.gx,-pose.gy,0);
         holder.add(back);holder.add(sp);
         holder.scale.set(pose.size,pose.size,pose.size);
-        viewModel.add(holder);
+        vmItem.add(holder);
       }
     }
   }
-  /* PE arm: fist wrapped around the grip, forearm running down-right
-     out of the corner, team-color sleeve at the wrist end */
+  /* PE arm: fist wrapped around the grip (handle runs through it,
+     pommel pokes out below), forearm diagonal down-right out of the
+     corner, team-color sleeve at the far end */
   var skinM=new THREE.MeshLambertMaterial({color:SKIN[0]});
   var skinD=new THREE.MeshLambertMaterial({
     color:new THREE.Color(SKIN[0]).multiplyScalar(0.82)});
-  var fist=new THREE.Mesh(new THREE.BoxGeometry(0.085,0.085,0.085),skinD);
-  fist.position.set(0,-0.012,0.022);fist.rotation.set(0.15,-0.2,0.1);
-  var thumb=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.075,0.05),skinD);
-  thumb.position.set(-0.052,0.012,0.045);thumb.rotation.set(0.2,0,0.45);
-  var dirX=Math.sin(0.5),dirY=-Math.cos(0.5);
-  var fore=new THREE.Mesh(new THREE.BoxGeometry(0.068,0.32,0.068),skinM);
-  fore.position.set(dirX*0.17,dirY*0.17-0.01,-0.015);
-  fore.rotation.set(0.12,0,0.5);
-  var sleeve=new THREE.Mesh(new THREE.BoxGeometry(0.088,0.15,0.088),
+  var fist=new THREE.Mesh(new THREE.BoxGeometry(0.076,0.076,0.076),skinD);
+  fist.position.set(0,-0.008,0.02);fist.rotation.set(0.15,-0.2,0.35);
+  var thumb=new THREE.Mesh(new THREE.BoxGeometry(0.036,0.07,0.046),skinD);
+  thumb.position.set(-0.046,0.016,0.042);thumb.rotation.set(0.2,0,0.5);
+  vmFist.add(fist);vmFist.add(thumb);
+  var armAng=0.82,dirX=Math.sin(armAng),dirY=-Math.cos(armAng);
+  var fore=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.3,0.07),skinM);
+  fore.position.set(dirX*0.15,dirY*0.15-0.012,-0.018);
+  fore.rotation.set(0.1,0,armAng);
+  var sleeve=new THREE.Mesh(new THREE.BoxGeometry(0.092,0.2,0.092),
     new THREE.MeshLambertMaterial({color:TEAMS[G.me.team].color}));
-  sleeve.position.set(dirX*0.3,dirY*0.3-0.01,-0.02);
-  sleeve.rotation.set(0.12,0,0.5);
-  viewModel.add(fore);viewModel.add(sleeve);
-  viewModel.add(fist);viewModel.add(thumb);
+  sleeve.position.set(dirX*0.3,dirY*0.3-0.012,-0.022);
+  sleeve.rotation.set(0.1,0,armAng);
+  vmArm.add(fore);vmArm.add(sleeve);
   viewModel.traverse(function(o){o.castShadow=false;o.receiveShadow=false;});
   layoutViewModel();
 }
@@ -6475,8 +6512,20 @@ function updateCamera(dt){
   camera.lookAt(rx+d.x,ry+EYE-sneakEye+bobY+d.y,rz+d.z);
   camera.rotation.z+=Math.sin(bobPhase)*0.007*bobAmtSm; /* slight Minecraft head tilt */
   if(p.hurtT>0)camera.rotation.z+=Math.sin(clamp(p.hurtT/0.35,0,1)*Math.PI)*0.055; /* damage tilt */
-  /* viewmodel swing/bob — pivots at the grip, sized by screen height */
-  var sw=p.swingT>0?Math.sin((1-p.swingT/0.28)*Math.PI):0;
+  /* Minecraft swing: short windup back, fast ease-out chop down-left
+     (~120ms), then return. k=1 is full chop (blade swept ~60deg past
+     idle, near horizontal across the screen); k<0 is the windup.
+     swingCd (0.25s) restarts it near the end of the return, so holding
+     attack chains chops exactly like PE spam-clicking. */
+  var sw=0,swVel=0;
+  if(p.swingT>0){
+    var st=clamp(1-p.swingT/0.28,0,1);
+    if(st<0.12)sw=-0.16*Math.sin(st/0.12*Math.PI/2);
+    else if(st<0.55){var q=(st-0.12)/0.43;
+      sw=-0.16+1.16*(1-Math.pow(1-q,3));swVel=Math.pow(1-q,2);}
+    else{var r=(st-0.55)/0.45;
+      sw=1-(r*r*(3-2*r));}
+  }
   var useK=p.useProg>0?0.82+Math.sin(performance.now()/95)*0.09:
     p.useT>0?Math.sin(clamp(1-p.useT/0.8,0,1)*Math.PI):0;
   if(equipT>0)equipT=Math.max(0,equipT-dt*5.5);
@@ -6490,14 +6539,32 @@ function updateCamera(dt){
   var bobDip=-Math.abs(Math.cos(bobPhase))*0.016*bobAmtSm;
   if((++vmFrame%20)===0)layoutViewModel(); /* track chrome/safe-area shifts */
   var L=vmLayout||{gripX:0.1,gripY:-0.32};
+  /* grip arcs down-left around an off-screen shoulder as the chop
+     lands; the blade itself rotates at the wrist (vmItem), so the
+     motion reads as a swing, not the whole arm sliding sideways */
   viewModel.position.set(
-    L.gripX*(1-useK*0.88-bowK*0.45)-bobX-sw*0.05-blockK*0.1,
-    L.gripY+(vmBase.yOff||0)+bobDip-sw*0.06+useK*0.2+bowK*0.06-equipDip,
-    -1-sw*0.05+useK*0.08);
-  viewModel.rotation.set(
-    -sw*0.75-useK*0.5-bowK*0.1-blockK*0.2,
-    vmBase.rotY+bowK*0.25+blockK*0.35-sw*0.25,
-    vmBase.rotZ-sw*0.55+useK*0.35+blockK*0.6);
+    L.gripX*(1-useK*0.88-bowK*0.45)-bobX-sw*0.06-blockK*0.1,
+    L.gripY+(vmBase.yOff||0)+bobDip-sw*0.032+useK*0.2+bowK*0.06-equipDip,
+    -1-sw*0.03+useK*0.08);
+  viewModel.rotation.set(0,0,useK*0.3+blockK*0.2);
+  if(vmItem){
+    vmItem.rotation.set(
+      -sw*0.16-useK*0.5-bowK*0.1,
+      vmBase.rotY+bowK*0.25-sw*0.08,
+      vmBase.rotZ+sw*1.05+blockK*0.4);
+    vmFist.rotation.set(0,0,sw*0.82+blockK*0.3);
+    vmArm.rotation.set(0,-bowK*0.15,sw*0.16+blockK*0.1);
+    /* motion-blur ghosts trail the blade only while it is moving fast */
+    for(var gi=0;gi<vmGhosts.length;gi++){
+      var gh=vmGhosts[gi],gk=sw-gh.lag;
+      gh.grp.visible=swVel>0.04;
+      if(gh.grp.visible){
+        gh.grp.rotation.set(-gk*0.16,vmBase.rotY,vmBase.rotZ+gk*1.05);
+        gh.grp.position.set(gh.lag*0.06,gh.lag*0.032,0);
+        gh.mat.opacity=swVel*(gi===0?0.22:0.11);
+      }
+    }
+  }
   /* highlight targeted block */
   updateHighlight(p);
 }
