@@ -521,7 +521,7 @@
     <div class="hint">Friends open this same game, tap MULTIPLAYER, and join with your code. Players spread across the teams (1v1 = you vs one friend); bots fill every empty slot.</div>
   </div>
 
-  <div id="versionTag">Bed Wars PE v2.2 · multiplayer lag fix</div><div id="copyTag">Protect the bed!</div>
+  <div id="versionTag">Bed Wars PE v2.3 · multiplayer player visibility</div><div id="copyTag">Protect the bed!</div>
   <div class="panel hidden" id="paneHelp">
     <div class="hint">
       <b>Goal:</b> your bed lets you respawn. Break enemy beds, then knock out their whole team. Last team alive wins.<br><br>
@@ -1845,13 +1845,14 @@ function canSeePlayer(viewer,q){
   return Math.hypot(q.x-viewer.x,q.z-viewer.z)<1.7&&Math.abs(q.y-viewer.y)<2;
 }
 function syncModel(p,dt){
+  if(!p.model)attachModel(p);
   if(!p.model)return;
   var m=p.model;
   var rx=p.rx!==undefined?p.rx:p.x,ry=p.ry!==undefined?p.ry:p.y,rz=p.rz!==undefined?p.rz:p.z;
   m.grp.position.set(rx,ry,rz);
   m.grp.rotation.y=p.yaw;
   var hidden=isInvis(p)&&!(p.fx.revealed>0);
-  m.grp.visible=p.alive&&!p.isLocal; /* group stays up so the held item shows */
+  m.grp.visible=p.alive&&p!==G.me; /* only MY body hidden (first person); group stays up so held item shows */
   if(m.bodyParts)for(var bi=0;bi<m.bodyParts.length;bi++)
     m.bodyParts[bi].visible=!hidden;
   if(m.armR&&m.armR.material){
@@ -1861,7 +1862,7 @@ function syncModel(p,dt){
   }
   if(m.hand)m.hand.visible=true;
   if(p.nameTag){p.nameTag.position.set(rx,ry+2.25,rz);
-    p.nameTag.visible=p.alive&&!p.isLocal&&!hidden;}
+    p.nameTag.visible=p.alive&&p!==G.me&&!hidden;}
   var sp=Math.hypot(p.vx,p.vz);
   if(p.alive&&sp>0.4&&p.onGround)p.walkPhase+=dt*sp*2.4;
   var sw=Math.sin(p.walkPhase)*clamp(sp/5,0,1)*0.75;
@@ -6785,7 +6786,7 @@ function mpStartPresence(){
     mp.client.publish(mpTopic("lobby"),JSON.stringify(
       {id:mp.myId,name:mp.name,ready:mp.ready,host:mp.isHost,t:Date.now()}));
   };
-  send();mp.presenceTimer=setInterval(send,4000);
+  send();mp.presenceTimer=setInterval(send,2500);
 }
 var lobbySeen={};
 function mpPublishRoster(){
@@ -6795,7 +6796,7 @@ function mpPublishRoster(){
   if(!lobbySeen[mp.myId])lobbySeen[mp.myId]={id:mp.myId,name:mp.name,ready:mp.ready,host:true,t:now};
   lobbySeen[mp.myId].t=now;lobbySeen[mp.myId].ready=mp.ready;lobbySeen[mp.myId].name=mp.name;
   var list=Object.keys(lobbySeen).map(function(k){return lobbySeen[k];})
-    .filter(function(p){return now-p.t<6500;})
+    .filter(function(p){return now-p.t<9000;})
     .sort(function(a,b){return (b.host?1:0)-(a.host?1:0);})
     .slice(0,mpCapacity());
   /* spread players across teams by join order (1v1: host vs guest,
@@ -6851,7 +6852,10 @@ function mpOnMessage(topic,payload){
   }else if(sub==="start"&&!mp.isHost&&data.matchId!==mp.lastMatchId){
     mp.started=true;mp.lastMatchId=data.matchId;guestSeenDiff=0;
     var mine=data.players.filter(function(p){return p.id===mp.myId;})[0];
-    if(!mine)return;
+    if(!mine){ /* roster dropped us (presence timing): enter anyway */
+      mine={id:mp.myId,name:mp.name,team:data.players.length%modeById(data.gameMode).teams};
+      data.players=data.players.concat([mine]);
+    }
     mp.gameMode=modeById(data.gameMode).id;
     var gm=modeById(mp.gameMode);
     startMatch({mode:"guest",gameMode:mp.gameMode,
@@ -6900,7 +6904,7 @@ function mpSendInput(force,buyId){
   if(!buyId&&nowMs-(mp.lastInputSent||0)<55)return; /* coalesce forced sends */
   mp.lastInputSent=nowMs;
   var p=G.me;
-  var msg={id:mp.myId,mx:p.input.mx,mz:p.input.mz,jump:p.input.jump,sprint:p.input.sprint,sneak:p.input.sneak,
+  var msg={id:mp.myId,name:mp.name,mx:p.input.mx,mz:p.input.mz,jump:p.input.jump,sprint:p.input.sprint,sneak:p.input.sneak,
     attack:attackHeld,use:useHeld,yaw:p.yaw,pitch:p.pitch,slot:p.slot,sel:p.sel,
     aSeq:mp.actionSeq.attack,pSeq:mp.actionSeq.place};
   if(p.bag&&mp.lastBagVerSent!==p.bagVer){msg.bag=p.bag;mp.lastBagVerSent=p.bagVer;}
@@ -6910,6 +6914,14 @@ function mpSendInput(force,buyId){
 function mpApplyGuestInput(data){
   var p=null;
   G.players.forEach(function(q){if(q.remoteId===data.id)p=q;});
+  if(!p&&G.running&&typeof data.id==="string"&&data.id!==mp.myId){
+    /* guest not in start roster: create their avatar on first input */
+    var counts=[];for(var ti=0;ti<teamCount();ti++)counts.push(0);
+    G.players.forEach(function(q){if(!q.isBot)counts[q.team]++;});
+    var bt=0;for(var tj=1;tj<teamCount();tj++)if(counts[tj]<counts[bt])bt=tj;
+    p=makePlayer(cleanName(data.name||"Player"),bt,false,false,"rush");
+    p.remoteId=data.id;G.players.push(p);attachModel(p);
+  }
   if(!p||!p.alive)return;
   p.input.mx=clamp(data.mx||0,-1,1);p.input.mz=clamp(data.mz||0,-1,1);
   p.input.jump=!!data.jump;p.input.sprint=!!data.sprint;p.input.sneak=!!data.sneak;p.input.attack=!!data.attack;
@@ -6958,7 +6970,7 @@ function mpSendSnapshot(){
   var snap={
     t:G.time,beds:G.bedAlive,winner:G.winner,
     players:G.players.map(function(p){return {
-      rid:p.remoteId||("bot"+p.id),name:p.name,team:p.team,bot:p.isBot?1:0,
+      rid:p.isLocal?mp.myId:(p.remoteId||("bot"+p.id)),name:p.name,team:p.team,bot:p.isBot?1:0,
       x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),
       yaw:+p.yaw.toFixed(2),pitch:+p.pitch.toFixed(2),hp:Math.ceil(p.hp),
       alive:p.alive?1:0,final:p.finalDead?1:0,slot:p.slot,swing:p.swingT>0?1:0,
@@ -7010,8 +7022,22 @@ function mpApplySnapshot(snap){
       p=list[i];
       if(p&&p.name!==cleanName(sp.name)){p.name=cleanName(sp.name);attachModel(p);}
     }
+    if(!p&&!sp.bot&&sp.rid&&sp.rid!==mp.myId){
+      /* unknown remote human (late join / roster mismatch): create avatar
+         from fast snapshot fields alone, never wait on slow res/inv/bag */
+      p=makePlayer(cleanName(sp.name),clamp(sp.team|0,0,teamCount()-1),false,false,"rush");
+      p.remoteId=String(sp.rid);p.x=p.px=p.rx=sp.x;p.y=p.py=p.ry=sp.y;p.z=p.pz=p.rz=sp.z;
+      G.players.push(p);attachModel(p);
+    }
     if(!p)return;
-    p.interp={fx:p.x,fy:p.y,fz:p.z,tx:sp.x,ty:sp.y,tz:sp.z,t:0};
+    if(p!==G.me&&p.isLocal)p.isLocal=false;
+    if(p!==G.me&&sp.team!==undefined&&p.team!==clamp(sp.team|0,0,teamCount()-1)){
+      p.team=clamp(sp.team|0,0,teamCount()-1);attachModel(p);
+    }
+    if(!p.model)attachModel(p);
+    if(p!==G.me&&Math.hypot(sp.x-p.x,sp.y-p.y,sp.z-p.z)>8){
+      p.x=p.px=p.rx=sp.x;p.y=p.py=p.ry=sp.y;p.z=p.pz=p.rz=sp.z;p.interp=null;
+    }else p.interp={fx:p.x,fy:p.y,fz:p.z,tx:sp.x,ty:sp.y,tz:sp.z,t:0};
     if(p===G.me){
       /* reconcile prediction */
       var dx=sp.x-p.x,dy=sp.y-p.y,dz=sp.z-p.z;
