@@ -521,7 +521,7 @@
     <div class="hint">Friends open this same game, tap MULTIPLAYER, and join with your code. Players spread across the teams (1v1 = you vs one friend); bots fill every empty slot.</div>
   </div>
 
-  <div id="versionTag">Bed Wars PE v2.1</div><div id="copyTag">Protect the bed!</div>
+  <div id="versionTag">Bed Wars PE v2.2 · multiplayer lag fix</div><div id="copyTag">Protect the bed!</div>
   <div class="panel hidden" id="paneHelp">
     <div class="hint">
       <b>Goal:</b> your bed lets you respawn. Break enemy beds, then knock out their whole team. Last team alive wins.<br><br>
@@ -6784,9 +6784,8 @@ function mpStartPresence(){
     if(!mp.client||!mp.connected)return;
     mp.client.publish(mpTopic("lobby"),JSON.stringify(
       {id:mp.myId,name:mp.name,ready:mp.ready,host:mp.isHost,t:Date.now()}));
-    if(mp.isHost)mpPublishRoster();
   };
-  send();mp.presenceTimer=setInterval(send,1800);
+  send();mp.presenceTimer=setInterval(send,4000);
 }
 var lobbySeen={};
 function mpPublishRoster(){
@@ -6897,6 +6896,9 @@ function mpAction(kind){
 }
 function mpSendInput(force,buyId){
   if(!mp.client||!mp.connected||mp.isHost||!G.me)return;
+  var nowMs=performance.now();
+  if(!buyId&&nowMs-(mp.lastInputSent||0)<55)return; /* coalesce forced sends */
+  mp.lastInputSent=nowMs;
   var p=G.me;
   var msg={id:mp.myId,mx:p.input.mx,mz:p.input.mz,jump:p.input.jump,sprint:p.input.sprint,sneak:p.input.sneak,
     attack:attackHeld,use:useHeld,yaw:p.yaw,pitch:p.pitch,slot:p.slot,sel:p.sel,
@@ -6949,6 +6951,10 @@ function bagTotalsEqual(a,b){
 /* ---- host -> guest snapshot ---- */
 function mpSendSnapshot(){
   if(!mp.client||!mp.connected||!mp.isHost||!G.running)return;
+  mp.snapCount=(mp.snapCount||0)+1;
+  var slow=(mp.snapCount%9===1); /* res/inv/bag/fx/upgrades ~1Hz, not 9Hz */
+  var newDiffs=blockDiffs.filter(function(d){return d.s>mp.lastDiffSent;});
+  if(newDiffs.length)mp.lastDiffSent=newDiffs[newDiffs.length-1].s;
   var snap={
     t:G.time,beds:G.bedAlive,winner:G.winner,
     players:G.players.map(function(p){return {
@@ -6957,7 +6963,8 @@ function mpSendSnapshot(){
       yaw:+p.yaw.toFixed(2),pitch:+p.pitch.toFixed(2),hp:Math.ceil(p.hp),
       alive:p.alive?1:0,final:p.finalDead?1:0,slot:p.slot,swing:p.swingT>0?1:0,
       kills:p.kills,finalKills:p.finalKills,beds:p.bedsBroken,absorb:Math.ceil(p.absorb),
-      res:p.res,inv:p.inv,sel:p.sel,fx:p.fx,bag:p.bag
+      res:slow?p.res:undefined,inv:slow?p.inv:undefined,sel:slow?p.sel:undefined,
+      fx:slow?p.fx:undefined,bag:slow?p.bag:undefined
     };}),
     mobs:G.mobs.map(function(m){return {id:m.id,kind:m.kind,team:m.team,
       x:+m.x.toFixed(2),y:+m.y.toFixed(2),z:+m.z.toFixed(2),yaw:+m.yaw.toFixed(2)};}),
@@ -6965,9 +6972,9 @@ function mpSendSnapshot(){
       x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),
       yaw:+d.mesh.rotation.y.toFixed(2)};}),
     items:G.items.map(function(it){return [it.id,+it.x.toFixed(1),+it.y.toFixed(1),+it.z.toFixed(1),it.type];}),
-    diffs:blockDiffs.slice(-160),
-    up:G.upgrades,
-    ev:G.eventsDone
+    diffs:newDiffs.slice(-80),
+    up:slow?G.upgrades:undefined,
+    ev:slow?G.eventsDone:undefined
   };
   mp.client.publish(mpTopic("snap"),JSON.stringify(snap));
   if(mp.pendingEvents.length){
@@ -6978,7 +6985,7 @@ function mpSendSnapshot(){
 var guestSeenDiff=0;
 function mpApplySnapshot(snap){
   if(G.mode!=="guest"||!G.running)return;
-  G.time=snap.t;G.bedAlive=snap.beds;G.upgrades=snap.up;G.eventsDone=snap.ev;
+  G.time=snap.t;G.bedAlive=snap.beds;if(snap.up)G.upgrades=snap.up;if(snap.ev)G.eventsDone=snap.ev;
   /* block diffs */
   (snap.diffs||[]).forEach(function(d){
     if(d.s>guestSeenDiff||getBlock(d.x,d.y,d.z)!==(d.t||null)){
@@ -7030,8 +7037,8 @@ function mpApplySnapshot(snap){
     if(sp.sel&&p!==G.me)p.sel=sp.sel;
     if(sp.swing&&p.swingT<=0)p.swingT=0.28;
     if(sp.slot!==p.slot){p.slot=sp.slot;updateHeld(p);if(p===G.me){updateHeldView();renderHotbar();}}
-    p.res=sp.res;
-    var inv=sp.inv;
+    if(sp.res)p.res=sp.res;
+    var inv=sp.inv||p.inv;
     if(inv.armor!==p.inv.armor&&p.model)p.model.setArmor(inv.armor);
     p.inv=Object.assign({sword:0,kb:false,armor:0,pick:-1,axe:-1,shears:false,bow:false,
       bowTier:0,arrows:0,wool:0,clay:0,glass:0,endstone:0,planks:0,obsidian:0,ladder:0,

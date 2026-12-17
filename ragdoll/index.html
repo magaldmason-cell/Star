@@ -201,7 +201,7 @@
   <button class="modeTab on" id="modeSoloBtn" role="tab" aria-selected="true">🎮 Campaign / Sandbox</button>
   <button class="modeTab" id="modeMultiBtn" role="tab" aria-selected="false">🌐 Multiplayer</button>
 </nav>
-<div id="verStamp">v20 · 🚫 tap-zoom fixed — mash away</div>
+<div id="verStamp">v21 · multiplayer lag fix · 🚫 tap-zoom fixed</div>
 
 <div class="bar" id="topbar">
   <span class="chip" id="counts"><span class="blueTxt">🔵 0</span> vs <span class="redTxt">0 🔴</span></span>
@@ -5597,8 +5597,11 @@ function netSend(obj,qos){
   if(!NET.code)return;
   var topic="battle-sim/room/"+NET.code;
   var payload=JSON.stringify(obj);
-  NET.clients.forEach(function(c){
-    try{if(c&&c.connected)c.publish(topic,payload,{qos:qos==null?1:qos});}catch(e){}
+  var qq=qos==null?1:qos;
+  if(qq===0){for(var ci=0;ci<NET.clients.length;ci++){var c0=NET.clients[ci];
+    if(c0&&c0.connected){try{c0.publish(topic,payload,{qos:0});}catch(e){}break;}}}
+  else NET.clients.forEach(function(c){
+    try{if(c&&c.connected)c.publish(topic,payload,{qos:qq});}catch(e){}
   });
 }
 function netEnsureMqtt(cb){
@@ -5900,13 +5903,14 @@ function netApplySnapshot(msg){
   }
   if(typeof msg.ts==="number"){timeScale=msg.ts;$("speedBtn").textContent="⏩ "+timeScale+"×";}
   if(typeof msg.slow==="boolean"){slowMo=msg.slow;$("slowBtn").classList.toggle("on",slowMo);}
+  var byId={};units.forEach(function(uu){if(uu.netId!=null)byId[uu.netId]=uu;});
   (msg.units||[]).forEach(function(e){
-    var u=netUnitByNetId(e[0]);
+    var u=byId[e[0]];
     if(!u){
       var defName=UNIT_NAMES[e[1]]; if(!defName)return;
       u=spawnUnit(defName,e[2]===0?"blue":"red",e[3],e[4],true);
       if(!u)return;
-      u.netId=e[0]; u.home={x:e[3],z:e[4],yaw:e[6]};
+      u.netId=e[0]; byId[e[0]]=u; u.home={x:e[3],z:e[4],yaw:e[6]};
       spawnP(e[3],2,e[4],12,0xb48cff,2.4,3.4,0.8,3);
     }
     var wasAlive=u.alive;
@@ -6250,7 +6254,7 @@ function netTick(rawDt){
     NET.snapT+=rawDt;
     /* snapshot rate scales down for huge armies so MQTT payloads stay
        sane (guest interpolates between snapshots) */
-    var snapRate=units.length>400?5:units.length>200?8:12;
+    var snapRate=units.length>400?4:units.length>200?6:10;
     if(NET.snapT>=1/snapRate){NET.snapT=0;netSendSnapshot();}
   }
   if(NET.mode==="guest"&&gameState==="battle"){

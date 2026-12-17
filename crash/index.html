@@ -418,7 +418,7 @@
   </div>
 </div>
 <div id="startCard">
-  <h1>CRASH <span>DRIVE</span></h1>
+  <h1>CRASH <span>DRIVE</span></h1><p style="margin:0;font-size:12px;opacity:.8">v2 · multiplayer lag fix</p>
   <p>Soft-body crash sandbox <b>and</b> multiplayer racing in a mountain valley. <b>23 vehicles</b> — supercars, a semi, a school bus, a monster truck that crushes cars, a tippy three-wheeler, a pocket go-kart. Now with a proper <b>Grand Prix circuit</b>, a <b>quarter-mile drag strip</b> with a Christmas tree, and a <b>garage</b> where you build your own car — engine, boost, tires, gearing — tuned for drag, circuit, or both. Race friends with a room code or battle AI — crashing folds your car, so clean lines win.</p>
   <div class="btnRow">
     <button id="btnDrive">▶ FREEROAM</button>
@@ -6718,7 +6718,7 @@ function syncRacerMesh(r,dt){
 /* ================= remote racers ================= */
 function remoteUpdate(r,dt){
  var now=performance.now();
- var renderT=now-130;
+ var renderT=now-90;
  var buf=r.buf;
  while(buf.length>2&&buf[1].t<renderT)buf.shift();
  if(buf.length){
@@ -6748,9 +6748,10 @@ function broadcastPos(){
  var list=[RACE.me];
  if(NET.isHost)RACE.racers.forEach(function(r){
   if(r.kind==="ai")list.push(r);});
+ var batch=[];
  list.forEach(function(r){
   if(!r)return;
-  netSend({t:"pos",id:r.id,
+  batch.push({id:r.id,
    x:+r.pos.x.toFixed(2),y:+r.pos.y.toFixed(2),z:+r.pos.z.toFixed(2),
    yaw:+r.yaw.toFixed(3),pitch:+r.pitch.toFixed(3),roll:+r.roll.toFixed(3),
    vx:+(r.kind==="me"?P.vel.x:r.vel.x).toFixed(2),
@@ -6759,6 +6760,7 @@ function broadcastPos(){
    fin:r.finished?1:0,ft:r.finishTime?Math.round(r.finishTime):0,
    best:r.bestLap?Math.round(r.bestLap):0});
  });
+ if(batch.length)netSend({t:"poss",list:batch});
 }
 function findRacer(id){
  for(var i=0;i<RACE.racers.length;i++)
@@ -6867,6 +6869,7 @@ function handleNetMsg(m){
   toast("🏁 Back to the lobby — ready up for the next race");
   return;
  }
+ if(m.t==="poss"){(m.list||[]).forEach(function(e){e.t="pos";e.from=m.from;handleNetMsg(e);});return;}
  if(m.t==="pos"){
   var r=findRacer(m.id);
   if(!r||r.kind!=="remote")return;
@@ -7158,7 +7161,7 @@ function updateRace(rawDt,dt){
  /* network position broadcast at 10 Hz */
  if(RACE.mp){
   RACE.posT+=rawDt;
-  if(RACE.posT>0.1){RACE.posT=0;broadcastPos();}
+  if(RACE.posT>0.083){RACE.posT=0;broadcastPos();}
  }
  /* HUD at ~8 Hz */
  RACE.hudT+=rawDt;
