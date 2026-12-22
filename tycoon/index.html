@@ -129,7 +129,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 <body>
 <canvas id="gl"></canvas>
 <div id="vignette"></div>
-<div id="verStamp">v6.0 — Fun + Real Listings (Dec 21, 2026)</div>
+<div id="verStamp">v6.0 — Fun + Real Listings (Dec 22, 2026)</div>
 <div id="cross">+</div>
 <div class="hud">
   <div class="plate"><div id="money">$900</div><div id="persec">car flipper</div></div>
@@ -197,60 +197,66 @@ function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").repl
    remembered in the save so they don't respawn.
    ================================================================ */
 window.REAL_LISTINGS=[
- {date:"2026-12-21",title:"1998 Toyota Corolla",price:850,location:"Denver, CO",
-  miles:157045,transmission:"automatic",titleStatus:"Title in hand (type not stated)",
-  conditionNotes:"Runs and drives point A to B, heater works great. $850 cash, title in hand. No specific flaws stated.",
-  url:"https://www.facebook.com/marketplace/item/1070973372706998",
-  value:2400,style:"sedan",cond:55,color:0xf2f2f2,floorPct:.8,
+ {date:"2026-12-22",title:"2005 Saturn Ion 1 Sedan",price:1000,location:"Longmont, CO",
+  miles:150000,transmission:"automatic",titleStatus:"Title not stated",
+  conditionNotes:"Rod knock, but it has new tires and brakes. Seller says the price is negotiable. Title status not stated.",
+  url:"https://www.facebook.com/marketplace/item/1038694149286905",
+  value:2600,style:"sedan",cond:45,color:0xc7c9cc,floorPct:.8,
+  faults:[{fid:"rodknock",known:true}],cosFlaws:[]},
+ {date:"2026-12-22",title:"2008 Ford Escape",price:1200,location:"Estes Park, CO",
+  miles:200000,transmission:"automatic",titleStatus:"Clean Colorado title in hand",
+  conditionNotes:"Bad transmission, good engine, sold as-is. Clean Colorado title in hand.",
+  url:"https://www.facebook.com/marketplace/item/3053283368366517",
+  value:3800,style:"sedan",cond:45,color:0x8a8f94,floorPct:.8,
+  faults:[{fid:"trans",known:true}],cosFlaws:[]},
+ {date:"2026-12-22",title:"2007 Audi A4 3.2 Quattro Cabriolet",price:1250,location:"Castle Rock, CO",
+  miles:111647,transmission:"automatic",titleStatus:"Title not stated",
+  conditionNotes:"Will not engage gear — not drivable, needs a tow. Driver airbag has deployed and the passenger seat is torn. Convertible top was replaced about 2 years ago. Title status not stated.",
+  url:"https://www.facebook.com/marketplace/item/3469695309879452",
+  value:5500,style:"sports",cond:45,color:0xc7c9cc,floorPct:.8,
+  faults:[{fid:"trans",known:true}],cosFlaws:["seats"]},
+ {date:"2026-12-22",title:"2007 Nissan Sentra SE Sedan",price:1400,location:"Aurora, CO",
+  miles:140418,transmission:"automatic",titleStatus:"Title not stated",
+  conditionNotes:"Runs well but needs a catalytic converter and a battery, sold as-is. Title status not stated.",
+  url:"https://www.facebook.com/marketplace/item/1734899848151650",
+  value:3400,style:"sedan",cond:52,color:0xf2f2f2,floorPct:.85,
+  faults:[{fid:"deadbat",known:true},{fid:"ecu",known:true}],cosFlaws:[]},
+ {date:"2026-12-22",title:"2011 Subaru Impreza 2.0i Limited Sedan",price:2000,location:"Denver, CO",
+  miles:140000,transmission:"automatic",titleStatus:"Title not stated",
+  conditionNotes:"Mechanic special — will not shift to 3rd gear or higher, with solenoid codes. Title status not stated.",
+  url:"https://www.facebook.com/marketplace/item/1740724210950317",
+  value:5000,style:"sedan",cond:48,color:0x111418,floorPct:.8,
+  faults:[{fid:"trans",known:true}],cosFlaws:[]},
+ {date:"2026-12-22",title:"2012 Subaru Forester",price:2000,location:"Cheyenne, WY",
+  miles:148000,transmission:"automatic",titleStatus:"Title not stated",
+  conditionNotes:"Runs and drives, but cylinder 1 misfires and it shakes at idle. Hail-shattered sunroof that the seller says does not leak. Make an offer. Title status not stated.",
+  url:"https://www.facebook.com/marketplace/item/4754318361523299",
+  value:5200,style:"sedan",cond:52,color:0x8a8f94,floorPct:.75,
+  faults:[{fid:"plugs",known:true}],cosFlaws:["dash"]},
+ {date:"2026-12-22",title:"2009 Honda Civic DX Coupe",price:2250,location:"Commerce City, CO",
+  miles:199000,transmission:"manual",titleStatus:"Clean Colorado title",
+  conditionNotes:"Manual coupe with a clean Colorado title. Seller says the motor and transmission work very well. Has CarPlay and an alarm.",
+  url:"https://www.facebook.com/marketplace/item/2115195782458874",
+  value:4200,style:"sports",cond:58,color:0x2456c8,floorPct:.85,
   faults:[],cosFlaws:[]},
- {date:"2026-12-21",title:"1999 Honda Accord DX Coupe",price:1300,location:"Aurora, CO",
-  miles:200000,transmission:"automatic",titleStatus:"Title not stated",
-  conditionNotes:"V6 coupe, seller says it runs good but will not pass emissions. No other flaws or title status stated.",
-  url:"https://www.facebook.com/marketplace/item/1477234740638709",
-  value:3000,style:"sports",cond:50,color:0x111418,floorPct:.8,
+ {date:"2026-12-22",title:"2011 Subaru Impreza 2.5i Premium Wagon",price:2500,location:"Denver, CO",
+  miles:218000,transmission:"manual",titleStatus:"Title not stated",
+  conditionNotes:"Description says manual 5-speed, though the listing field says automatic — check with the seller. Runs great, A/C and heat work great, OBO. Title status not stated.",
+  url:"https://www.facebook.com/marketplace/item/29701181142834628",
+  value:4800,style:"hatch",cond:56,color:0x8a8f94,floorPct:.85,
   faults:[],cosFlaws:[]},
- {date:"2026-12-21",title:"2003 Honda Civic EX Coupe",price:1450,location:"Greeley, CO",
-  miles:137000,transmission:"automatic",titleStatus:"Clean Colorado title in hand",
-  conditionNotes:"New radiator leak — still drives but overheats. Seller has the emissions paperwork and clean Colorado title in hand, wants it gone fast.",
-  url:"https://www.facebook.com/marketplace/item/1100667936330122",
-  value:3400,style:"sports",cond:50,color:0x8a8f94,floorPct:.8,
-  faults:[{fid:"overheat",known:true}],cosFlaws:[]},
- {date:"2026-12-21",title:"2006 Honda Accord EX Sedan",price:1500,location:"Castle Rock, CO",
-  miles:313000,transmission:"automatic",titleStatus:"Clean title",
-  conditionNotes:"313,000 miles. Rocker arm actuator code and a split intake tube; otherwise runs and drives well, well maintained and garage kept per seller. $1,500 firm.",
-  url:"https://www.facebook.com/marketplace/item/1497280335911983",
-  value:3200,style:"sedan",cond:55,color:0x2456c8,floorPct:.9,
-  faults:[{fid:"ecu",known:true}],cosFlaws:[]},
- {date:"2026-12-21",title:"2004 Audi A4 allroad Wagon",price:1600,location:"Aurora, CO",
-  miles:189000,transmission:"automatic",titleStatus:"Title not stated",
-  conditionNotes:"Runs and drives but leaks coolant. Needs a new battery — starts with a jump. Title status not stated.",
-  url:"https://www.facebook.com/marketplace/item/1322653350044596",
-  value:4500,style:"sedan",cond:48,color:0x8a8f94,floorPct:.8,
-  faults:[{fid:"overheat",known:true},{fid:"deadbat",known:true}],cosFlaws:[]},
- {date:"2026-12-21",title:"1999 Subaru Legacy L Sedan",price:1800,location:"Broomfield, CO",
-  miles:190000,transmission:"manual",titleStatus:"Title present — VIN check needed for clean title in buyer's name",
-  conditionNotes:"5-speed manual, runs and drives, comes with emissions. No A/C and has rust. Seller has the title but says a VIN check is needed to get a clean title in your name.",
-  url:"https://www.facebook.com/marketplace/item/1164672419295309",
-  value:3600,style:"sedan",cond:50,color:0xc9a86a,floorPct:.8,
-  faults:[{fid:"rust",known:true}],cosFlaws:[]},
- {date:"2026-12-21",title:"2008 Mitsubishi Eclipse Coupe",price:2100,location:"Denver, CO",
-  miles:161321,transmission:"automatic",titleStatus:"Clean Colorado title",
-  conditionNotes:"4-cylinder automatic, 161,321 miles, emissions in hand, clean Colorado title, runs well per seller, with cosmetic/aesthetic details. Listing location is Denver; description says Commerce City.",
-  url:"https://www.facebook.com/marketplace/item/1180157541420351",
-  value:4200,style:"sports",cond:58,color:0x111418,floorPct:.85,
-  faults:[],cosFlaws:["paint"]},
- {date:"2026-12-21",title:"2008 Pontiac G8 Sedan",price:2500,location:"Denver, CO",
-  miles:116000,transmission:"automatic",titleStatus:"Rebuilt Colorado title",
-  conditionNotes:"116,000 miles, runs and drives, sold as-is. Rebuilt Colorado title, minor hail damage on roof, trunk has been replaced, hood free of dents. Seller bought it for a V8 swap that never happened.",
-  url:"https://www.facebook.com/marketplace/item/1710320360462539",
-  value:6500,style:"sedan",cond:58,color:0x111418,floorPct:.85,
-  faults:[{fid:"salvage",known:true}],cosFlaws:["paint"]},
- {date:"2026-12-21",title:"2013 Volkswagen GTI",price:3000,location:"Thornton, CO",
-  miles:130000,transmission:"manual",titleStatus:"Clean title",
-  conditionNotes:"Manual, clean title, NOT driveable — needs balance shaft replaced, bring trailer or dolly. Stage 1 IE tune with catless downpipe, new starter, water pump and wiring harness repair. Seller open to trades/offers.",
-  url:"https://www.facebook.com/marketplace/item/1175527078551401",
-  value:7500,style:"hatch",cond:48,color:0xf2f2f2,floorPct:.8,
-  faults:[{fid:"rodknock",known:true}],cosFlaws:[]}
+ {date:"2026-12-22",title:"2004 Nissan Xterra SE SUV",price:2900,location:"Aurora, CO",
+  miles:170000,transmission:"automatic",titleStatus:"Clean Colorado title",
+  conditionNotes:"4x4 with a clean Colorado title, good tires, no warning lights, and working A/C and heat. OBO.",
+  url:"https://www.facebook.com/marketplace/item/4576137499198929",
+  value:5000,style:"sedan",cond:60,color:0x111418,floorPct:.85,
+  faults:[],cosFlaws:[]},
+ {date:"2026-12-22",title:"1998 BMW 323i Convertible",price:3000,location:"Greeley, CO",
+  miles:198000,transmission:"automatic",titleStatus:"Title not stated",
+  conditionNotes:"Automatic with a manual soft top; a full Getrag manual swap is available for the right price. Bad wheel speed sensor, and the idle control valve causes a rough idle for about 5 seconds on cold start. Front suspension and convertible top have been replaced. Title status not stated.",
+  url:"https://www.facebook.com/marketplace/item/1946996222954080",
+  value:5500,style:"sports",cond:55,color:0xd8232a,floorPct:.85,
+  faults:[{fid:"plugs",known:true}],cosFlaws:[]}
 ];
 function fmtRealDate(d){var m=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
  var p=String(d||"").split("-");if(p.length!==3)return d||"";
@@ -1174,7 +1180,7 @@ function person(color){var g=new THREE.Group();
    boot (asphalt, concrete, grass, facades, tire tread, signs...), lit by
    a gradient sky + environment reflections + a sun that crosses the sky
    over the in-game day. No external assets, phone-friendly. */
-var GAME_VERSION="v6.0 — Fun + Real Listings (Dec 21, 2026)";
+var GAME_VERSION="v6.0 — Fun + Real Listings (Dec 22, 2026)";
 var detailGroup=null,lampGlowMat=null,lampConeMat=null,headGlowMat=null;
 var lampGlowSprites=[],lampConeMesh=null;
 var facadeGlowMats=[],oceanMat=null,foamMesh=null,boatGroup=null;
